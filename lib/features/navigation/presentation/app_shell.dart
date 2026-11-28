@@ -5,6 +5,7 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../library/presentation/albums_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
+import '../../online/presentation/online_tab.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../search/presentation/search_tab.dart';
 import '../../update/presentation/update_dialog.dart';
@@ -65,6 +66,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final activePage = switch (currentTab) {
       AppTab.albums => const AlbumsTab(),
       AppTab.tracks => const TracksTab(),
+      AppTab.online => const OnlineTab(),
       AppTab.search => const SearchTab(),
     };
 

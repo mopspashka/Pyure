@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/models/album.dart';
 import '../../../core/preferences/app_preferences.dart';
+import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../library/presentation/album_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
+import '../../online/presentation/online_provider.dart';
 import 'player_provider.dart';
 
 /// Открывает раскрывающийся полноэкранный плеер.
@@ -197,47 +199,87 @@ class NowPlayingSheet extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  IconButton(
-                                    tooltip: 'На альбом',
-                                    onPressed: () {
-                                      final albums =
-                                          ref.read(libraryProvider).albums;
-                                      Album? targetAlbum;
-                                      for (final item in albums) {
-                                        if (item.key == track.albumKey) {
-                                          targetAlbum = item;
-                                          break;
-                                        }
-                                      }
-                                      final resolvedAlbum =
-                                          targetAlbum ??
-                                          Album(
-                                            key: track.albumKey,
-                                            title: track.album,
-                                            artist: track.artist,
-                                            trackCount: 1,
-                                            folderUri: track.folderUri,
-                                            artworkPath: track.artworkPath,
-                                          );
-                                      final navigator = Navigator.of(context);
-                                      navigator.popUntil(
-                                        (route) => route.isFirst,
-                                      );
-                                      navigator.push<void>(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => AlbumDetailScreen(
-                                            album: resolvedAlbum,
+                                  if (isRemoteHttpSource(track.sourceUri))
+                                    Consumer(
+                                      builder: (context, ref, _) {
+                                        final isSaved = ref.watch(
+                                          onlineLibraryProvider.select(
+                                            (s) => s.containsUrl(
+                                              track.sourceUri,
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                    iconSize: 26,
-                                    icon: Icon(
-                                      Icons.album_rounded,
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.88),
+                                        );
+                                        return IconButton(
+                                          tooltip: isSaved
+                                              ? 'Убрать из «Онлайн»'
+                                              : 'Добавить в «Онлайн»',
+                                          onPressed: () {
+                                            final notifier = ref.read(
+                                              onlineLibraryProvider.notifier,
+                                            );
+                                            if (isSaved) {
+                                              notifier.removeTrack(
+                                                track.sourceUri,
+                                              );
+                                            } else {
+                                              notifier.addTrack(track);
+                                            }
+                                          },
+                                          iconSize: 26,
+                                          icon: Icon(
+                                            isSaved
+                                                ? Icons.cloud_done_rounded
+                                                : Icons.cloud_download_outlined,
+                                            color: isSaved
+                                                ? theme.colorScheme.primary
+                                                : theme.colorScheme.primary
+                                                      .withValues(alpha: 0.72),
+                                          ),
+                                        );
+                                      },
+                                    )
+                                  else
+                                    IconButton(
+                                      tooltip: 'На альбом',
+                                      onPressed: () {
+                                        final albums =
+                                            ref.read(libraryProvider).albums;
+                                        Album? targetAlbum;
+                                        for (final item in albums) {
+                                          if (item.key == track.albumKey) {
+                                            targetAlbum = item;
+                                            break;
+                                          }
+                                        }
+                                        final resolvedAlbum =
+                                            targetAlbum ??
+                                            Album(
+                                              key: track.albumKey,
+                                              title: track.album,
+                                              artist: track.artist,
+                                              trackCount: 1,
+                                              folderUri: track.folderUri,
+                                              artworkPath: track.artworkPath,
+                                            );
+                                        final navigator = Navigator.of(context);
+                                        navigator.popUntil(
+                                          (route) => route.isFirst,
+                                        );
+                                        navigator.push<void>(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => AlbumDetailScreen(
+                                              album: resolvedAlbum,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      iconSize: 26,
+                                      icon: Icon(
+                                        Icons.album_rounded,
+                                        color: theme.colorScheme.primary
+                                            .withValues(alpha: 0.88),
+                                      ),
                                     ),
-                                  ),
                                   IconButton(
                                     tooltip: 'Предыдущий трек',
                                     iconSize: 34,

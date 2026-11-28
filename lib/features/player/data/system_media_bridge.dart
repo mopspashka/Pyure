@@ -6,6 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:material_ui/material_ui.dart' show Color;
 
 import '../../../core/models/track.dart';
+import '../../../core/utils/audio_formats.dart';
 
 /// Колбэки системных медиа-событий (шторка Android, гарнитура, кнопки Windows SMTC,
 /// фокус аудио и отключение наушников).
@@ -189,7 +190,9 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
 
       final artPath = track.artworkPath;
       final artUri = (artPath != null && artPath.isNotEmpty)
-          ? Uri.file(artPath)
+          ? (isRemoteHttpSource(artPath)
+                ? Uri.tryParse(artPath)
+                : Uri.file(artPath))
           : null;
 
       _handler.setCurrentMediaItem(

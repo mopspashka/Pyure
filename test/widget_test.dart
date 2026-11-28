@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,21 +20,29 @@ import 'package:pyure/core/platform/background_scan_guard.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
 import 'package:pyure/core/update/app_updater_service.dart';
+import 'package:pyure/core/utils/audio_formats.dart';
 import 'package:pyure/core/utils/formatters.dart';
 import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
+import 'package:pyure/features/navigation/presentation/navigation_provider.dart';
+import 'package:pyure/features/online/data/online_music_service.dart';
+import 'package:pyure/features/online/presentation/online_provider.dart';
+import 'package:pyure/features/online/presentation/online_tab.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
+import 'package:pyure/features/search/presentation/search_tab.dart';
 import 'package:pyure/features/update/presentation/update_provider.dart';
 
 class _FakeAppDatabase implements AppDatabase {
   _FakeAppDatabase(this.tracks);
 
   final List<Track> tracks;
+  final List<Track> onlineTracks = [];
+  int _nextOnlineId = 1;
 
   @override
   String? get overridePath => null;
@@ -94,6 +104,42 @@ class _FakeAppDatabase implements AppDatabase {
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
   }) async {}
+
+  @override
+  Future<List<Track>> getOnlineTracks() async =>
+      List<Track>.unmodifiable(onlineTracks);
+
+  @override
+  Future<Track> upsertOnlineTrack(Track track) async {
+    final idx = onlineTracks.indexWhere((t) => t.sourceUri == track.sourceUri);
+    if (idx >= 0) {
+      final updated = track.copyWith(id: onlineTracks[idx].id);
+      onlineTracks[idx] = updated;
+      return updated;
+    }
+    final created = track.copyWith(id: _nextOnlineId++);
+    onlineTracks.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<void> deleteOnlineTrack(String sourceUri) async {
+    onlineTracks.removeWhere((t) => t.sourceUri == sourceUri);
+  }
+
+  @override
+  Future<List<Track>> searchOnlineTracks(String query) async {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return getOnlineTracks();
+    return onlineTracks
+        .where(
+          (t) =>
+              t.title.toLowerCase().contains(q) ||
+              t.artist.toLowerCase().contains(q) ||
+              t.album.toLowerCase().contains(q),
+        )
+        .toList(growable: false);
+  }
 }
 
 class _FakeMusicStorageSource implements MusicStorageSource {
@@ -880,13 +926,13 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.5');
-    expect(SemVer.isNewer('v0.1.5', '0.1.4'), isTrue);
-    expect(SemVer.isNewer('0.1.6', '0.1.5+8'), isTrue);
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.6');
+    expect(SemVer.isNewer('v0.1.7', '0.1.6'), isTrue);
+    expect(SemVer.isNewer('0.1.7', '0.1.6+9'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
-    expect(SemVer.isNewer('0.1.5+8', '0.1.5'), isFalse);
-    expect(SemVer.isNewer('0.1.5-rc.1', '0.1.5'), isFalse);
-    expect(SemVer.isNewer('0.1.4', '0.1.5'), isFalse);
+    expect(SemVer.isNewer('0.1.6+9', '0.1.6'), isFalse);
+    expect(SemVer.isNewer('0.1.6-rc.1', '0.1.6'), isFalse);
+    expect(SemVer.isNewer('0.1.5', '0.1.6'), isFalse);
   });
 
   test('selectReleaseAsset выбирает правильный бинарник для каждой ОС', () {
@@ -1060,6 +1106,289 @@ void main() {
       fakeDir.deleteSync(recursive: true);
     }
   });
+
+  test('audio_formats распознаёт популярные и Hi-Fi DAP кодеки на всех платформах', () {
+    for (final name in const [
+      'track.mp3',
+      'lossless.FLAC',
+      'apple.m4a',
+      'book.m4b',
+      'stream.aac',
+      'studio.alac',
+      'vorbis.ogg',
+      'modern.opus',
+      'pcm.wav',
+      'mac.aiff',
+      'legacy.wma',
+      'monkey.ape',
+      'pack.wv',
+      'muse.mpc',
+      'trueaudio.tta',
+      'sacd.dsf',
+      'sacd2.dff',
+      'matroska.mka',
+    ]) {
+      expect(isSupportedAudioFileName(name), isTrue, reason: name);
+    }
+    expect(isSupportedAudioFileName('._hidden.flac'), isFalse);
+    expect(isSupportedAudioFileName('cover.jpg'), isFalse);
+    expect(isRemoteHttpSource('https://api.audius.co/v1/tracks/1/stream'), isTrue);
+    expect(isRemoteHttpSource(r'C:\Music\track.flac'), isFalse);
+    expect(
+      resolveAudioExtension(
+        'content://com.android.externalstorage/document/primary%3AMusic%2F01.dsf',
+      ),
+      '.dsf',
+    );
+  });
+
+  test('readDsfMetadataSync читает длительность и ID3v2-теги из DSD (.dsf)', () {
+    final tempDir = Directory.systemTemp.createTempSync('pyure_dsf_test_');
+    try {
+      final dsfFile = File('${tempDir.path}${Platform.pathSeparator}test.dsf');
+      // Build ID3v2.3 frames: TIT2, TPE1, TALB, TRCK.
+      Uint8List textFrame(String id, String text) {
+        final strBytes = utf8.encode(text);
+        final payloadLen = 1 + strBytes.length;
+        final b = BytesBuilder();
+        b.add(ascii.encode(id));
+        b.add([
+          (payloadLen >> 24) & 0xFF,
+          (payloadLen >> 16) & 0xFF,
+          (payloadLen >> 8) & 0xFF,
+          payloadLen & 0xFF,
+        ]);
+        b.add(const [0, 0, 3]); // flags + UTF-8
+        b.add(strBytes);
+        return b.toBytes();
+      }
+
+      final frames = BytesBuilder()
+        ..add(textFrame('TIT2', 'DSD Track'))
+        ..add(textFrame('TPE1', 'HiRes Artist'))
+        ..add(textFrame('TALB', 'SACD Master'))
+        ..add(textFrame('TRCK', '3/10'));
+      final frameBytes = frames.toBytes();
+      final tagSize = frameBytes.length;
+      final id3 = BytesBuilder()
+        ..add(ascii.encode('ID3'))
+        ..add(const [3, 0, 0]) // v2.3
+        ..add([
+          (tagSize >> 21) & 0x7F,
+          (tagSize >> 14) & 0x7F,
+          (tagSize >> 7) & 0x7F,
+          tagSize & 0x7F,
+        ])
+        ..add(frameBytes);
+
+      const audioStart = 92;
+      const sampleRate = 2822400; // DSD64
+      const sampleCount = sampleRate * 5; // 5 seconds = 5000 ms
+      final header = Uint8List(audioStart);
+      final bd = ByteData.sublistView(header);
+      // 'DSD ' + chunk size 28 + total size + metadata offset
+      header.setAll(0, ascii.encode('DSD '));
+      bd.setUint64(4, 28, Endian.little);
+      const metadataOffset = audioStart + 16;
+      bd.setUint64(20, metadataOffset, Endian.little);
+      // 'fmt ' chunk at 28
+      header.setAll(28, ascii.encode('fmt '));
+      bd.setUint64(32, 52, Endian.little);
+      bd.setUint32(52, sampleRate, Endian.little);
+      bd.setUint64(60, sampleCount, Endian.little);
+
+      final out = BytesBuilder()
+        ..add(header)
+        ..add(Uint8List(16)) // audio payload placeholder
+        ..add(id3.toBytes());
+      dsfFile.writeAsBytesSync(out.toBytes());
+
+      final parsed = readDsfMetadataSync(dsfFile);
+      expect(parsed, isNotNull);
+      expect(parsed!.durationMs, 5000);
+      expect(parsed.title, 'DSD Track');
+      expect(parsed.artist, 'HiRes Artist');
+      expect(parsed.album, 'SACD Master');
+      expect(parsed.trackNumber, 3);
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  test('OnlineMusicService парсит Audius, Openverse CC и Internet Archive', () {
+    expect(parseFlexibleDurationMs('235.57'), 235570);
+    expect(parseFlexibleDurationMs('03:45'), 225000);
+
+    final audius = OnlineMusicService.parseAudiusResponse({
+      'data': [
+        {
+          'id': 'trk1',
+          'title': 'Night Drive',
+          'is_streamable': true,
+          'duration': 185,
+          'genre': 'Synthwave',
+          'user': {'name': 'Indie Creator'},
+          'artwork': {'480x480': 'https://cdn.example/art.jpg'},
+        },
+        {
+          'id': 'trk2',
+          'title': 'Blocked',
+          'is_streamable': false,
+          'duration': 100,
+          'user': {'name': 'Nope'},
+        },
+      ],
+    });
+    expect(audius.length, 1);
+    expect(audius.first.streamUrl, 'https://api.audius.co/v1/tracks/trk1/stream?app_name=Pyure');
+    expect(audius.first.durationMs, 185000);
+    expect(audius.first.artworkUrl, 'https://cdn.example/art.jpg');
+
+    final openverse = OnlineMusicService.parseOpenverseResponse({
+      'results': [
+        {
+          'id': 'ov1',
+          'title': 'Jazz Breeze',
+          'creator': 'CC Trio',
+          'url': 'https://prod-1.storage.jamendo.com/?trackid=1&format=mp32',
+          'duration': 210000,
+          'license': 'by-sa',
+          'thumbnail': 'https://api.openverse.org/v1/audio/ov1/thumb/',
+          'audio_set': {'title': 'CC Sessions'},
+        },
+      ],
+    });
+    expect(openverse.length, 1);
+    expect(openverse.first.album, 'CC Sessions');
+    expect(openverse.first.licenseLabel, 'CC BY-SA');
+
+    final archive = OnlineMusicService.parseArchiveItemMetadata(
+      identifier: 'netlabel01',
+      fallbackAlbum: 'Free Netlabel EP',
+      fallbackArtist: 'Archive Artist',
+      metadataJson: {
+        'server': 'ia8001.us.archive.org',
+        'dir': '/1/items/netlabel01',
+        'files': [
+          {'name': '01 Intro Track.flac', 'length': '02:30', 'title': 'Intro Track'},
+          {'name': 'cover.jpg'},
+        ],
+      },
+    );
+    expect(archive.length, 1);
+    expect(archive.first.durationMs, 150000);
+    expect(archive.first.streamUrl, 'https://ia8001.us.archive.org/1/items/netlabel01/01%20Intro%20Track.flac');
+  });
+
+  test('OnlineLibraryNotifier добавляет и удаляет онлайн-треки в БД без дублей', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sp = await SharedPreferences.getInstance();
+    final db = _FakeAppDatabase(const []);
+    final container = ProviderContainer(
+      overrides: [
+        appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+        appDatabaseProvider.overrideWithValue(db),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    const item = OnlineTrackResult(
+      id: 'audius:42',
+      platform: OnlineMusicPlatform.audius,
+      title: 'Free Horizon',
+      artist: 'Open Artist',
+      album: 'Electronic',
+      streamUrl: 'https://api.audius.co/v1/tracks/42/stream?app_name=Pyure',
+      artworkUrl: 'https://cdn.example/42.jpg',
+      durationMs: 190000,
+    );
+
+    final notifier = container.read(onlineLibraryProvider.notifier);
+    await notifier.toggleOnlineResult(item);
+    expect(container.read(onlineLibraryProvider).tracks.length, 1);
+    expect(
+      container.read(onlineLibraryProvider).containsUrl(item.streamUrl),
+      isTrue,
+    );
+
+    // Повторный addTrack обновляет существующую запись вместо дубля.
+    await notifier.addTrack(item.toLibraryTrack());
+    expect(container.read(onlineLibraryProvider).tracks.length, 1);
+
+    await notifier.removeTrack(item.streamUrl);
+    expect(container.read(onlineLibraryProvider).tracks, isEmpty);
+  });
+
+  testWidgets('Поиск переключается на Онлайн и добавляет/удаляет треки во вкладку Онлайн', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final sp = await SharedPreferences.getInstance();
+    final db = _FakeAppDatabase(const []);
+    final fakeOnline = _FakeOnlineMusicService();
+    final fakePlayback = _FakePlaybackBackend();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+          appDatabaseProvider.overrideWithValue(db),
+          musicStorageSourceProvider.overrideWithValue(_FakeMusicStorageSource()),
+          audioPlaybackBackendProvider.overrideWithValue(fakePlayback),
+          systemMediaBridgeProvider.overrideWithValue(NoopSystemMediaBridge()),
+          onlineMusicServiceProvider.overrideWithValue(fakeOnline),
+        ],
+        child: MaterialApp(
+          theme: PyureTheme.dark(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) {
+                final tab = ref.watch(navigationProvider);
+                return tab == AppTab.online ? const OnlineTab() : const SearchTab();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SearchTab)),
+    );
+    container.read(navigationProvider.notifier).selectTab(AppTab.search);
+    await tester.pumpAndSettle();
+
+    // Переключаемся на Онлайн-поиск и запускаем поиск.
+    await tester.tap(find.text('Онлайн'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthwave'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Midnight CC'), findsOneWidget);
+    await tester.tap(find.text('Midnight CC'));
+    await tester.pumpAndSettle();
+    expect(
+      fakePlayback.openCalls.any(
+        (call) =>
+            call.$1 == 'https://api.audius.co/v1/tracks/99/stream?app_name=Pyure' &&
+            call.$2,
+      ),
+      isTrue,
+    );
+
+    await tester.tap(find.byIcon(Icons.add_circle_outline_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+
+    // Переключаемся во вкладку Онлайн и проверяем сохранённый трек и удаление.
+    container.read(navigationProvider.notifier).selectTab(AppTab.online);
+    await tester.pumpAndSettle();
+    expect(find.text('Midnight CC'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Онлайн-библиотека пока пуста'), findsOneWidget);
+  });
 }
 
 class _SpyBackgroundScanGuard implements BackgroundScanGuard {
@@ -1177,3 +1506,23 @@ class _FakeAppUpdaterService extends AppUpdaterService {
 }
 
 class _RealHttpOverrides extends HttpOverrides {}
+
+class _FakeOnlineMusicService extends OnlineMusicService {
+  @override
+  Future<List<OnlineTrackResult>> search({
+    required String query,
+    OnlineMusicPlatform platform = OnlineMusicPlatform.all,
+  }) async {
+    return const [
+      OnlineTrackResult(
+        id: 'audius:99',
+        platform: OnlineMusicPlatform.audius,
+        title: 'Midnight CC',
+        artist: 'Free Waves',
+        album: 'Synthwave',
+        streamUrl: 'https://api.audius.co/v1/tracks/99/stream?app_name=Pyure',
+        durationMs: 204000,
+      ),
+    ];
+  }
+}

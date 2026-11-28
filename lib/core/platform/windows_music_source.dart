@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
+import '../utils/audio_formats.dart';
 import 'music_source.dart';
 
 /// Реализация [MusicStorageSource] для десктопных ОС (Windows и Linux).
@@ -168,7 +169,7 @@ class WindowsMusicStorageSource implements MusicStorageSource {
         }
         subDirs.add(entity);
       } else if (entity is File) {
-        if (!baseLower.startsWith('._') && baseLower.endsWith('.mp3')) {
+        if (isSupportedAudioFileName(baseLower)) {
           mp3Files.add(entity);
         } else {
           final priority = _coverCandidates.indexOf(baseLower);

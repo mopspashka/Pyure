@@ -1,7 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Вкладки верхнего уровня в приложении «Пюре».
+/// Режим вкладки поиска: по локальной оффлайн-библиотеке или по онлайн-площадкам.
+enum SearchScope {
+  offline(labelRu: 'Оффлайн'),
+  online(labelRu: 'Онлайн');
+
+  const SearchScope({required this.labelRu});
+
+  final String labelRu;
+}
+
+/// Вкладки верхнего уровня в приложении Pyure.
 enum AppTab {
   albums(
     labelRu: 'Альбомы',
@@ -12,6 +22,11 @@ enum AppTab {
     labelRu: 'Треки',
     icon: Icons.music_note_outlined,
     selectedIcon: Icons.music_note_rounded,
+  ),
+  online(
+    labelRu: 'Онлайн',
+    icon: Icons.cloud_outlined,
+    selectedIcon: Icons.cloud_done_rounded,
   ),
   search(
     labelRu: 'Поиск',
@@ -43,10 +58,28 @@ class NavigationNotifier extends Notifier<AppTab> {
       state = AppTab.values[index];
     }
   }
+
+  void openOnlineSearch() {
+    ref.read(searchScopeProvider.notifier).setScope(SearchScope.online);
+    state = AppTab.search;
+  }
 }
 
 final navigationProvider = NotifierProvider<NavigationNotifier, AppTab>(
   NavigationNotifier.new,
+);
+
+class SearchScopeNotifier extends Notifier<SearchScope> {
+  @override
+  SearchScope build() => SearchScope.offline;
+
+  void setScope(SearchScope scope) {
+    state = scope;
+  }
+}
+
+final searchScopeProvider = NotifierProvider<SearchScopeNotifier, SearchScope>(
+  SearchScopeNotifier.new,
 );
 
 class SearchQueryNotifier extends Notifier<String> {

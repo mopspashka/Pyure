@@ -1,7 +1,7 @@
 name: pyure
-description: "Pyure — offline MP3 player for Android (Google Pixel including GrapheneOS, Samsung, Honor, Xiaomi/Redmi), Windows 10/11, and Linux (Debian, Ubuntu, Arch, Fedora)."
+description: "Pyure — primarily offline multi-format music player (MP3, FLAC, ALAC, OGG, Opus, WAV, AAC, M4A, WMA, APE, WV, DSF/DFF) with optional free online CC/indie search for Android, Windows, and Linux."
 publish_to: "none"
-version: 0.1.5+8
+version: 0.1.6+9
 
 environment:
   sdk: ^3.12.0

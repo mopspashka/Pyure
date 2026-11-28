@@ -151,7 +151,7 @@ class AlbumsTab extends ConsumerWidget {
                               Text(
                                 lib.selectedFolder == null
                                     ? 'Выберите папку с музыкой'
-                                    : 'MP3-файлы не найдены',
+                                    : 'Аудиофайлы не найдены',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -160,12 +160,12 @@ class AlbumsTab extends ConsumerWidget {
                               const SizedBox(height: 8),
                               Text(
                                 lib.selectedFolder == null
-                                    ? 'Укажите папку с MP3-файлами (включая '
-                                          'подпапки). Теги, обложки и кэш '
-                                          'хранятся локально.'
+                                    ? 'Укажите папку с музыкой (MP3, FLAC, ALAC, '
+                                          'OGG, Opus, M4A, WAV, WMA, APE, WV, DSF и др.). '
+                                          'Теги, обложки и кэш хранятся локально.'
                                     : 'В выбранной папке «${lib.selectedFolder!.displayName}» '
-                                          'не найдено MP3-треков. Выберите другую папку '
-                                          'или обновите библиотеку.',
+                                          'не найдено поддерживаемых аудиофайлов. '
+                                          'Выберите другую папку или обновите библиотеку.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: pyure.subtleText,
                                 ),
@@ -324,7 +324,7 @@ class _ScanProgressCard extends ConsumerWidget {
     );
     final label = scan.total > 0
         ? 'Сканирование: ${scan.processed} из ${scan.total}'
-        : 'Поиск MP3-файлов...';
+        : 'Поиск аудиофайлов...';
 
     return Card(
       child: Padding(
