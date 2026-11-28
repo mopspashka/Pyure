@@ -14,6 +14,8 @@ class TrackTile extends StatelessWidget {
     this.isPlaying = false,
     this.showAlbum = true,
     this.showTrackNumber = false,
+    this.subtitleOverride,
+    this.trailing,
     super.key,
   });
 
@@ -23,15 +25,17 @@ class TrackTile extends StatelessWidget {
   final bool isPlaying;
   final bool showAlbum;
   final bool showTrackNumber;
+  final String? subtitleOverride;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
 
-    final subtitle = showAlbum
-        ? '${track.artist} • ${track.album}'
-        : track.artist;
+    final subtitle =
+        subtitleOverride ??
+        (showAlbum ? '${track.artist} • ${track.album}' : track.artist);
 
     return InkWell(
       onTap: onTap,
@@ -136,6 +140,10 @@ class TrackTile extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+            if (trailing != null) ...[
+              const SizedBox(width: 6),
+              trailing!,
+            ],
           ],
         ),
       ),

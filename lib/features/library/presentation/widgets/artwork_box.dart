@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/pyure_theme.dart';
+import '../../../../core/utils/audio_formats.dart';
 
 /// Ограничивает число одновременных декодирований новых обложек при быстрой
 /// прокрутке длинных списков, чтобы не перегружать пул декодеров и GPU-текстуры
@@ -178,7 +179,9 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   }
 
   ImageProvider _buildProvider() {
-    final base = FileImage(File(widget.path));
+    final ImageProvider base = isRemoteHttpSource(widget.path)
+        ? NetworkImage(widget.path)
+        : FileImage(File(widget.path));
     if (_useFullResolutionFallback) {
       return base;
     }
@@ -265,7 +268,10 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   void _startWatchdog(ImageProvider provider) {
     _watchdogTimer?.cancel();
     if (_imageInfo != null || _failed) return;
-    _watchdogTimer = Timer(const Duration(milliseconds: 1800), () {
+    final timeout = isRemoteHttpSource(widget.path)
+        ? const Duration(seconds: 6)
+        : const Duration(milliseconds: 1800);
+    _watchdogTimer = Timer(timeout, () {
       if (!mounted || _imageInfo != null || _failed) return;
       _releaseDecodeSlot();
       _evictProviderSync(provider);
@@ -313,7 +319,9 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
     if (!mounted) return;
     _evictProviderSync(_buildProvider());
     final canRetryFullResolution =
-        !_useFullResolutionFallback && error is! FileSystemException;
+        !_useFullResolutionFallback &&
+        !isRemoteHttpSource(widget.path) &&
+        error is! FileSystemException;
     if (canRetryFullResolution) {
       // Если ResizeImage не смог декодировать существующий файл,
       // пробуем декодировать исходный файл без ресайза.

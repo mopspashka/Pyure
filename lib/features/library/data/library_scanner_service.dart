@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/models/track.dart';
 import '../../../core/platform/music_source.dart';
+import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import 'metadata_fallback_resolver.dart';
 
@@ -147,15 +148,17 @@ class LibraryScannerService {
             ),
           );
 
-          // Если файл без ведущего ID3v2 и в префиксе нет тегов, пробуем
-          // прочитать весь файл (для ID3v1 / APEv2 в конце файла).
-          if (raw != null &&
-              raw.isPartialRead &&
-              !raw.hasLeadingId3v2 &&
-              raw.title == null &&
-              raw.artworkPath == null &&
+          // Если префиксное чтение не дало тегов/обложки (ID3v1 / APEv2 / trailing moov
+          // или trailing ID3v2 у DSF в конце файла), дочитываем весь файл до 96 МБ.
+          final needsFullReadFallback =
               entry.sizeBytes > 0 &&
-              entry.sizeBytes <= 32 * 1024 * 1024) {
+              entry.sizeBytes <= 96 * 1024 * 1024 &&
+              (raw == null ||
+                  (raw.isPartialRead &&
+                      !raw.hasLeadingId3v2 &&
+                      raw.title == null &&
+                      raw.artworkPath == null));
+          if (needsFullReadFallback) {
             raw = await storageSource.withReadableFile<_RawId3Payload?>(
               entry.sourceUri,
               (file) => pool.parse(
@@ -436,11 +439,37 @@ _RawId3Payload? _parseTrackSync({
     final actualLen = file.lengthSync();
     final isPartialRead = fullFileSizeBytes > 0 && actualLen < fullFileSizeBytes;
     final hasLeadingId3 = _fileStartsWithId3(file, actualLen);
+    final ext = resolveAudioExtension(filePath, fallback: '');
+
+    if (ext == '.dsf') {
+      final dsf = readDsfMetadataSync(file);
+      if (dsf != null) {
+        String? dsfArtworkPath;
+        if (dsf.artworkBytes != null && dsf.artworkBytes!.isNotEmpty) {
+          dsfArtworkPath = _writeCoverBytesSync(
+            artworkDirPath: artworkDirPath,
+            coverBytes: dsf.artworkBytes!,
+            workerIndex: workerIndex,
+          );
+        }
+        return (
+          title: dsf.title,
+          artist: dsf.artist,
+          album: dsf.album,
+          trackNumber: dsf.trackNumber,
+          durationMs: dsf.durationMs,
+          artworkPath: dsfArtworkPath,
+          hasLeadingId3v2: false,
+          isPartialRead: isPartialRead,
+        );
+      }
+    }
 
     final metadata = readMetadata(file, getImage: true);
     var durationMs = metadata.duration?.inMilliseconds ?? 0;
 
-    if (isPartialRead &&
+    if (ext == '.mp3' &&
+        isPartialRead &&
         durationMs > 0 &&
         metadata.bitrate != null &&
         metadata.bitrate! > 0) {
@@ -459,28 +488,11 @@ _RawId3Payload? _parseTrackSync({
     if (metadata.pictures.isNotEmpty) {
       final coverBytes = metadata.pictures.first.bytes;
       if (coverBytes.isNotEmpty) {
-        final targetPath = _resolveArtworkFilePath(artworkDirPath, coverBytes);
-        final targetFile = File(targetPath);
-        if (!targetFile.existsSync()) {
-          final tmp = File('$targetPath.w$workerIndex.tmp');
-          try {
-            tmp.writeAsBytesSync(coverBytes, flush: false);
-            if (!targetFile.existsSync()) {
-              tmp.renameSync(targetPath);
-            } else {
-              tmp.deleteSync();
-            }
-          } catch (_) {
-            if (tmp.existsSync()) {
-              try {
-                tmp.deleteSync();
-              } catch (_) {}
-            }
-          }
-        }
-        if (targetFile.existsSync()) {
-          artworkPath = targetPath;
-        }
+        artworkPath = _writeCoverBytesSync(
+          artworkDirPath: artworkDirPath,
+          coverBytes: coverBytes,
+          workerIndex: workerIndex,
+        );
       }
     }
 
@@ -499,6 +511,33 @@ _RawId3Payload? _parseTrackSync({
   } catch (_) {
     return null;
   }
+}
+
+String? _writeCoverBytesSync({
+  required String artworkDirPath,
+  required Uint8List coverBytes,
+  required int workerIndex,
+}) {
+  final targetPath = _resolveArtworkFilePath(artworkDirPath, coverBytes);
+  final targetFile = File(targetPath);
+  if (!targetFile.existsSync()) {
+    final tmp = File('$targetPath.w$workerIndex.tmp');
+    try {
+      tmp.writeAsBytesSync(coverBytes, flush: false);
+      if (!targetFile.existsSync()) {
+        tmp.renameSync(targetPath);
+      } else {
+        tmp.deleteSync();
+      }
+    } catch (_) {
+      if (tmp.existsSync()) {
+        try {
+          tmp.deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
+  return targetFile.existsSync() ? targetPath : null;
 }
 
 bool _fileStartsWithId3(File file, int length) {

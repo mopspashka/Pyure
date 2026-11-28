@@ -8,6 +8,7 @@ import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:saf_util/saf_util_platform_interface.dart' show SafDocumentFile;
 
+import '../utils/audio_formats.dart';
 import '../utils/formatters.dart';
 import 'music_source.dart';
 
@@ -23,6 +24,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
 
   final SafUtil _safUtil;
   final SafStream _safStream;
+  final Map<String, String> _extByUri = <String, String>{};
   Future<Directory>? _cachedTempDir;
 
   static const List<String> _coverCandidates = [
@@ -37,8 +39,18 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
   static const int _maxPlaybackCacheEntries = 4;
   static const int _prefixChunkBytes = 65536;
   static const int _headerTailPaddingBytes = 24576;
-  static const int _maxPrefixScanBytes = 8 * 1024 * 1024;
+  static const int _maxPrefixScanBytes = 16 * 1024 * 1024;
   static const int _noId3v2PrefixBytes = 32768;
+  static const int _containerPrefixBytes = 1024 * 1024;
+
+  String _extForUri(String sourceUri, {String? fileNameHint}) {
+    if (fileNameHint != null) {
+      final resolved = resolveAudioExtension(fileNameHint);
+      _extByUri[sourceUri] = resolved;
+      return resolved;
+    }
+    return _extByUri[sourceUri] ?? resolveAudioExtension(sourceUri);
+  }
 
   Future<Directory> _getTempDir() => _cachedTempDir ??= getTemporaryDirectory();
 
@@ -166,7 +178,8 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
         ));
         continue;
       }
-      if (!nameLower.startsWith('._') && nameLower.endsWith('.mp3')) {
+      if (isSupportedAudioFileName(doc.name)) {
+        _extByUri[doc.uri] = resolveAudioExtension(doc.name);
         mp3Docs.add(doc);
       } else {
         final priority = _coverCandidates.indexOf(nameLower);
@@ -208,8 +221,9 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     Future<T> Function(File file) action,
   ) async {
     final tempDir = await _getTempDir();
+    final ext = _extForUri(sourceUri);
     final tempFile = File(
-      p.join(tempDir.path, 'pyure_scan_${stableHexHash(sourceUri)}.mp3'),
+      p.join(tempDir.path, 'pyure_scan_${stableHexHash(sourceUri)}$ext'),
     );
     try {
       await _safStream.copyToLocalFile(sourceUri, tempFile.path);
@@ -229,8 +243,9 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     Future<T> Function(File file, int fullFileSizeBytes) action,
   ) async {
     final tempDir = await _getTempDir();
+    final ext = _extForUri(entry.sourceUri, fileNameHint: entry.fileName);
     final tempFile = File(
-      p.join(tempDir.path, 'pyure_hdr_${stableHexHash(entry.sourceUri)}.mp3'),
+      p.join(tempDir.path, 'pyure_hdr_${stableHexHash(entry.sourceUri)}$ext'),
     );
 
     Uint8List? prefixBytes;
@@ -332,18 +347,76 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
       offset += totalTag;
     }
 
-    final needed = offset > 0
-        ? offset + _headerTailPaddingBytes
-        : _noId3v2PrefixBytes;
+    int needed;
+    if (offset > 0) {
+      needed = offset + _headerTailPaddingBytes;
+    } else if (_startsWithFlacMagic(bytes)) {
+      needed = _estimateFlacHeaderBytes(bytes);
+    } else if (_looksLikeRichContainerHeader(bytes)) {
+      needed = _containerPrefixBytes;
+    } else {
+      needed = _noId3v2PrefixBytes;
+    }
     if (knownSizeBytes > 0 && knownSizeBytes < needed) {
       return knownSizeBytes;
     }
     return needed > _maxPrefixScanBytes ? _maxPrefixScanBytes : needed;
   }
 
+  bool _startsWithFlacMagic(Uint8List bytes) =>
+      bytes.length >= 4 &&
+      bytes[0] == 0x66 &&
+      bytes[1] == 0x4C &&
+      bytes[2] == 0x61 &&
+      bytes[3] == 0x43; // 'fLaC'
+
+  int _estimateFlacHeaderBytes(Uint8List bytes) {
+    var pos = 4;
+    while (pos + 4 <= bytes.length) {
+      final header = bytes[pos];
+      final isLast = (header & 0x80) != 0;
+      final blockLen =
+          (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3];
+      pos += 4 + blockLen;
+      if (pos > _maxPrefixScanBytes) return _maxPrefixScanBytes;
+      if (isLast) return pos + _headerTailPaddingBytes;
+    }
+    return _containerPrefixBytes;
+  }
+
+  bool _looksLikeRichContainerHeader(Uint8List bytes) {
+    if (bytes.length < 12) return false;
+    // MP4/M4A/ALAC ('ftyp'), OGG/Opus ('OggS'), WAV ('RIFF'), AIFF ('FORM'),
+    // APE ('MAC '), WavPack ('wvpk').
+    return (bytes[4] == 0x66 &&
+            bytes[5] == 0x74 &&
+            bytes[6] == 0x79 &&
+            bytes[7] == 0x70) ||
+        (bytes[0] == 0x4F &&
+            bytes[1] == 0x67 &&
+            bytes[2] == 0x67 &&
+            bytes[3] == 0x53) ||
+        (bytes[0] == 0x52 &&
+            bytes[1] == 0x49 &&
+            bytes[2] == 0x46 &&
+            bytes[3] == 0x46) ||
+        (bytes[0] == 0x46 &&
+            bytes[1] == 0x4F &&
+            bytes[2] == 0x52 &&
+            bytes[3] == 0x4D) ||
+        (bytes[0] == 0x4D &&
+            bytes[1] == 0x41 &&
+            bytes[2] == 0x43 &&
+            bytes[3] == 0x20) ||
+        (bytes[0] == 0x77 &&
+            bytes[1] == 0x76 &&
+            bytes[2] == 0x70 &&
+            bytes[3] == 0x6B);
+  }
+
   @override
   Future<String> resolvePlayableSource(String sourceUri) async {
-    if (!sourceUri.startsWith('content://')) {
+    if (isRemoteHttpSource(sourceUri) || !sourceUri.startsWith('content://')) {
       return sourceUri;
     }
     final tempDir = await _getTempDir();
@@ -352,9 +425,10 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
       await cacheDir.create(recursive: true);
     }
 
+    final ext = _extForUri(sourceUri);
     final targetPath = p.join(
       cacheDir.path,
-      '${stableHexHash(sourceUri)}.mp3',
+      '${stableHexHash(sourceUri)}$ext',
     );
     final targetFile = File(targetPath);
     if (await targetFile.exists()) {

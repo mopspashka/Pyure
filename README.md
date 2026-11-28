@@ -10,8 +10,7 @@
 
 ## Русский
 
-Локальный офлайн MP3-плеер без рекламы, аккаунтов и лишних разрешений.
-Работает исключительно с вашей папкой с музыкой на устройстве.
+Преимущественно локальный офлайн-плеер без рекламы, аккаунтов и лишних разрешений — с поддержкой множества аудиоформатов (включая форматы аппаратных Hi-Fi плееров) и встроенным поиском бесплатной открытой музыки онлайн.
 
 ### Скриншоты
 
@@ -27,14 +26,21 @@
 - **Windows** — **Windows 10** и **Windows 11** (`x64`, необходимые системные библиотеки VC++ включены в установщик).
 - **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** и **Fedora**.
 
+### Поддерживаемые аудиоформаты и кодеки
+
+- **Популярные и с потерями**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
+- **Lossless и нежатые**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
+- **Hi-Res / физические плееры (DAP)**: `DSD (.dsf / .dff)` (с чтением длительности и встроенных ID3/обложек для `.dsf`)
+
 ### Что умеет
 
-- Сканирует выбранную папку и подпапки с MP3, сохраняет библиотеку в локальный кэш SQLite.
-- Читает ID3-теги и обложки (встроенные в файл или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
+- Сканирует выбранную папку и подпапки, сохраняет локальную библиотеку в SQLite.
+- Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
 - Сортирует альбомы по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треки по названию, альбому или дате добавления.
-- Мгновенно ищет по трекам, исполнителям и альбомам, помнит последний трек, позицию и громкость.
+- Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»**: мгновенный поиск по локальной базе и поиск по бесплатным легальным площадкам (**Audius**, **Openverse / Creative Commons**, **Internet Archive**).
+- Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
 - Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
-- На Android открывает музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для встроенной проверки и скачивания обновлений с GitHub Releases.
+- На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
 - Поддерживает обновление прямо внутри приложения на Android (APK), Windows (установщик с автоперезапуском) и подбор пакета на Linux.
 
 ### Установка
@@ -78,8 +84,7 @@
 
 ## English
 
-Local offline MP3 player with no ads, accounts, or unnecessary permissions.
-Works exclusively with your chosen music folder on the device.
+A primarily local offline audio player with no ads, accounts, or intrusive permissions — supporting popular & hardware DAP audio formats alongside optional online search for free, open-licensed music.
 
 ### Screenshots
 
@@ -95,14 +100,21 @@ Works exclusively with your chosen music folder on the device.
 - **Windows** — **Windows 10** and **Windows 11** (`x64`, required VC++ runtime libraries are bundled in the installer).
 - **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux**, and **Fedora**.
 
+### Supported audio formats & codecs
+
+- **Lossy & standard**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
+- **Lossless & uncompressed**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
+- **Hi-Res / hardware DAP formats**: `DSD (.dsf / .dff)` (including `.dsf` duration and embedded ID3/artwork reading)
+
 ### Features
 
-- Scans your selected folder and subfolders for MP3 files and caches the library in local SQLite storage.
-- Reads ID3 tags and album art (embedded or adjacent `cover.jpg` / `folder.jpg`). Falls back to parsing filenames (`Artist - Track`) and parent folder names for albums when tags are missing.
+- Scans your selected folder and subfolders and caches your local library in SQLite.
+- Reads tags and album art (`ID3`, `Vorbis`, `MP4`, `FLAC`, `RIFF`, `APEv2`, `DSF`, or adjacent `cover.jpg` / `folder.jpg`). Falls back to parsing filenames (`Artist - Track`) and parent folder names for albums when tags are missing.
 - Sorts albums by artist and title (`A–Z` before Cyrillic `А–Я`), and tracks by title, album, or date added.
-- Instant search across tracks, artists, and albums; remembers last played track, position, and volume.
+- Split **Offline / Online** search in the **Search** tab: instant filtering across local SQLite plus search on free, legal open-music platforms (**Audius**, **Openverse / Creative Commons**, **Internet Archive**).
+- Dedicated **Online** tab where you can save favorite tracks found online, stream them with artwork, and remove them anytime.
 - Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
-- On Android, accesses music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for checking and downloading app updates from GitHub Releases.
+- On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.
 - Built-in in-app updates on Android (APK) and Windows (silent setup with automatic relaunch), plus distro-matched package download on Linux.
 
 ### Installation

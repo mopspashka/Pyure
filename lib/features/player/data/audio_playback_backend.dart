@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:media_kit/media_kit.dart';
 
+import '../../../core/utils/audio_formats.dart';
+
 /// Абстракция над аудиодвижком (упрощает тестирование без нативного libmpv).
 abstract interface class AudioPlaybackBackend {
   Stream<bool> get playingStream;
@@ -86,9 +88,24 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
   @override
   Stream<bool> get completedStream => _player.stream.completed;
 
+  Future<void> _configureStreamCache(String source) async {
+    try {
+      final platform = _player.platform;
+      if (platform is NativePlayer) {
+        if (isRemoteHttpSource(source)) {
+          await platform.setProperty('cache', 'yes');
+          await platform.setProperty('demuxer-max-bytes', '16MiB');
+        } else if (Platform.isAndroid) {
+          await platform.setProperty('cache', 'no');
+        }
+      }
+    } catch (_) {}
+  }
+
   @override
   Future<void> open(String source, {required bool play}) async {
     await _ensureAndroidConfigured();
+    await _configureStreamCache(source);
     if (Platform.isAndroid && _hasOpenedInitialMedia) {
       final platform = _player.platform;
       if (platform is NativePlayer) {

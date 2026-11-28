@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
+import '../../../core/utils/audio_formats.dart';
 import '../../library/presentation/library_provider.dart';
 import '../data/audio_playback_backend.dart';
 import '../data/system_media_bridge.dart';
@@ -201,9 +202,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       );
       if (track == null || !ref.mounted) return;
 
-      final allTracks = await db.getAllTracks(
-        sortOrder: prefs.getTrackSortOrder(),
-      );
+      final allTracks = isRemoteHttpSource(track.sourceUri)
+          ? await db.getOnlineTracks()
+          : await db.getAllTracks(sortOrder: prefs.getTrackSortOrder());
       if (!ref.mounted || _transitionGeneration > 0) return;
 
       final queue = allTracks.isNotEmpty
@@ -436,6 +437,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         : (state.repeatMode == PlaybackRepeatMode.all ? 0 : -1);
     if (nextIndex < 0 || nextIndex == currentIndex) return;
     final nextTrack = state.queue[nextIndex];
+    if (isRemoteHttpSource(nextTrack.sourceUri)) return;
     try {
       await ref
           .read(musicStorageSourceProvider)
@@ -481,15 +483,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
-    final file = File(artworkPath);
-    if (!await file.exists()) {
-      _cacheAmbientColor(artworkPath, null);
-      return;
+    final isRemote = isRemoteHttpSource(artworkPath);
+    if (!isRemote) {
+      final file = File(artworkPath);
+      if (!await file.exists()) {
+        _cacheAmbientColor(artworkPath, null);
+        return;
+      }
     }
 
     try {
+      final ImageProvider baseProvider = isRemote
+          ? NetworkImage(artworkPath)
+          : FileImage(File(artworkPath));
       final scheme = await ColorScheme.fromImageProvider(
-        provider: ResizeImage(FileImage(file), width: 64),
+        provider: ResizeImage(baseProvider, width: 64),
         brightness: Brightness.dark,
       );
       final glowColor = scheme.primary;
