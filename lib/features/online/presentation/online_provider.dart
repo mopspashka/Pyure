@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/models/search_by_mode.dart';
 import '../../../core/models/track.dart';
 import '../../library/presentation/library_provider.dart';
+import '../../navigation/presentation/navigation_provider.dart';
 import '../data/online_music_service.dart';
 
 final onlineMusicServiceProvider = Provider<OnlineMusicService>(
@@ -168,8 +170,10 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     await search(state.query);
   }
 
-  Future<void> search(String query) async {
+  Future<void> search(String query, {SearchByMode? searchBy}) async {
     final myGen = ++_generation;
+    final currentBy = ref.read(searchByModeProvider);
+    final effectiveBy = searchBy ?? currentBy;
     state = state.copyWith(
       query: query,
       isSearching: true,
@@ -182,6 +186,7 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
       final items = await service.search(
         query: query,
         platform: state.selectedPlatform,
+        searchBy: effectiveBy,
       );
       if (!ref.mounted || myGen != _generation) return;
       state = state.copyWith(

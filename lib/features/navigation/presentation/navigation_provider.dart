@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/models/search_by_mode.dart';
+
 /// Режим вкладки поиска: по локальной оффлайн-библиотеке или по онлайн-площадкам.
 enum SearchScope {
   offline(labelRu: 'Оффлайн'),
@@ -81,6 +83,32 @@ class SearchScopeNotifier extends Notifier<SearchScope> {
 final searchScopeProvider = NotifierProvider<SearchScopeNotifier, SearchScope>(
   SearchScopeNotifier.new,
 );
+
+class SearchByModeNotifier extends Notifier<SearchByMode> {
+  @override
+  SearchByMode build() => SearchByMode.all;
+
+  void toggleArtist() {
+    state = state == SearchByMode.artist
+        ? SearchByMode.all
+        : SearchByMode.artist;
+  }
+
+  void toggleTitle() {
+    state = state == SearchByMode.title
+        ? SearchByMode.all
+        : SearchByMode.title;
+  }
+
+  void setMode(SearchByMode mode) {
+    state = mode;
+  }
+}
+
+final searchByModeProvider =
+    NotifierProvider<SearchByModeNotifier, SearchByMode>(
+      SearchByModeNotifier.new,
+    );
 
 class SearchQueryNotifier extends Notifier<String> {
   @override

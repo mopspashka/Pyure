@@ -4,16 +4,22 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/models/search_by_mode.dart';
 import '../../../core/models/track.dart';
+import '../../../core/utils/formatters.dart';
 
 /// Открытые и публичные площадки для поиска и прослушивания музыки без ключей и подписок.
 enum OnlineMusicPlatform {
   all(labelRu: 'Все площадки', badge: 'Все'),
+  archive(labelRu: 'Archive.org', badge: 'Archive.org'),
   audius(labelRu: 'Audius', badge: 'Audius'),
   openverse(labelRu: 'Openverse (CC)', badge: 'CC Music'),
-  archive(labelRu: 'Archive.org', badge: 'Archive.org'),
+  ccmixter(labelRu: 'ccMixter', badge: 'ccMixter'),
+  funkwhale(labelRu: 'Funkwhale', badge: 'Funkwhale'),
+  hearthis(labelRu: 'HearThis.at', badge: 'HearThis.at'),
   wikimedia(labelRu: 'Wikimedia', badge: 'Wikimedia'),
   radio(labelRu: 'Радио (LIVE)', badge: 'LIVE'),
+  somafm(labelRu: 'SomaFM (LIVE)', badge: 'SomaFM'),
   itunes(labelRu: 'iTunes (30с)', badge: 'Превью 30с');
 
   const OnlineMusicPlatform({required this.labelRu, required this.badge});
@@ -50,9 +56,12 @@ class OnlineTrackResult {
 
   String get displaySourceLabel {
     if (isLiveStream) {
-      return licenseLabel != null && licenseLabel!.isNotEmpty
-          ? 'Радио LIVE · $licenseLabel'
+      final base = platform == OnlineMusicPlatform.somafm
+          ? 'SomaFM LIVE'
           : 'Радио LIVE';
+      return licenseLabel != null && licenseLabel!.isNotEmpty
+          ? '$base · $licenseLabel'
+          : base;
     }
     if (licenseLabel != null && licenseLabel!.isNotEmpty) {
       return '${platform.badge} · $licenseLabel';
@@ -104,27 +113,26 @@ int parseFlexibleDurationMs(Object? raw) {
   return (seconds * 1000).round();
 }
 
-/// Клиент поиска музыки по бесплатным и публичным каталогам без API-ключей:
-/// - **Audius** — независимые исполнители (полные треки)
-/// - **Openverse (CC)** — Creative Commons и Jamendo CC (полные треки)
-/// - **Internet Archive** — музыкальные архивы, бутлеги, демо и netlabels (полные записи)
-/// - **Wikimedia Commons** — общественное достояние, классика и фолк (полные записи)
-/// - **Radio Browser** — живые HTTPS-радиостанции по жанрам и тегам (поток 24/7)
-/// - **iTunes Preview** — официальный каталог Apple (30-секундные превью популярных и нишевых треков)
+/// Клиент поиска музыки по 10 открытым и публичным каталогам без API-ключей:
+/// Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at,
+/// Wikimedia Commons, Radio Browser, SomaFM и iTunes (превью 30с).
 class OnlineMusicService {
   OnlineMusicService({HttpClient Function()? httpClientFactory})
     : _httpClientFactory = httpClientFactory ?? _defaultClient;
 
   final HttpClient Function() _httpClientFactory;
+  List<Map<String, dynamic>>? _cachedSomaChannels;
+  int _somaCachedAtMs = 0;
 
   static HttpClient _defaultClient() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
-  static const String _userAgent = 'Pyure/0.1.7';
+  static const String _userAgent = 'Mozilla/5.0 Pyure/0.1.8';
 
   Future<List<OnlineTrackResult>> search({
     required String query,
     OnlineMusicPlatform platform = OnlineMusicPlatform.all,
+    SearchByMode searchBy = SearchByMode.all,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
@@ -136,8 +144,12 @@ class OnlineMusicService {
         OnlineMusicPlatform.archive,
         OnlineMusicPlatform.audius,
         OnlineMusicPlatform.openverse,
+        OnlineMusicPlatform.ccmixter,
+        OnlineMusicPlatform.funkwhale,
+        OnlineMusicPlatform.hearthis,
         OnlineMusicPlatform.wikimedia,
         OnlineMusicPlatform.radio,
+        OnlineMusicPlatform.somafm,
         OnlineMusicPlatform.itunes,
       ],
       _ => [platform],
@@ -153,14 +165,24 @@ class OnlineMusicService {
             final res = switch (p) {
               OnlineMusicPlatform.audius => await _searchAudius(trimmed),
               OnlineMusicPlatform.openverse => await _searchOpenverse(trimmed),
-              OnlineMusicPlatform.archive => await _searchArchive(trimmed),
+              OnlineMusicPlatform.archive => await _searchArchive(
+                trimmed,
+                searchBy: searchBy,
+              ),
+              OnlineMusicPlatform.ccmixter => await _searchCcMixter(trimmed),
+              OnlineMusicPlatform.funkwhale => await _searchFunkwhale(trimmed),
+              OnlineMusicPlatform.hearthis => await _searchHearThis(trimmed),
               OnlineMusicPlatform.wikimedia => await _searchWikimedia(trimmed),
               OnlineMusicPlatform.radio => await _searchRadio(trimmed),
-              OnlineMusicPlatform.itunes => await _searchItunes(trimmed),
+              OnlineMusicPlatform.somafm => await _searchSomaFm(trimmed),
+              OnlineMusicPlatform.itunes => await _searchItunes(
+                trimmed,
+                searchBy: searchBy,
+              ),
               OnlineMusicPlatform.all => const <OnlineTrackResult>[],
             };
             hadAnySuccess = true;
-            return res;
+            return _filterAndScoreByMode(res, trimmed, searchBy);
           } catch (e) {
             lastError = e;
             return const <OnlineTrackResult>[];
@@ -172,6 +194,33 @@ class OnlineMusicService {
       throw lastError!;
     }
     return _interleaveAndDedupe(perProvider);
+  }
+
+  List<OnlineTrackResult> _filterAndScoreByMode(
+    List<OnlineTrackResult> items,
+    String query,
+    SearchByMode searchBy,
+  ) {
+    if (searchBy == SearchByMode.all) return items;
+    final normQuery = normalizeSearchText(query);
+    if (normQuery.isEmpty) return items;
+
+    final matched = <OnlineTrackResult>[];
+    for (final item in items) {
+      final bool hits;
+      if (searchBy == SearchByMode.artist) {
+        hits = matchesNormalizedSearch(item.artist, normQuery) ||
+            (item.artist == 'Archive.org' &&
+                matchesNormalizedSearch(item.album, normQuery));
+      } else {
+        hits = matchesNormalizedSearch(item.title, normQuery) ||
+            matchesNormalizedSearch(item.album, normQuery);
+      }
+      if (hits) {
+        matched.add(item);
+      }
+    }
+    return matched;
   }
 
   Future<List<OnlineTrackResult>> fetchDiscovery({
@@ -194,8 +243,9 @@ class OnlineMusicService {
       case OnlineMusicPlatform.all:
         await Future.wait([
           runStep(_fetchAudiusTrending),
+          runStep(() => _searchFunkwhale('electronic')),
           runStep(() => _searchOpenverse('ambient')),
-          runStep(() => _searchRadio('rock')),
+          runStep(() => _searchSomaFm('')),
         ]);
       case OnlineMusicPlatform.audius:
         await runStep(_fetchAudiusTrending);
@@ -203,10 +253,18 @@ class OnlineMusicService {
         await runStep(() => _searchOpenverse('ambient'));
       case OnlineMusicPlatform.archive:
         await runStep(() => _searchArchive('ambient'));
+      case OnlineMusicPlatform.ccmixter:
+        await runStep(() => _searchCcMixter('chill'));
+      case OnlineMusicPlatform.funkwhale:
+        await runStep(() => _searchFunkwhale('electronic'));
+      case OnlineMusicPlatform.hearthis:
+        await runStep(_fetchHearThisFeed);
       case OnlineMusicPlatform.wikimedia:
         await runStep(() => _searchWikimedia('Beethoven'));
       case OnlineMusicPlatform.radio:
         await runStep(() => _searchRadio('rock'));
+      case OnlineMusicPlatform.somafm:
+        await runStep(() => _searchSomaFm(''));
       case OnlineMusicPlatform.itunes:
         await runStep(() => _searchItunes('synthwave'));
     }
@@ -251,10 +309,7 @@ class OnlineMusicService {
       final response = await request.close().timeout(const Duration(seconds: 12));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.drain<void>();
-        throw HttpException(
-          'HTTP ${response.statusCode}',
-          uri: uri,
-        );
+        throw HttpException('HTTP ${response.statusCode}', uri: uri);
       }
       final body = await utf8.decoder
           .bind(response)
@@ -284,7 +339,7 @@ class OnlineMusicService {
       'time': 'week',
     });
     return parseAudiusResponse(await _getJson(uri))
-        .take(20)
+        .take(15)
         .toList(growable: false);
   }
 
@@ -331,7 +386,7 @@ class OnlineMusicService {
           durationMs: durationSec > 0 ? durationSec * 1000 : 0,
         ),
       );
-      if (out.length >= 20) break;
+      if (out.length >= 15) break;
     }
     return out;
   }
@@ -396,30 +451,247 @@ class OnlineMusicService {
   }
 
   // ---------------------------------------------------------------------------
-  // Internet Archive (полный архив аудио без узких ограничений по коллекциям)
+  // ccMixter (Creative Commons музыка и ремиксы, Referer добавляется в бэкенде)
   // ---------------------------------------------------------------------------
 
-  Future<List<OnlineTrackResult>> _searchArchive(String query) async {
+  Future<List<OnlineTrackResult>> _searchCcMixter(String query) async {
+    final uri = Uri.https('ccmixter.org', '/api/query', {
+      'f': 'json',
+      'search': query,
+      'limit': '15',
+    });
+    return parseCcMixterResponse(await _getJson(uri));
+  }
+
+  static List<OnlineTrackResult> parseCcMixterResponse(dynamic decoded) {
+    if (decoded is! List) return const [];
+    final out = <OnlineTrackResult>[];
+
+    for (final raw in decoded) {
+      if (raw is! Map) continue;
+      final title = (raw['upload_name'] as String?)?.trim() ?? '';
+      final artist = (raw['user_name'] as String?)?.trim() ?? 'ccMixter';
+      if (title.isEmpty) continue;
+
+      final files = raw['files'];
+      if (files is! List) continue;
+      String? mp3Url;
+      var durationMs = 0;
+      for (final f in files) {
+        if (f is! Map) continue;
+        final url = (f['download_url'] as String?)?.trim() ?? '';
+        final lower = url.toLowerCase();
+        if (!lower.startsWith('https://')) continue;
+        if (lower.endsWith('.mp3') ||
+            lower.endsWith('.ogg') ||
+            lower.endsWith('.flac')) {
+          mp3Url = url;
+          final fmtInfo = f['file_format_info'];
+          if (fmtInfo is Map) {
+            durationMs = parseFlexibleDurationMs(fmtInfo['ps']);
+          }
+          break;
+        }
+      }
+      if (mp3Url == null) continue;
+
+      final lic = (raw['license_name'] as String?)?.trim();
+      final uploadId = raw['upload_id']?.toString() ?? mp3Url;
+      out.add(
+        OnlineTrackResult(
+          id: 'ccmixter:$uploadId',
+          platform: OnlineMusicPlatform.ccmixter,
+          title: title,
+          artist: artist,
+          album: 'ccMixter',
+          streamUrl: mp3Url,
+          durationMs: durationMs,
+          licenseLabel: (lic != null && lic.isNotEmpty) ? lic : 'CC',
+        ),
+      );
+      if (out.length >= 15) break;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Funkwhale (Fediverse open audio — Tanukitunes)
+  // ---------------------------------------------------------------------------
+
+  Future<List<OnlineTrackResult>> _searchFunkwhale(String query) async {
+    final uri = Uri.https('tanukitunes.com', '/api/v1/tracks/', {
+      'playable': 'true',
+      'q': query,
+      'page_size': '15',
+    });
+    return parseFunkwhaleResponse(
+      await _getJson(uri),
+      baseOrigin: 'https://tanukitunes.com',
+    );
+  }
+
+  static List<OnlineTrackResult> parseFunkwhaleResponse(
+    dynamic decoded, {
+    String baseOrigin = 'https://tanukitunes.com',
+  }) {
+    if (decoded is! Map<String, dynamic>) return const [];
+    final results = decoded['results'];
+    if (results is! List) return const [];
+
+    final out = <OnlineTrackResult>[];
+    for (final raw in results) {
+      if (raw is! Map) continue;
+      final title = (raw['title'] as String?)?.trim() ?? '';
+      if (title.isEmpty) continue;
+
+      String? listenUrl = (raw['listen_url'] as String?)?.trim();
+      var durationMs = 0;
+      final uploads = raw['uploads'];
+      if (uploads is List && uploads.isNotEmpty && uploads.first is Map) {
+        final u0 = uploads.first as Map;
+        listenUrl ??= (u0['listen_url'] as String?)?.trim();
+        durationMs = parseFlexibleDurationMs(u0['duration']);
+      }
+      if (listenUrl == null || listenUrl.isEmpty) continue;
+      final fullStreamUrl = listenUrl.startsWith('http')
+          ? listenUrl
+          : '$baseOrigin$listenUrl';
+
+      final artistMap = raw['artist'];
+      final artist = artistMap is Map
+          ? ((artistMap['name'] as String?)?.trim() ?? 'Funkwhale')
+          : 'Funkwhale';
+
+      final albumMap = raw['album'];
+      final album = albumMap is Map
+          ? ((albumMap['title'] as String?)?.trim() ?? 'Funkwhale')
+          : 'Funkwhale';
+
+      String? artworkUrl;
+      if (albumMap is Map && albumMap['cover'] is Map) {
+        final urls = albumMap['cover']['urls'];
+        if (urls is Map) {
+          artworkUrl =
+              (urls['medium_square_crop'] as String?) ??
+              (urls['large_square_crop'] as String?) ??
+              (urls['original'] as String?);
+        }
+      }
+
+      out.add(
+        OnlineTrackResult(
+          id: 'funkwhale:${raw['id'] ?? fullStreamUrl}',
+          platform: OnlineMusicPlatform.funkwhale,
+          title: title,
+          artist: artist,
+          album: album,
+          streamUrl: fullStreamUrl,
+          artworkUrl:
+              (artworkUrl != null && artworkUrl.startsWith('https://'))
+                  ? artworkUrl
+                  : null,
+          durationMs: durationMs,
+        ),
+      );
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // HearThis.at
+  // ---------------------------------------------------------------------------
+
+  Future<List<OnlineTrackResult>> _searchHearThis(String query) async {
+    final uri = Uri.https('api-v2.hearthis.at', '/search/', {
+      't': query,
+      'page': '1',
+      'count': '12',
+    });
+    return parseHearThisResponse(await _getJson(uri));
+  }
+
+  Future<List<OnlineTrackResult>> _fetchHearThisFeed() async {
+    final uri = Uri.https('api-v2.hearthis.at', '/feed/', {
+      'type': 'popular',
+      'page': '1',
+      'count': '12',
+    });
+    return parseHearThisResponse(await _getJson(uri));
+  }
+
+  static List<OnlineTrackResult> parseHearThisResponse(dynamic decoded) {
+    if (decoded is! List) return const [];
+    final out = <OnlineTrackResult>[];
+
+    for (final raw in decoded) {
+      if (raw is! Map) continue;
+      final title = (raw['title'] as String?)?.trim() ?? '';
+      final stream = (raw['stream_url'] as String?)?.trim() ?? '';
+      if (title.isEmpty || !stream.toLowerCase().startsWith('https://')) {
+        continue;
+      }
+
+      final user = raw['user'];
+      final artist = user is Map
+          ? ((user['username'] as String?)?.trim() ?? 'HearThis')
+          : 'HearThis';
+      final genre = (raw['genre'] as String?)?.trim();
+      final durationMs = parseFlexibleDurationMs(raw['duration']);
+      final art =
+          (raw['artwork_url'] as String?)?.trim() ??
+          (raw['thumb'] as String?)?.trim();
+      final license = (raw['license'] as String?)?.trim();
+
+      out.add(
+        OnlineTrackResult(
+          id: 'hearthis:${raw['id'] ?? stream}',
+          platform: OnlineMusicPlatform.hearthis,
+          title: title,
+          artist: artist,
+          album: (genre != null && genre.isNotEmpty) ? genre : 'HearThis.at',
+          streamUrl: stream,
+          artworkUrl: (art != null && art.startsWith('https://')) ? art : null,
+          durationMs: durationMs,
+          licenseLabel: (license != null && license.isNotEmpty)
+              ? license.toUpperCase()
+              : null,
+        ),
+      );
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Internet Archive
+  // ---------------------------------------------------------------------------
+
+  Future<List<OnlineTrackResult>> _searchArchive(
+    String query, {
+    SearchByMode searchBy = SearchByMode.all,
+  }) async {
     final safeTerm = query.replaceAll('"', '').trim();
     if (safeTerm.isEmpty) return const [];
 
     const exclusions =
         '-collection:(podcasts OR librivoxaudio OR oldtimeradio OR newsandpublicaffairs)';
-    final exactQuery =
-        'mediatype:audio AND $exclusions AND '
-        '(title:("$safeTerm")^6 OR creator:("$safeTerm")^6 OR description:("$safeTerm")^3 OR "$safeTerm")';
-    final popularQuery =
-        'mediatype:audio AND $exclusions AND ("$safeTerm" OR ($safeTerm))';
+    final boostClause = switch (searchBy) {
+      SearchByMode.artist =>
+        '(creator:("$safeTerm")^10 OR title:("$safeTerm")^3 OR "$safeTerm")',
+      SearchByMode.title =>
+        '(title:("$safeTerm")^10 OR description:("$safeTerm")^2 OR "$safeTerm")',
+      SearchByMode.all =>
+        '(title:("$safeTerm")^6 OR creator:("$safeTerm")^6 OR description:("$safeTerm")^3 OR "$safeTerm")',
+    };
 
     final exactUri = Uri.https('archive.org', '/advancedsearch.php', {
-      'q': exactQuery,
+      'q': 'mediatype:audio AND $exclusions AND $boostClause',
       'fl[]': ['identifier', 'title', 'creator'],
       'rows': '5',
       'page': '1',
       'output': 'json',
     });
     final popularUri = Uri.https('archive.org', '/advancedsearch.php', {
-      'q': popularQuery,
+      'q': 'mediatype:audio AND $exclusions AND ("$safeTerm" OR ($safeTerm))',
       'fl[]': ['identifier', 'title', 'creator'],
       'sort[]': 'downloads desc',
       'rows': '5',
@@ -460,7 +732,7 @@ class OnlineMusicService {
     if (mergedDocs.isEmpty) return const [];
 
     final metaFutures = <Future<List<OnlineTrackResult>>>[];
-    for (final doc in mergedDocs.take(6)) {
+    for (final doc in mergedDocs.take(5)) {
       final ident = (doc['identifier'] as String?)?.trim() ?? '';
       if (ident.isEmpty) continue;
       final fallbackTitle = (doc['title'] as String?)?.trim() ?? ident;
@@ -561,7 +833,7 @@ class OnlineMusicService {
   }
 
   // ---------------------------------------------------------------------------
-  // Wikimedia Commons (Public Domain / CC классика, фолк, исторические записи)
+  // Wikimedia Commons
   // ---------------------------------------------------------------------------
 
   Future<List<OnlineTrackResult>> _searchWikimedia(String query) async {
@@ -605,7 +877,6 @@ class OnlineMusicService {
       final url = (info['url'] as String?)?.trim() ?? '';
       final size = (info['size'] as num?)?.toInt() ?? 0;
       if (!url.toLowerCase().startsWith('https://')) continue;
-      // Отсекаем короткие голосовые фразы/произношения < 150 КБ.
       if (size > 0 && size < 150 * 1024) continue;
 
       final cleanTitle = _prettyFilename(
@@ -634,30 +905,38 @@ class OnlineMusicService {
           licenseLabel: 'Public Domain / CC',
         ),
       );
-      if (out.length >= 15) break;
+      if (out.length >= 12) break;
     }
     return out;
   }
 
   // ---------------------------------------------------------------------------
-  // Radio Browser (живые HTTPS-радиостанции 24/7 по жанрам и названиям)
+  // Radio Browser (живые HTTPS-радиостанции)
   // ---------------------------------------------------------------------------
 
   Future<List<OnlineTrackResult>> _searchRadio(String query) async {
-    final nameUri = Uri.https('de1.api.radio-browser.info', '/json/stations/search', {
-      'name': query,
-      'limit': '10',
-      'hidebroken': 'true',
-      'order': 'clickcount',
-      'reverse': 'true',
-    });
-    final tagUri = Uri.https('de1.api.radio-browser.info', '/json/stations/search', {
-      'tag': query.toLowerCase(),
-      'limit': '10',
-      'hidebroken': 'true',
-      'order': 'clickcount',
-      'reverse': 'true',
-    });
+    final nameUri = Uri.https(
+      'de1.api.radio-browser.info',
+      '/json/stations/search',
+      {
+        'name': query,
+        'limit': '10',
+        'hidebroken': 'true',
+        'order': 'clickcount',
+        'reverse': 'true',
+      },
+    );
+    final tagUri = Uri.https(
+      'de1.api.radio-browser.info',
+      '/json/stations/search',
+      {
+        'tag': query.toLowerCase(),
+        'limit': '10',
+        'hidebroken': 'true',
+        'order': 'clickcount',
+        'reverse': 'true',
+      },
+    );
 
     final batches = await Future.wait([
       _getJson(nameUri).catchError((_) => const <dynamic>[]),
@@ -682,7 +961,6 @@ class OnlineMusicService {
           (raw['url'] as String?)?.trim() ??
           '';
       if (name.isEmpty || !url.toLowerCase().startsWith('https://')) continue;
-      // Пропускаем спамные перегруженные названия агрегаторов > 90 символов.
       if (name.length > 90 || !seenUrls.add(url)) continue;
 
       final tags = (raw['tags'] as String?)?.trim() ?? '';
@@ -718,22 +996,106 @@ class OnlineMusicService {
           isLiveStream: true,
         ),
       );
+      if (out.length >= 10) break;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // SomaFM (тематические каналы без рекламы)
+  // ---------------------------------------------------------------------------
+
+  Future<List<OnlineTrackResult>> _searchSomaFm(String query) async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    var channels = _cachedSomaChannels;
+    if (channels == null || nowMs - _somaCachedAtMs > 600000) {
+      final decoded = await _getJson(
+        Uri.https('api.somafm.com', '/channels.json'),
+      );
+      if (decoded is Map<String, dynamic> && decoded['channels'] is List) {
+        channels = (decoded['channels'] as List)
+            .whereType<Map<Object?, Object?>>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList(growable: false);
+        _cachedSomaChannels = channels;
+        _somaCachedAtMs = nowMs;
+      } else {
+        return const [];
+      }
+    }
+    return parseSomaFmChannels(channels, query: query);
+  }
+
+  static List<OnlineTrackResult> parseSomaFmChannels(
+    List<dynamic> channels, {
+    String query = '',
+  }) {
+    final normQuery = normalizeSearchText(query);
+    final out = <OnlineTrackResult>[];
+
+    for (final raw in channels) {
+      if (raw is! Map) continue;
+      final id = (raw['id'] as String?)?.trim() ?? '';
+      final title = (raw['title'] as String?)?.trim() ?? '';
+      if (id.isEmpty || title.isEmpty) continue;
+
+      final genre = (raw['genre'] as String?)?.trim() ?? '';
+      final desc = (raw['description'] as String?)?.trim() ?? '';
+      final dj = (raw['dj'] as String?)?.trim() ?? '';
+
+      if (normQuery.isNotEmpty &&
+          !matchesNormalizedSearch(title, normQuery) &&
+          !matchesNormalizedSearch(genre, normQuery) &&
+          !matchesNormalizedSearch(desc, normQuery) &&
+          !matchesNormalizedSearch(dj, normQuery)) {
+        continue;
+      }
+
+      final art =
+          (raw['largeimage'] as String?)?.trim() ??
+          (raw['image'] as String?)?.trim();
+      final streamUrl = 'https://ice2.somafm.com/$id-128-mp3';
+
+      out.add(
+        OnlineTrackResult(
+          id: 'somafm:$id',
+          platform: OnlineMusicPlatform.somafm,
+          title: title,
+          artist: dj.isNotEmpty ? dj : 'SomaFM',
+          album: 'SomaFM',
+          streamUrl: streamUrl,
+          artworkUrl:
+              (art != null && art.startsWith('https://')) ? art : null,
+          durationMs: 0,
+          licenseLabel: genre.isNotEmpty ? genre : null,
+          isLiveStream: true,
+        ),
+      );
       if (out.length >= 12) break;
     }
     return out;
   }
 
   // ---------------------------------------------------------------------------
-  // iTunes Search API (официальные 30-секундные превью)
+  // iTunes Search API (официальные превью 30с)
   // ---------------------------------------------------------------------------
 
-  Future<List<OnlineTrackResult>> _searchItunes(String query) async {
-    final uri = Uri.https('itunes.apple.com', '/search', {
+  Future<List<OnlineTrackResult>> _searchItunes(
+    String query, {
+    SearchByMode searchBy = SearchByMode.all,
+  }) async {
+    final params = <String, String>{
       'term': query,
       'media': 'music',
       'entity': 'song',
       'limit': '15',
-    });
+    };
+    if (searchBy == SearchByMode.artist) {
+      params['attribute'] = 'artistTerm';
+    } else if (searchBy == SearchByMode.title) {
+      params['attribute'] = 'songTerm';
+    }
+    final uri = Uri.https('itunes.apple.com', '/search', params);
     return parseItunesResponse(await _getJson(uri));
   }
 

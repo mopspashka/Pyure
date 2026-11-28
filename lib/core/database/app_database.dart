@@ -4,9 +4,11 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../models/search_by_mode.dart';
 import '../models/track.dart';
 import '../models/track_sort_order.dart';
 import '../utils/audio_formats.dart';
+import '../utils/formatters.dart';
 
 /// Инициализирует FFI-драйвер SQLite для десктопных платформ.
 void initDesktopDatabaseIfNeeded() {
@@ -368,28 +370,38 @@ class AppDatabase {
     return rows.map(Track.fromMap).toList(growable: false);
   }
 
-  /// Мгновенный поиск с поддержкой кириллического регистра (через `*_norm`).
-  Future<List<Track>> searchTracks(String query) async {
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) return const [];
-
-    final escaped = normalized
-        .replaceAll(r'\', r'\\')
-        .replaceAll('%', r'\%')
-        .replaceAll('_', r'\_');
-    final pattern = '%$escaped%';
+  /// Мгновенный регистронезависимый поиск (кириллица/латиница/ё→е)
+  /// с фильтрацией по исполнителю или названию альбома/трека.
+  Future<List<Track>> searchTracks(
+    String query, {
+    SearchByMode by = SearchByMode.all,
+  }) async {
+    final normQuery = normalizeSearchText(query);
+    if (normQuery.isEmpty) return const [];
 
     final db = await _getDb();
     final rows = await db.query(
       'tracks',
-      where:
-          "title_norm LIKE ? ESCAPE '\\' "
-          "OR artist_norm LIKE ? ESCAPE '\\' "
-          "OR album_norm LIKE ? ESCAPE '\\'",
-      whereArgs: [pattern, pattern, pattern],
       orderBy: 'title_norm ASC, artist_norm ASC',
     );
-    return rows.map(Track.fromMap).toList(growable: false);
+    final out = <Track>[];
+    for (final row in rows) {
+      final track = Track.fromMap(row);
+      final matches = switch (by) {
+        SearchByMode.all =>
+          matchesNormalizedSearch(track.title, normQuery) ||
+              matchesNormalizedSearch(track.artist, normQuery) ||
+              matchesNormalizedSearch(track.album, normQuery),
+        SearchByMode.artist => matchesNormalizedSearch(track.artist, normQuery),
+        SearchByMode.title =>
+          matchesNormalizedSearch(track.title, normQuery) ||
+              matchesNormalizedSearch(track.album, normQuery),
+      };
+      if (matches) {
+        out.add(track);
+      }
+    }
+    return out;
   }
 
   Future<void> close() async {

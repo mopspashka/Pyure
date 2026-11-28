@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/album_sort_order.dart';
+import '../../../core/models/search_by_mode.dart';
 import '../../../core/models/track.dart';
 import '../../../core/models/track_sort_order.dart';
 import '../../../core/platform/background_scan_guard.dart';
@@ -307,11 +308,11 @@ final albumTracksProvider = FutureProvider.family<List<Track>, String>((
 });
 
 /// Провайдер результатов мгновенного поиска в SQLite.
-final searchResultsProvider = FutureProvider.family<List<Track>, String>((
-  ref,
-  query,
-) async {
+final searchResultsProvider = FutureProvider.family<
+  List<Track>,
+  ({String query, SearchByMode by})
+>((ref, args) async {
   ref.watch(libraryProvider.select((s) => s.tracks.length));
-  if (query.trim().isEmpty) return const [];
-  return ref.read(appDatabaseProvider).searchTracks(query);
+  if (args.query.trim().isEmpty) return const [];
+  return ref.read(appDatabaseProvider).searchTracks(args.query, by: args.by);
 });

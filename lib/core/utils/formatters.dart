@@ -1,6 +1,47 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+/// Приводит строку к единому нижнему регистру для поиска (без разницы между
+/// строчными/заглавными буквами, «ё»/«е» и базовыми диакритиками вроде `ó` → `o`).
+String normalizeSearchText(String input) {
+  final lower = input.trim().toLowerCase();
+  if (lower.isEmpty) return '';
+  final sb = StringBuffer();
+  for (final code in lower.runes) {
+    switch (code) {
+      case 0x0451: // ё
+        sb.writeCharCode(0x0435); // е
+      case 0x00E0 || 0x00E1 || 0x00E2 || 0x00E3 || 0x00E4 || 0x00E5: // a accents
+        sb.writeCharCode(0x0061);
+      case 0x00E8 || 0x00E9 || 0x00EA || 0x00EB: // e accents
+        sb.writeCharCode(0x0065);
+      case 0x00EC || 0x00ED || 0x00EE || 0x00EF: // i accents
+        sb.writeCharCode(0x0069);
+      case 0x00F2 || 0x00F3 || 0x00F4 || 0x00F5 || 0x00F6: // o accents
+        sb.writeCharCode(0x006F);
+      case 0x00F9 || 0x00FA || 0x00FB || 0x00FC: // u accents
+        sb.writeCharCode(0x0075);
+      case 0x00F1: // ñ
+        sb.writeCharCode(0x006E);
+      case 0x00E7: // ç
+        sb.writeCharCode(0x0063);
+      default:
+        sb.writeCharCode(code);
+    }
+  }
+  return sb.toString();
+}
+
+/// Проверяет, что все слова запроса [normalizedQuery] встречаются в [haystack].
+bool matchesNormalizedSearch(String haystack, String normalizedQuery) {
+  if (normalizedQuery.isEmpty) return true;
+  final normTarget = normalizeSearchText(haystack);
+  if (normTarget.contains(normalizedQuery)) return true;
+  final words = normalizedQuery.split(RegExp(r'\s+'));
+  if (words.length <= 1) return false;
+  return words.every((w) => w.isNotEmpty && normTarget.contains(w));
+}
+
 /// Форматирует длительность в `mm:ss` или `h:mm:ss`.
 String formatDurationMs(int durationMs) {
   if (durationMs <= 0) return '0:00';

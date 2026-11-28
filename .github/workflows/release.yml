@@ -262,8 +262,8 @@ jobs:
             В основном локальный офлайн-плеер с поддержкой популярных и Hi-Fi аудиоформатов, а также поиском бесплатной открытой музыки онлайн для Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi), Windows 10/11 и Linux (Debian, Ubuntu, Arch Linux, Fedora).
 
             ### Изменения в версии ${{ steps.tag.outputs.name }}
-            - **Расширенный онлайн-поиск (6 открытых площадок)**: к **Audius**, **Openverse (CC)** и **Internet Archive** добавлены **Wikimedia Commons**, живые HTTPS-станции **Radio Browser (`LIVE`)** и официальные 30-секундные превью **iTunes**. Поиск в **Archive.org** освобождён от узкого фильтра по `netlabels` и приоритезирует точные совпадения по названию и исполнителю.
-            - **Поддержка аудиокодеков**: локальный сканер и плеер работают с `MP3`, `FLAC`, `ALAC`, `M4A`, `M4B`, `AAC`, `OGG`, `Opus`, `WAV`, `AIFF`, `WMA`, `APE`, `WV`, `MPC`, `TTA`, `DSF`/`DFF`, `MKA`/`WebA`.
+            - **Ещё больше онлайн-площадок (итого 10)**: добавлены **ccMixter** (с корректным `Referer` в `libmpv`), **Funkwhale (`tanukitunes.com`)**, **HearThis.at** и **SomaFM (`LIVE`)** в дополнение к **Archive.org**, **Audius**, **Openverse (CC)**, **Wikimedia Commons**, **Radio Browser (`LIVE`)** и **iTunes (`30с`)**.
+            - **Поиск по исполнителю / по названию и регистронезависимость**: добавлены 2 кнопки-фильтра (**«По исполнителю»** и **«По названию»**) для поиска по исполнителю или названию альбома/трека оффлайн и онлайн, а также полная нечувствительность к регистру (`строчные`/`ЗАГЛАВНЫЕ`, `ё`/`е` и базовые диакритики вроде `Sarcófago`).
 
             ### Файлы
             - `Pyure-*-android.apk` — универсальный APK для Android 7+ (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi; `arm64-v8a`, `armeabi-v7a`, `x86_64`).
