@@ -452,7 +452,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Бесплатные открытые музыкальные площадки',
+                  'Поиск по 6 бесплатным открытым площадкам',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -460,7 +460,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Поиск по легальным каталогам без подписок: Audius, Openverse (Creative Commons / Jamendo) и Internet Archive.',
+                  'Archive.org, Audius, Openverse (CC / Jamendo), Wikimedia Commons, живое Радио (LIVE) и официальные превью iTunes (30с).',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.subtleText,
                     height: 1.4,
@@ -670,7 +670,7 @@ class _OnlineSearchHeader extends ConsumerWidget {
               onSubmitted: (_) => onSubmitted(),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Название трека или артист (Audius, CC, Archive)...',
+                hintText: 'Трек, группа или радио (Archive, Audius, CC, iTunes)...',
                 prefixIcon: const Icon(Icons.public_rounded),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
