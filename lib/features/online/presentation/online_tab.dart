@@ -52,15 +52,15 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
       ),
     );
 
-    final query = _filter.trim().toLowerCase();
-    final tracks = query.isEmpty
+    final normQuery = normalizeSearchText(_filter);
+    final tracks = normQuery.isEmpty
         ? onlineState.tracks
         : onlineState.tracks
               .where(
                 (t) =>
-                    t.title.toLowerCase().contains(query) ||
-                    t.artist.toLowerCase().contains(query) ||
-                    t.parentFolderName.toLowerCase().contains(query),
+                    matchesNormalizedSearch(t.title, normQuery) ||
+                    matchesNormalizedSearch(t.artist, normQuery) ||
+                    matchesNormalizedSearch(t.parentFolderName, normQuery),
               )
               .toList(growable: false);
 
@@ -172,7 +172,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'Ищите музыку на Archive.org, Audius, Openverse (CC), Wikimedia, в живом Радио и iTunes (30с) — добавленные треки появятся здесь.',
+                                'Ищите музыку на 10 открытых площадках (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Радио, SomaFM, iTunes) — добавленные треки появятся здесь.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: pyure.subtleText,
                                 ),

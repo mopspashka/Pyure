@@ -92,14 +92,31 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     try {
       final platform = _player.platform;
       if (platform is NativePlayer) {
-        if (isRemoteHttpSource(source)) {
+        final isRemote = isRemoteHttpSource(source);
+        if (isRemote) {
           await platform.setProperty('cache', 'yes');
           await platform.setProperty('demuxer-max-bytes', '16MiB');
-        } else if (Platform.isAndroid) {
-          await platform.setProperty('cache', 'no');
+          await platform.setProperty(
+            'referrer',
+            source.toLowerCase().contains('ccmixter.org')
+                ? 'https://ccmixter.org/'
+                : '',
+          );
+        } else {
+          await platform.setProperty('referrer', '');
+          if (Platform.isAndroid) {
+            await platform.setProperty('cache', 'no');
+          }
         }
       }
     } catch (_) {}
+  }
+
+  Map<String, String>? _headersForSource(String source) {
+    if (source.toLowerCase().contains('ccmixter.org')) {
+      return const {'Referer': 'https://ccmixter.org/'};
+    }
+    return null;
   }
 
   @override
@@ -123,7 +140,10 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       }
     }
     _hasOpenedInitialMedia = true;
-    await _player.open(Media(source), play: play);
+    await _player.open(
+      Media(source, httpHeaders: _headersForSource(source)),
+      play: play,
+    );
     _emitPlaying(play);
   }
 

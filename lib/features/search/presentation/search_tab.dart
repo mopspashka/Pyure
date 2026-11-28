@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/models/album.dart';
+import '../../../core/models/search_by_mode.dart';
 import '../../../core/models/track.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
@@ -17,7 +18,8 @@ import '../../online/data/online_music_service.dart';
 import '../../online/presentation/online_provider.dart';
 import '../../player/presentation/player_provider.dart';
 
-/// Вкладка «Поиск» с переключением между оффлайн-библиотекой и бесплатными онлайн-площадками.
+/// Вкладка «Поиск» с переключением «Оффлайн / Онлайн» и фильтром
+/// «По исполнителю / По названию» без зависимости от регистра.
 class SearchTab extends ConsumerStatefulWidget {
   const SearchTab({super.key});
 
@@ -32,11 +34,13 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
   static const List<({String label, String query})> _quickTags = [
     (label: 'Популярное', query: ''),
+    (label: 'Metal', query: 'metal'),
+    (label: 'Rock', query: 'rock'),
+    (label: 'Punk', query: 'punk'),
     (label: 'Synthwave', query: 'synthwave'),
     (label: 'Lo-Fi', query: 'lofi'),
     (label: 'Ambient', query: 'ambient'),
     (label: 'Jazz', query: 'jazz'),
-    (label: 'Rock', query: 'rock'),
     (label: 'Classical', query: 'classical'),
   ];
 
@@ -117,6 +121,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
     final scope = ref.watch(searchScopeProvider);
+    final searchBy = ref.watch(searchByModeProvider);
     final playback = ref.watch(
       playerProvider.select(
         (s) => (uri: s.currentTrack?.sourceUri, isPlaying: s.isPlaying),
@@ -172,13 +177,15 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                   if (scope == SearchScope.offline)
                     _OfflineSearchInput(
                       controller: _offlineController,
+                      searchBy: searchBy,
                       onChanged: (value) =>
                           ref.read(searchQueryProvider.notifier).setQuery(value),
                       onClear: _clearOfflineQuery,
                     )
                   else
-                    _OnlineSearchHeader(
+                    _OnlineSearchInput(
                       controller: _onlineController,
+                      searchBy: searchBy,
                       onChanged: _onOnlineQueryChanged,
                       onSubmitted: () => _submitOnlineSearch(),
                       onClear: () {
@@ -187,6 +194,46 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         ref.read(onlineSearchProvider.notifier).search('');
                       },
                     ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilterChip(
+                        avatar: const Icon(
+                          Icons.person_outline_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('По исполнителю'),
+                        selected: searchBy == SearchByMode.artist,
+                        onSelected: (_) {
+                          ref
+                              .read(searchByModeProvider.notifier)
+                              .toggleArtist();
+                          if (scope == SearchScope.online &&
+                              ref.read(onlineSearchProvider).hasRequested) {
+                            _submitOnlineSearch();
+                          }
+                        },
+                      ),
+                      FilterChip(
+                        avatar: const Icon(Icons.title_rounded, size: 16),
+                        label: const Text('По названию'),
+                        selected: searchBy == SearchByMode.title,
+                        onSelected: (_) {
+                          ref.read(searchByModeProvider.notifier).toggleTitle();
+                          if (scope == SearchScope.online &&
+                              ref.read(onlineSearchProvider).hasRequested) {
+                            _submitOnlineSearch();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (scope == SearchScope.online) ...[
+                    const SizedBox(height: 8),
+                    const _PlatformChipsBar(),
+                  ],
                 ],
               ),
             ),
@@ -199,6 +246,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       pyure: pyure,
                       isWide: isWide,
                       hPad: hPad,
+                      searchBy: searchBy,
                       playback: playback,
                     )
                   : _buildOnlineBody(
@@ -216,87 +264,119 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     );
   }
 
+  Widget _centeredScrollableBody({
+    required double hPad,
+    required Widget child,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 32).clamp(
+                0.0,
+                double.infinity,
+              ),
+            ),
+            child: Center(child: child),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildOfflineBody({
     required BuildContext context,
     required ThemeData theme,
     required PyureThemeExtension pyure,
     required bool isWide,
     required double hPad,
+    required SearchByMode searchBy,
     required ({String? uri, bool isPlaying}) playback,
   }) {
     final query = ref.watch(searchQueryProvider);
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: hPad),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.manage_search_rounded,
-                size: 48,
+      return _centeredScrollableBody(
+        hPad: hPad,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.manage_search_rounded,
+              size: 48,
+              color: pyure.subtleText,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Мгновенный оффлайн-поиск',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Ищите треки и альбомы по исполнителю или названию в любом регистре',
+              style: theme.textTheme.bodyMedium?.copyWith(
                 color: pyure.subtleText,
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Мгновенный оффлайн-поиск',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Введите название трека, исполнителя или альбома из вашей папки',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: pyure.subtleText,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       );
     }
 
+    final normQuery = normalizeSearchText(trimmed);
     final albums = ref.watch(libraryProvider.select((s) => s.albums));
     final matchingAlbums = albums
         .where((album) {
-          final q = trimmed.toLowerCase();
-          return album.title.toLowerCase().contains(q) ||
-              album.artist.toLowerCase().contains(q);
+          return switch (searchBy) {
+            SearchByMode.all =>
+              matchesNormalizedSearch(album.title, normQuery) ||
+                  matchesNormalizedSearch(album.artist, normQuery),
+            SearchByMode.artist => matchesNormalizedSearch(
+              album.artist,
+              normQuery,
+            ),
+            SearchByMode.title => matchesNormalizedSearch(
+              album.title,
+              normQuery,
+            ),
+          };
         })
         .toList(growable: false);
 
-    final searchTracksAsync = ref.watch(searchResultsProvider(trimmed));
+    final searchTracksAsync = ref.watch(
+      searchResultsProvider((query: trimmed, by: searchBy)),
+    );
 
     return searchTracksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => Center(child: Text('Ошибка поиска: $err')),
       data: (tracks) {
         if (matchingAlbums.isEmpty && tracks.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.search_off_rounded,
-                    size: 46,
-                    color: pyure.subtleText,
+          return _centeredScrollableBody(
+            hPad: hPad,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.search_off_rounded,
+                  size: 46,
+                  color: pyure.subtleText,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Ничего не найдено по запросу «$trimmed»',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Ничего не найдено по запросу «$trimmed»',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           );
         }
@@ -437,91 +517,47 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     );
 
     if (!onlineSearch.hasRequested) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: hPad),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.travel_explore_rounded,
-                  size: 48,
-                  color: pyure.subtleText,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Поиск по 6 бесплатным открытым площадкам',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Archive.org, Audius, Openverse (CC / Jamendo), Wikimedia Commons, живое Радио (LIVE) и официальные превью iTunes (30с).',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: pyure.subtleText,
-                    height: 1.4,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    for (final tag in _quickTags)
-                      ActionChip(
-                        label: Text(tag.label),
-                        onPressed: () => _submitOnlineSearch(tag.query),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (onlineSearch.isSearching) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Ищем треки на бесплатных площадках...'),
-          ],
-        ),
-      );
-    }
-
-    if (onlineSearch.errorMessage != null && onlineSearch.results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: hPad),
+      return _centeredScrollableBody(
+        hPad: hPad,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.cloud_off_rounded,
-                size: 46,
+                Icons.travel_explore_rounded,
+                size: 48,
                 color: pyure.subtleText,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
-                onlineSearch.errorMessage!,
-                style: theme.textTheme.bodyMedium,
+                'Поиск по 10 открытым музыкальным площадкам',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 14),
-              FilledButton.tonal(
-                onPressed: () => _submitOnlineSearch(),
-                child: const Text('Повторить'),
+              const SizedBox(height: 6),
+              Text(
+                'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, SomaFM и iTunes (30с).',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: pyure.subtleText,
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final tag in _quickTags)
+                    ActionChip(
+                      label: Text(tag.label),
+                      onPressed: () => _submitOnlineSearch(tag.query),
+                    ),
+                ],
               ),
             ],
           ),
@@ -529,18 +565,57 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       );
     }
 
-    final results = onlineSearch.results;
-    if (results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: hPad),
-          child: Text(
-            'Ничего не найдено на выбранных площадках',
-            style: theme.textTheme.titleMedium?.copyWith(
+    if (onlineSearch.isSearching) {
+      return _centeredScrollableBody(
+        hPad: hPad,
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('Ищем на бесплатных площадках...'),
+          ],
+        ),
+      );
+    }
+
+    if (onlineSearch.errorMessage != null && onlineSearch.results.isEmpty) {
+      return _centeredScrollableBody(
+        hPad: hPad,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 46,
               color: pyure.subtleText,
             ),
-            textAlign: TextAlign.center,
+            const SizedBox(height: 10),
+            Text(
+              onlineSearch.errorMessage!,
+              style: theme.textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14),
+            FilledButton.tonal(
+              onPressed: () => _submitOnlineSearch(),
+              child: const Text('Повторить'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final results = onlineSearch.results;
+    if (results.isEmpty) {
+      return _centeredScrollableBody(
+        hPad: hPad,
+        child: Text(
+          'Ничего не найдено на выбранных площадках',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: pyure.subtleText,
           ),
+          textAlign: TextAlign.center,
         ),
       );
     }
@@ -605,16 +680,23 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 class _OfflineSearchInput extends StatelessWidget {
   const _OfflineSearchInput({
     required this.controller,
+    required this.searchBy,
     required this.onChanged,
     required this.onClear,
   });
 
   final TextEditingController controller;
+  final SearchByMode searchBy;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
+    final hint = switch (searchBy) {
+      SearchByMode.artist => 'Исполнитель альбома или трека...',
+      SearchByMode.title => 'Название альбома или трека...',
+      SearchByMode.all => 'Трек, исполнителя или альбом...',
+    };
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
@@ -623,7 +705,7 @@ class _OfflineSearchInput extends StatelessWidget {
           onChanged: onChanged,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Трек, исполнителя или альбом...',
+            hintText: hint,
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: value.text.isNotEmpty
                 ? IconButton(
@@ -639,18 +721,64 @@ class _OfflineSearchInput extends StatelessWidget {
   }
 }
 
-class _OnlineSearchHeader extends ConsumerWidget {
-  const _OnlineSearchHeader({
+class _OnlineSearchInput extends StatelessWidget {
+  const _OnlineSearchInput({
     required this.controller,
+    required this.searchBy,
     required this.onChanged,
     required this.onSubmitted,
     required this.onClear,
   });
 
   final TextEditingController controller;
+  final SearchByMode searchBy;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmitted;
   final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = switch (searchBy) {
+      SearchByMode.artist => 'Исполнитель на 10 открытых площадках...',
+      SearchByMode.title => 'Название трека или альбома онлайн...',
+      SearchByMode.all => 'Трек, группа или радио (10 площадок)...',
+    };
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        return TextField(
+          controller: controller,
+          onChanged: onChanged,
+          onSubmitted: (_) => onSubmitted(),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: const Icon(Icons.public_rounded),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (value.text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Очистить',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: onClear,
+                  ),
+                IconButton(
+                  tooltip: 'Найти онлайн',
+                  icon: const Icon(Icons.search_rounded),
+                  onPressed: onSubmitted,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PlatformChipsBar extends ConsumerWidget {
+  const _PlatformChipsBar();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -658,60 +786,22 @@ class _OnlineSearchHeader extends ConsumerWidget {
       onlineSearchProvider.select((s) => s.selectedPlatform),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) {
-            return TextField(
-              controller: controller,
-              onChanged: onChanged,
-              onSubmitted: (_) => onSubmitted(),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Трек, группа или радио (Archive, Audius, CC, iTunes)...',
-                prefixIcon: const Icon(Icons.public_rounded),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (value.text.isNotEmpty)
-                      IconButton(
-                        tooltip: 'Очистить',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: onClear,
-                      ),
-                    IconButton(
-                      tooltip: 'Найти онлайн',
-                      icon: const Icon(Icons.search_rounded),
-                      onPressed: onSubmitted,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final platform in OnlineMusicPlatform.values) ...[
-                ChoiceChip(
-                  label: Text(platform.labelRu),
-                  selected: selectedPlatform == platform,
-                  onSelected: (_) => ref
-                      .read(onlineSearchProvider.notifier)
-                      .setPlatform(platform),
-                ),
-                if (platform != OnlineMusicPlatform.values.last)
-                  const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final platform in OnlineMusicPlatform.values) ...[
+            ChoiceChip(
+              label: Text(platform.labelRu),
+              selected: selectedPlatform == platform,
+              onSelected: (_) =>
+                  ref.read(onlineSearchProvider.notifier).setPlatform(platform),
+            ),
+            if (platform != OnlineMusicPlatform.values.last)
+              const SizedBox(width: 8),
+          ],
+        ],
+      ),
     );
   }
 }

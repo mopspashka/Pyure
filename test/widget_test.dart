@@ -14,6 +14,7 @@ import 'package:pyure/app/theme/pyure_theme.dart';
 import 'package:pyure/core/database/app_database.dart';
 import 'package:pyure/core/models/album.dart';
 import 'package:pyure/core/models/album_sort_order.dart';
+import 'package:pyure/core/models/search_by_mode.dart';
 import 'package:pyure/core/models/track.dart';
 import 'package:pyure/core/models/track_sort_order.dart';
 import 'package:pyure/core/platform/background_scan_guard.dart';
@@ -86,15 +87,25 @@ class _FakeAppDatabase implements AppDatabase {
       tracks.where((t) => t.albumKey == albumKey).toList(growable: false);
 
   @override
-  Future<List<Track>> searchTracks(String query) async {
-    final q = query.trim().toLowerCase();
+  Future<List<Track>> searchTracks(
+    String query, {
+    SearchByMode by = SearchByMode.all,
+  }) async {
+    final q = normalizeSearchText(query);
+    if (q.isEmpty) return const [];
     return tracks
-        .where(
-          (t) =>
-              t.title.toLowerCase().contains(q) ||
-              t.artist.toLowerCase().contains(q) ||
-              t.album.toLowerCase().contains(q),
-        )
+        .where((t) {
+          return switch (by) {
+            SearchByMode.artist => matchesNormalizedSearch(t.artist, q),
+            SearchByMode.title =>
+              matchesNormalizedSearch(t.title, q) ||
+                  matchesNormalizedSearch(t.album, q),
+            SearchByMode.all =>
+              matchesNormalizedSearch(t.title, q) ||
+                  matchesNormalizedSearch(t.artist, q) ||
+                  matchesNormalizedSearch(t.album, q),
+          };
+        })
         .toList(growable: false);
   }
 
@@ -129,14 +140,14 @@ class _FakeAppDatabase implements AppDatabase {
 
   @override
   Future<List<Track>> searchOnlineTracks(String query) async {
-    final q = query.trim().toLowerCase();
+    final q = normalizeSearchText(query);
     if (q.isEmpty) return getOnlineTracks();
     return onlineTracks
         .where(
           (t) =>
-              t.title.toLowerCase().contains(q) ||
-              t.artist.toLowerCase().contains(q) ||
-              t.album.toLowerCase().contains(q),
+              matchesNormalizedSearch(t.title, q) ||
+              matchesNormalizedSearch(t.artist, q) ||
+              matchesNormalizedSearch(t.album, q),
         )
         .toList(growable: false);
   }
@@ -926,13 +937,13 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.7');
-    expect(SemVer.isNewer('v0.1.8', '0.1.7'), isTrue);
-    expect(SemVer.isNewer('0.1.8', '0.1.7+10'), isTrue);
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.8');
+    expect(SemVer.isNewer('v0.1.9', '0.1.8'), isTrue);
+    expect(SemVer.isNewer('0.1.9', '0.1.8+11'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
-    expect(SemVer.isNewer('0.1.7+10', '0.1.7'), isFalse);
-    expect(SemVer.isNewer('0.1.7-rc.1', '0.1.7'), isFalse);
-    expect(SemVer.isNewer('0.1.6', '0.1.7'), isFalse);
+    expect(SemVer.isNewer('0.1.8+11', '0.1.8'), isFalse);
+    expect(SemVer.isNewer('0.1.8-rc.1', '0.1.8'), isFalse);
+    expect(SemVer.isNewer('0.1.7', '0.1.8'), isFalse);
   });
 
   test('selectReleaseAsset выбирает правильный бинарник для каждой ОС', () {
@@ -1448,6 +1459,259 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Онлайн-библиотека пока пуста'), findsOneWidget);
   });
+
+  test('normalizeSearchText и matchesNormalizedSearch не зависят от регистра и ё/е', () {
+    expect(normalizeSearchText('  SARCOFAGO  '), 'sarcofago');
+    expect(normalizeSearchText('Sarcófago'), 'sarcofago');
+    expect(normalizeSearchText('СВИДЕТЕЛЬСТВО О СМЕРТИ'), 'свидетельство о смерти');
+    expect(normalizeSearchText('Ёжик'), 'ежик');
+
+    expect(
+      matchesNormalizedSearch(
+        'Свидетельство О Смерти',
+        normalizeSearchText('свидетельство смерти'),
+      ),
+      isTrue,
+    );
+    expect(
+      matchesNormalizedSearch('Sarcófago', normalizeSearchText('SARCOFAGO')),
+      isTrue,
+    );
+    expect(
+      matchesNormalizedSearch('Ёжик в тумане', normalizeSearchText('ежик')),
+      isTrue,
+    );
+  });
+
+  test('Парсеры ccMixter, Funkwhale, HearThis и SomaFM обрабатывают ответы', () {
+    final ccm = OnlineMusicService.parseCcMixterResponse([
+      {
+        'upload_id': 123,
+        'upload_name': 'Neon Rain',
+        'user_name': 'Remixer',
+        'license_name': 'CC BY 3.0',
+        'files': [
+          {
+            'download_url': 'https://ccmixter.org/content/remixer/track.mp3',
+            'file_format_info': {'ps': '3:15'},
+          },
+        ],
+      },
+      {
+        'upload_id': 124,
+        'upload_name': 'Cleartext Rejected',
+        'user_name': 'User',
+        'files': [
+          {'download_url': 'http://ccmixter.org/insecure.mp3'},
+        ],
+      },
+    ]);
+    expect(ccm.length, 1);
+    expect(ccm.first.id, 'ccmixter:123');
+    expect(ccm.first.durationMs, 195000);
+    expect(ccm.first.licenseLabel, 'CC BY 3.0');
+
+    final fw = OnlineMusicService.parseFunkwhaleResponse({
+      'results': [
+        {
+          'id': 55,
+          'title': 'Fediverse Drift',
+          'listen_url': '/api/v1/listen/55/',
+          'artist': {'name': 'Tanuki Artist'},
+          'album': {
+            'title': 'OpenPod',
+            'cover': {
+              'urls': {
+                'medium_square_crop': 'https://tanukitunes.com/media/cover.jpg',
+              },
+            },
+          },
+          'uploads': [
+            {'duration': 210},
+          ],
+        },
+      ],
+    });
+    expect(fw.length, 1);
+    expect(fw.first.streamUrl, 'https://tanukitunes.com/api/v1/listen/55/');
+    expect(fw.first.artworkUrl, 'https://tanukitunes.com/media/cover.jpg');
+    expect(fw.first.durationMs, 210000);
+
+    expect(
+      OnlineMusicService.parseHearThisResponse({
+        'success': false,
+        'message': 'limit reached',
+      }),
+      isEmpty,
+    );
+    final ht = OnlineMusicService.parseHearThisResponse([
+      {
+        'id': 88,
+        'title': 'Underground Mix',
+        'stream_url': 'https://hearthis.at/artist/mix/stream/',
+        'user': {'username': 'DJ Test'},
+        'genre': 'Techno',
+        'duration': '120',
+        'artwork_url': 'https://hearthis.at/art.jpg',
+        'license': 'cc-by',
+      },
+    ]);
+    expect(ht.length, 1);
+    expect(ht.first.artist, 'DJ Test');
+    expect(ht.first.album, 'Techno');
+    expect(ht.first.durationMs, 120000);
+    expect(ht.first.licenseLabel, 'CC-BY');
+
+    final soma = OnlineMusicService.parseSomaFmChannels(
+      const [
+        {
+          'id': 'groovesalad',
+          'title': 'Groove Salad',
+          'genre': 'ambient downtempo',
+          'description': 'A nicely chilled plate',
+          'dj': 'Rusty Hodge',
+          'largeimage': 'https://api.somafm.com/img3/groovesalad-400.png',
+        },
+        {
+          'id': 'metal',
+          'title': 'Metal Detector',
+          'genre': 'metal doom',
+          'description': 'Heavy riffs',
+          'dj': 'SomaFM',
+          'image': 'https://api.somafm.com/img/metal120.png',
+        },
+      ],
+      query: 'GROOVE',
+    );
+    expect(soma.length, 1);
+    expect(soma.first.isLiveStream, isTrue);
+    expect(soma.first.streamUrl, 'https://ice2.somafm.com/groovesalad-128-mp3');
+  });
+
+  testWidgets(
+    'SearchTab фильтрует кнопками По исполнителю и По названию без учёта регистра',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      const tracks = [
+        Track(
+          id: 1,
+          title: 'Nightmare',
+          artist: 'Sarcófago',
+          album: 'I.N.R.I.',
+          albumKey: 'album:inri',
+          sourceUri: 'sample://1.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Sarcofago',
+          durationMs: 360000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 5000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 2,
+          title: 'Sarcofago Anthem',
+          artist: 'Nocturnal',
+          album: 'Sarcofago Tribute',
+          albumKey: 'album:tribute',
+          sourceUri: 'sample://2.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Nocturnal',
+          durationMs: 240000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 4000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 3,
+          title: 'Ёжик в тумане',
+          artist: 'Свидетельство О Смерти',
+          album: 'Петля',
+          albumKey: 'album:petlya',
+          sourceUri: 'sample://3.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Петля',
+          durationMs: 180000,
+          addedAtEpochMs: 3000,
+          fileSizeBytes: 3000,
+          lastModifiedMs: 1000,
+        ),
+      ];
+
+      final db = _FakeAppDatabase(tracks);
+      final fakeOnline = _FakeOnlineMusicService();
+
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+            appDatabaseProvider.overrideWithValue(db),
+            musicStorageSourceProvider.overrideWithValue(
+              _FakeMusicStorageSource(),
+            ),
+            audioPlaybackBackendProvider.overrideWithValue(
+              _FakePlaybackBackend(),
+            ),
+            systemMediaBridgeProvider.overrideWithValue(
+              NoopSystemMediaBridge(),
+            ),
+            onlineMusicServiceProvider.overrideWithValue(fakeOnline),
+          ],
+          child: MaterialApp(
+            theme: PyureTheme.dark(),
+            home: const Scaffold(body: SearchTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Поиск в верхнем регистре по всем полям: находит оба альбома/трека.
+      await tester.enterText(find.byType(TextField).first, 'SARCOFAGO');
+      await tester.pumpAndSettle();
+      expect(find.text('Nightmare'), findsOneWidget);
+      expect(find.text('Sarcofago Anthem'), findsOneWidget);
+      expect(find.text('I.N.R.I.'), findsOneWidget);
+      expect(find.text('Sarcofago Tribute'), findsOneWidget);
+
+      // Кнопка «По исполнителю»: остаётся только трек/альбом артиста Sarcófago.
+      await tester.tap(find.text('По исполнителю'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nightmare'), findsOneWidget);
+      expect(find.text('I.N.R.I.'), findsOneWidget);
+      expect(find.text('Sarcofago Anthem'), findsNothing);
+      expect(find.text('Sarcofago Tribute'), findsNothing);
+
+      // Кнопка «По названию»: остаются только альбом и трек с Sarcofago в названии.
+      await tester.tap(find.text('По названию'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sarcofago Anthem'), findsOneWidget);
+      expect(find.text('Sarcofago Tribute'), findsOneWidget);
+      expect(find.text('Nightmare'), findsNothing);
+      expect(find.text('I.N.R.I.'), findsNothing);
+
+      // Повторное нажатие сбрасывает фильтр на общий поиск + проверка ё/е и кириллицы.
+      await tester.tap(find.text('По названию'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'ежик');
+      await tester.pumpAndSettle();
+      expect(find.text('Ёжик в тумане'), findsOneWidget);
+
+      // В Онлайн-поиске кнопка передаёт SearchByMode в сервис.
+      await tester.tap(find.text('Онлайн'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Synthwave'));
+      await tester.pumpAndSettle();
+      expect(fakeOnline.lastSearchBy, SearchByMode.all);
+
+      await tester.tap(find.text('По исполнителю'));
+      await tester.pumpAndSettle();
+      expect(fakeOnline.lastSearchBy, SearchByMode.artist);
+    },
+  );
 }
 
 class _SpyBackgroundScanGuard implements BackgroundScanGuard {
@@ -1567,11 +1831,15 @@ class _FakeAppUpdaterService extends AppUpdaterService {
 class _RealHttpOverrides extends HttpOverrides {}
 
 class _FakeOnlineMusicService extends OnlineMusicService {
+  SearchByMode? lastSearchBy;
+
   @override
   Future<List<OnlineTrackResult>> search({
     required String query,
     OnlineMusicPlatform platform = OnlineMusicPlatform.all,
+    SearchByMode searchBy = SearchByMode.all,
   }) async {
+    lastSearchBy = searchBy;
     return const [
       OnlineTrackResult(
         id: 'audius:99',

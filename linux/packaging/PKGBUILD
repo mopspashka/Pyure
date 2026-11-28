@@ -1,5 +1,5 @@
 pkgname=pyure
-pkgver=0.1.7
+pkgver=0.1.8
 pkgrel=1
 pkgdesc="Local offline multi-format audio player with free open-music online search"
 arch=('x86_64')
