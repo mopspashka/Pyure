@@ -1,0 +1,333 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+
+import '../../../core/update/app_updater_service.dart';
+
+enum AppUpdatePhase {
+  idle,
+  checking,
+  upToDate,
+  available,
+  downloading,
+  downloaded,
+  awaitingInstallPermission,
+  installing,
+  error,
+}
+
+@immutable
+class AppUpdateState {
+  const AppUpdateState({
+    this.phase = AppUpdatePhase.idle,
+    this.currentVersion = kCurrentAppVersion,
+    this.availableRelease,
+    this.targetAsset,
+    this.receivedBytes = 0,
+    this.totalBytes = 0,
+    this.downloadedFilePath,
+    this.errorMessage,
+    this.bannerDismissed = false,
+  });
+
+  final AppUpdatePhase phase;
+  final String currentVersion;
+  final AppReleaseInfo? availableRelease;
+  final AppReleaseAsset? targetAsset;
+  final int receivedBytes;
+  final int totalBytes;
+  final String? downloadedFilePath;
+  final String? errorMessage;
+  final bool bannerDismissed;
+
+  bool get hasUpdate => availableRelease != null;
+
+  bool get isBusy =>
+      phase == AppUpdatePhase.checking ||
+      phase == AppUpdatePhase.downloading ||
+      phase == AppUpdatePhase.installing;
+
+  double? get progress {
+    if (totalBytes <= 0) return null;
+    return (receivedBytes / totalBytes).clamp(0.0, 1.0);
+  }
+
+  AppUpdateState copyWith({
+    AppUpdatePhase? phase,
+    String? currentVersion,
+    AppReleaseInfo? availableRelease,
+    bool clearAvailableRelease = false,
+    AppReleaseAsset? targetAsset,
+    bool clearTargetAsset = false,
+    int? receivedBytes,
+    int? totalBytes,
+    String? downloadedFilePath,
+    bool clearDownloadedFile = false,
+    String? errorMessage,
+    bool clearError = false,
+    bool? bannerDismissed,
+  }) {
+    return AppUpdateState(
+      phase: phase ?? this.phase,
+      currentVersion: currentVersion ?? this.currentVersion,
+      availableRelease: clearAvailableRelease
+          ? null
+          : (availableRelease ?? this.availableRelease),
+      targetAsset: clearTargetAsset ? null : (targetAsset ?? this.targetAsset),
+      receivedBytes: receivedBytes ?? this.receivedBytes,
+      totalBytes: totalBytes ?? this.totalBytes,
+      downloadedFilePath: clearDownloadedFile
+          ? null
+          : (downloadedFilePath ?? this.downloadedFilePath),
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      bannerDismissed: bannerDismissed ?? this.bannerDismissed,
+    );
+  }
+}
+
+final appUpdaterServiceProvider = Provider<AppUpdaterService>(
+  (ref) => AppUpdaterService(),
+);
+
+final updateProvider = NotifierProvider<UpdateNotifier, AppUpdateState>(
+  UpdateNotifier.new,
+);
+
+class UpdateNotifier extends Notifier<AppUpdateState> {
+  UpdateDownloadHandle? _activeDownload;
+  String? _androidCacheDir;
+  bool _disposed = false;
+
+  @override
+  AppUpdateState build() {
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _activeDownload?.cancel();
+    });
+    return const AppUpdateState();
+  }
+
+  Future<void> checkForUpdates({bool silent = false}) async {
+    if (state.phase == AppUpdatePhase.checking ||
+        state.phase == AppUpdatePhase.downloading ||
+        state.phase == AppUpdatePhase.installing) {
+      return;
+    }
+
+    final service = ref.read(appUpdaterServiceProvider);
+    final appInfo = await service.readInstalledAppInfo();
+    if (_disposed) return;
+    _androidCacheDir = appInfo.androidCacheDir;
+
+    if (!silent) {
+      state = state.copyWith(
+        phase: AppUpdatePhase.checking,
+        currentVersion: appInfo.version,
+        clearError: true,
+      );
+    } else if (state.currentVersion != appInfo.version) {
+      state = state.copyWith(currentVersion: appInfo.version);
+    }
+
+    try {
+      final release = await service.fetchLatestRelease();
+      if (_disposed) return;
+      if (release == null ||
+          !SemVer.isNewer(release.version, appInfo.version)) {
+        state = state.copyWith(
+          phase: silent ? AppUpdatePhase.idle : AppUpdatePhase.upToDate,
+          currentVersion: appInfo.version,
+          clearAvailableRelease: true,
+          clearTargetAsset: true,
+          clearError: true,
+        );
+        return;
+      }
+
+      final linuxId = await service.detectLinuxDistroId();
+      if (_disposed) return;
+      final asset = selectReleaseAsset(
+        release,
+        service.platform,
+        linuxOsId: linuxId,
+      );
+
+      final keepDownloaded =
+          state.downloadedFilePath != null &&
+          asset != null &&
+          p.basename(state.downloadedFilePath!) == p.basename(asset.name) &&
+          await File(state.downloadedFilePath!).exists();
+
+      state = state.copyWith(
+        phase: keepDownloaded
+            ? AppUpdatePhase.downloaded
+            : AppUpdatePhase.available,
+        currentVersion: appInfo.version,
+        availableRelease: release,
+        targetAsset: asset,
+        clearTargetAsset: asset == null,
+        clearDownloadedFile: !keepDownloaded,
+        clearError: true,
+        bannerDismissed: false,
+      );
+    } catch (e) {
+      if (_disposed) return;
+      if (silent) {
+        // Фоновая авто-проверка без интернета не должна мешать пользователю.
+        return;
+      }
+      state = state.copyWith(
+        phase: AppUpdatePhase.error,
+        currentVersion: appInfo.version,
+        errorMessage: 'Не удалось проверить обновления: $e',
+      );
+    }
+  }
+
+  Future<void> startDownloadAndInstall() async {
+    final release = state.availableRelease;
+    final asset = state.targetAsset;
+    final service = ref.read(appUpdaterServiceProvider);
+    if (release == null) return;
+    if (asset == null) {
+      await openReleasePage();
+      return;
+    }
+
+    // Если файл нужной версии уже скачан — сразу запускаем установку.
+    final existingPath = state.downloadedFilePath;
+    if (existingPath != null &&
+        p.basename(existingPath) == p.basename(asset.name) &&
+        await File(existingPath).exists()) {
+      await installDownloaded();
+      return;
+    }
+
+    final handle = UpdateDownloadHandle();
+    _activeDownload?.cancel();
+    _activeDownload = handle;
+
+    state = state.copyWith(
+      phase: AppUpdatePhase.downloading,
+      receivedBytes: 0,
+      totalBytes: asset.sizeBytes,
+      clearError: true,
+      clearDownloadedFile: true,
+    );
+
+    try {
+      final updatesDir = await service.resolveUpdatesDirectory(
+        androidCacheDir: _androidCacheDir,
+      );
+      final downloaded = await service.downloadAsset(
+        asset: asset,
+        targetDir: updatesDir,
+        handle: handle,
+        onProgress: (received, total) {
+          if (_disposed || handle.isCancelled) return;
+          state = state.copyWith(
+            phase: AppUpdatePhase.downloading,
+            receivedBytes: received,
+            totalBytes: total,
+          );
+        },
+      );
+      if (_disposed) return;
+      _activeDownload = null;
+      state = state.copyWith(
+        phase: AppUpdatePhase.downloaded,
+        downloadedFilePath: downloaded.path,
+        clearError: true,
+      );
+      await installDownloaded();
+    } on UpdateCancelledException {
+      _activeDownload = null;
+      if (_disposed) return;
+      state = state.copyWith(
+        phase: AppUpdatePhase.available,
+        receivedBytes: 0,
+        totalBytes: 0,
+        clearError: true,
+      );
+    } catch (e) {
+      _activeDownload = null;
+      if (_disposed) return;
+      state = state.copyWith(
+        phase: AppUpdatePhase.error,
+        errorMessage: 'Ошибка загрузки обновления: $e',
+      );
+    }
+  }
+
+  Future<void> installDownloaded() async {
+    final filePath = state.downloadedFilePath;
+    if (filePath == null || !await File(filePath).exists()) {
+      state = state.copyWith(
+        phase: AppUpdatePhase.error,
+        errorMessage: 'Файл обновления не найден.',
+        clearDownloadedFile: true,
+      );
+      return;
+    }
+
+    final service = ref.read(appUpdaterServiceProvider);
+    state = state.copyWith(
+      phase: AppUpdatePhase.installing,
+      clearError: true,
+    );
+
+    try {
+      switch (service.platform) {
+        case AppUpdateTargetPlatform.android:
+          final result = await service.installAndroidApk(filePath);
+          if (_disposed) return;
+          if (result == AndroidInstallResult.needsPermission) {
+            state = state.copyWith(
+              phase: AppUpdatePhase.awaitingInstallPermission,
+            );
+          } else {
+            // Возвращаем downloaded, чтобы при закрытии системного окна
+            // пользователь мог сразу нажать «Установить» повторно без новой загрузки.
+            state = state.copyWith(phase: AppUpdatePhase.downloaded);
+          }
+        case AppUpdateTargetPlatform.windows:
+          await service.launchWindowsInstallerAndExit(filePath);
+        case AppUpdateTargetPlatform.linux:
+          await service.openExternalTarget(p.dirname(filePath));
+          if (_disposed) return;
+          state = state.copyWith(phase: AppUpdatePhase.downloaded);
+        case AppUpdateTargetPlatform.other:
+          await openReleasePage();
+          if (_disposed) return;
+          state = state.copyWith(phase: AppUpdatePhase.downloaded);
+      }
+    } catch (e) {
+      if (_disposed) return;
+      state = state.copyWith(
+        phase: AppUpdatePhase.error,
+        errorMessage: 'Не удалось запустить установку: $e',
+      );
+    }
+  }
+
+  Future<void> openUnknownSourcesSettings() async {
+    await ref.read(appUpdaterServiceProvider).openAndroidUnknownSourcesSettings();
+  }
+
+  void cancelDownload() {
+    _activeDownload?.cancel();
+  }
+
+  Future<void> openReleasePage() async {
+    final url = state.availableRelease?.releaseUrl ?? kGitHubReleasesPageUrl;
+    await ref.read(appUpdaterServiceProvider).openExternalTarget(url);
+  }
+
+  void dismissBanner() {
+    state = state.copyWith(bannerDismissed: true);
+  }
+}

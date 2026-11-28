@@ -7,17 +7,34 @@ import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../search/presentation/search_tab.dart';
+import '../../update/presentation/update_dialog.dart';
+import '../../update/presentation/update_provider.dart';
 import 'navigation_provider.dart';
 
 /// Порог ширины экрана для переключения между мобильным и десктопным каркасом.
 const double kDesktopBreakpoint = 720;
 
 /// Адаптивный каркас приложения «Пюре».
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(() {
+      if (mounted) {
+        ref.read(updateProvider.notifier).checkForUpdates(silent: true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final currentTab = ref.watch(navigationProvider);
     final libSummary = ref.watch(
       libraryProvider.select(
@@ -27,6 +44,23 @@ class AppShell extends ConsumerWidget {
         ),
       ),
     );
+    final updateSummary = ref.watch(
+      updateProvider.select(
+        (s) => (
+          currentVersion: s.currentVersion,
+          hasUpdate: s.hasUpdate,
+          availableVersion: s.availableRelease?.version,
+          phase: s.phase,
+          progress: s.progress,
+          bannerDismissed: s.bannerDismissed,
+        ),
+      ),
+    );
+
+    final showUpdateBanner =
+        (updateSummary.hasUpdate && !updateSummary.bannerDismissed) ||
+        updateSummary.phase == AppUpdatePhase.downloading ||
+        updateSummary.phase == AppUpdatePhase.awaitingInstallPermission;
 
     final activePage = switch (currentTab) {
       AppTab.albums => const AlbumsTab(),
@@ -49,6 +83,10 @@ class AppShell extends ConsumerWidget {
                         currentTab: currentTab,
                         folderName: libSummary.folderName,
                         isScanning: libSummary.isScanning,
+                        currentVersion: updateSummary.currentVersion,
+                        availableVersion: updateSummary.availableVersion,
+                        updatePhase: updateSummary.phase,
+                        updateProgress: updateSummary.progress,
                         onSelectTab: (index) => ref
                             .read(navigationProvider.notifier)
                             .selectIndex(index),
@@ -58,9 +96,27 @@ class AppShell extends ConsumerWidget {
                         onRescan: () => ref
                             .read(libraryProvider.notifier)
                             .rescanLibrary(),
+                        onOpenUpdates: () => showUpdateDialog(context),
                       ),
                       const VerticalDivider(width: 1),
-                      Expanded(child: activePage),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            if (showUpdateBanner)
+                              _UpdateBanner(
+                                availableVersion:
+                                    updateSummary.availableVersion ?? '',
+                                phase: updateSummary.phase,
+                                progress: updateSummary.progress,
+                                onAction: () => showUpdateDialog(context),
+                                onDismiss: () => ref
+                                    .read(updateProvider.notifier)
+                                    .dismissBanner(),
+                              ),
+                            Expanded(child: activePage),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -82,6 +138,31 @@ class AppShell extends ConsumerWidget {
           appBar: AppBar(
             title: const _BrandTitle(),
             actions: [
+              IconButton(
+                tooltip: updateSummary.hasUpdate
+                    ? 'Доступно обновление ${updateSummary.availableVersion}'
+                    : 'Проверить обновления',
+                onPressed: () => showUpdateDialog(context),
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(Icons.system_update_rounded),
+                    if (updateSummary.hasUpdate)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               IconButton(
                 tooltip: 'Выбрать папку с музыкой',
                 icon: const Icon(Icons.folder_open_rounded),
@@ -108,6 +189,15 @@ class AppShell extends ConsumerWidget {
           ),
           body: Column(
             children: [
+              if (showUpdateBanner)
+                _UpdateBanner(
+                  availableVersion: updateSummary.availableVersion ?? '',
+                  phase: updateSummary.phase,
+                  progress: updateSummary.progress,
+                  onAction: () => showUpdateDialog(context),
+                  onDismiss: () =>
+                      ref.read(updateProvider.notifier).dismissBanner(),
+                ),
               Expanded(child: activePage),
               const Divider(height: 1),
               const MiniPlayerBar(isWide: false),
@@ -154,17 +244,27 @@ class _DesktopSidebar extends StatelessWidget {
     required this.currentTab,
     required this.folderName,
     required this.isScanning,
+    required this.currentVersion,
+    required this.availableVersion,
+    required this.updatePhase,
+    required this.updateProgress,
     required this.onSelectTab,
     required this.onPickFolder,
     required this.onRescan,
+    required this.onOpenUpdates,
   });
 
   final AppTab currentTab;
   final String? folderName;
   final bool isScanning;
+  final String currentVersion;
+  final String? availableVersion;
+  final AppUpdatePhase updatePhase;
+  final double? updateProgress;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onPickFolder;
   final VoidCallback onRescan;
+  final VoidCallback onOpenUpdates;
 
   @override
   Widget build(BuildContext context) {
@@ -228,9 +328,115 @@ class _DesktopSidebar extends StatelessWidget {
                       : const Icon(Icons.refresh_rounded, size: 18),
                   label: Text(isScanning ? 'Сканирование...' : 'Обновить'),
                 ),
+                const SizedBox(height: 8),
+                if (availableVersion != null)
+                  FilledButton.icon(
+                    onPressed: onOpenUpdates,
+                    icon: const Icon(Icons.system_update_rounded, size: 18),
+                    label: Text(
+                      updatePhase == AppUpdatePhase.downloading &&
+                              updateProgress != null
+                          ? 'Загрузка ${(updateProgress! * 100).round()}%'
+                          : 'Версия $availableVersion',
+                    ),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: onOpenUpdates,
+                    icon: updatePhase == AppUpdatePhase.checking
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.system_update_rounded, size: 16),
+                    label: Text('Pyure $currentVersion'),
+                  ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpdateBanner extends StatelessWidget {
+  const _UpdateBanner({
+    required this.availableVersion,
+    required this.phase,
+    required this.progress,
+    required this.onAction,
+    required this.onDismiss,
+  });
+
+  final String availableVersion;
+  final AppUpdatePhase phase;
+  final double? progress;
+  final VoidCallback onAction;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+
+    final String label;
+    final String cta;
+    if (phase == AppUpdatePhase.downloading) {
+      final pct = progress != null ? ' ${(progress! * 100).round()}%' : '';
+      label = 'Скачивание Pyure $availableVersion$pct...';
+      cta = 'Открыть';
+    } else if (phase == AppUpdatePhase.awaitingInstallPermission) {
+      label = 'Разрешите установку в настройках Android и нажмите «Установить»';
+      cta = 'Установить';
+    } else {
+      label = 'Доступно обновление Pyure $availableVersion';
+      cta = 'Обновить';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        border: Border(bottom: BorderSide(color: pyure.cardBorder)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.system_update_rounded,
+            size: 18,
+            color: pyure.accentSilver,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonal(
+            onPressed: onAction,
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: Text(cta),
+          ),
+          if (phase != AppUpdatePhase.downloading)
+            IconButton(
+              tooltip: 'Скрыть',
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              onPressed: onDismiss,
+              icon: const Icon(Icons.close_rounded),
+            ),
         ],
       ),
     );

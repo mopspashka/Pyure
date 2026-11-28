@@ -5,7 +5,7 @@
 
 ## Поддерживаемые платформы
 
-- **Android (Android 7+)** — **GrapheneOS**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** и другие Android-смартфоны (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
+- **Android (Android 7+)** — **Google Pixel (включая GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** и другие Android-смартфоны (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
 - **Windows** — **Windows 10** и **Windows 11** (`x64`, необходимые системные библиотеки VC++ включены в установщик).
 - **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** и **Fedora**.
 
@@ -16,13 +16,14 @@
 - Сортирует альбомы по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треки по названию, альбому или дате добавления.
 - Мгновенно ищет по трекам, исполнителям и альбомам, помнит последний трек, позицию и громкость.
 - Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
-- На Android открывает музыку через системный Storage Access Framework (SAF): не запрашивает доступ ко всей памяти устройства, а в релизном APK полностью вырезано разрешение `INTERNET`.
+- На Android открывает музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для встроенной проверки и скачивания обновлений с GitHub Releases.
+- Поддерживает обновление прямо внутри приложения на Android (APK) и Windows (установщик с автоперезапуском).
 
 ## Установка
 
 Готовые сборки лежат на странице [Releases](https://github.com/rcorsar/Pyure/releases):
 
-### Android (GrapheneOS, Samsung, Honor, Xiaomi, Redmi)
+### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 Скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`).
 
 ### Windows 10 и Windows 11 (x64)

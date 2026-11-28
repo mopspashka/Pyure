@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.4"
+  #define MyAppVersion "0.1.5"
 #endif
 
 [Setup]
@@ -53,6 +53,7 @@ Name: "{autodesktop}\Pyure"; Filename: "{app}\pyure.exe"; IconFilename: "{app}\p
 
 [Run]
 Filename: "{app}\pyure.exe"; Description: "{cm:LaunchProgram,Pyure}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\pyure.exe"; Flags: nowait; Check: ShouldRelaunchAfterSilentUpdate
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\data"
@@ -77,6 +78,11 @@ var
   ResultCode: Integer;
 begin
   Exec(ExpandConstant('{sys}\ie4uinit.exe'), '-show', '', SW_HIDE, ewNoWait, ResultCode);
+end;
+
+function ShouldRelaunchAfterSilentUpdate(): Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:LAUNCH|0}') = '1');
 end;
 
 function InitializeSetup(): Boolean;
