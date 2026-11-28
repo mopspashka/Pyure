@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- В релизной сборке гарантируем отсутствие сетевых разрешений (особенно важно для GrapheneOS). -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Разрешение INTERNET требуется для встроенного обновления с GitHub Releases;
+         широких сетевых и дисковых разрешений не запрашиваем. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 </manifest>
