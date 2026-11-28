@@ -1,5 +1,9 @@
 # Pyure
 
+[![Release](https://img.shields.io/github/v/release/rcorsar/Pyure?label=release)](https://github.com/rcorsar/Pyure/releases)
+[![CI](https://github.com/rcorsar/Pyure/actions/workflows/ci.yml/badge.svg)](https://github.com/rcorsar/Pyure/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/rcorsar/Pyure)](LICENSE)
+
 [Русский](#русский) · [English](#english)
 
 ---
@@ -8,6 +12,14 @@
 
 Локальный офлайн MP3-плеер без рекламы, аккаунтов и лишних разрешений.
 Работает исключительно с вашей папкой с музыкой на устройстве.
+
+### Скриншоты
+
+![Сетка альбомов Pyure](docs/screenshots/albums.jpg)
+
+| Экран альбома | Экран воспроизведения |
+| :---: | :---: |
+| ![Экран альбома Pyure](docs/screenshots/album.jpg) | ![Экран плеера Pyure](docs/screenshots/player.jpg) |
 
 ### Поддерживаемые платформы
 
@@ -31,6 +43,7 @@
 
 #### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 Скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`).
+Также обновления можно получать прямо внутри приложения или отслеживать репозиторий `https://github.com/rcorsar/Pyure` через **Obtainium**.
 
 #### Windows 10 и Windows 11 (x64)
 Скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установщик.
@@ -57,12 +70,24 @@
   ```
   *(или `bash install.sh --user` для установки в `~/.local` без `sudo`)*.
 
+### Лицензия
+
+Проект распространяется под лицензией [MIT](LICENSE).
+
 ---
 
 ## English
 
 Local offline MP3 player with no ads, accounts, or unnecessary permissions.
 Works exclusively with your chosen music folder on the device.
+
+### Screenshots
+
+![Pyure albums grid](docs/screenshots/albums.jpg)
+
+| Album view | Now Playing view |
+| :---: | :---: |
+| ![Pyure album view](docs/screenshots/album.jpg) | ![Pyure player view](docs/screenshots/player.jpg) |
 
 ### Supported platforms
 
@@ -86,6 +111,7 @@ Prebuilt binaries are available on the [Releases](https://github.com/rcorsar/Pyu
 
 #### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch.
+Updates are also supported directly inside the app or via **Obtainium** tracking `https://github.com/rcorsar/Pyure`.
 
 #### Windows 10 and Windows 11 (x64)
 Download `Pyure-<version>-windows-x64-setup.exe` and run the installer.
@@ -111,3 +137,7 @@ Requires system `libmpv` / `mpv` for audio output (and a desktop portal / folder
   sudo bash install.sh
   ```
   *(or `bash install.sh --user` to install into `~/.local` without `sudo`)*.
+
+### License
+
+Licensed under the [MIT License](LICENSE).
