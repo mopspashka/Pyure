@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '0.1.6';
+const String kCurrentAppVersion = '0.1.7';
 
 /// Эндпоинт последнего стабильного релиза Pyure на GitHub.
 const String kGitHubLatestReleaseApi =

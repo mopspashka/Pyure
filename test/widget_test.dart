@@ -926,13 +926,13 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.6');
-    expect(SemVer.isNewer('v0.1.7', '0.1.6'), isTrue);
-    expect(SemVer.isNewer('0.1.7', '0.1.6+9'), isTrue);
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.7');
+    expect(SemVer.isNewer('v0.1.8', '0.1.7'), isTrue);
+    expect(SemVer.isNewer('0.1.8', '0.1.7+10'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
-    expect(SemVer.isNewer('0.1.6+9', '0.1.6'), isFalse);
-    expect(SemVer.isNewer('0.1.6-rc.1', '0.1.6'), isFalse);
-    expect(SemVer.isNewer('0.1.5', '0.1.6'), isFalse);
+    expect(SemVer.isNewer('0.1.7+10', '0.1.7'), isFalse);
+    expect(SemVer.isNewer('0.1.7-rc.1', '0.1.7'), isFalse);
+    expect(SemVer.isNewer('0.1.6', '0.1.7'), isFalse);
   });
 
   test('selectReleaseAsset выбирает правильный бинарник для каждой ОС', () {
@@ -1278,6 +1278,65 @@ void main() {
     expect(archive.length, 1);
     expect(archive.first.durationMs, 150000);
     expect(archive.first.streamUrl, 'https://ia8001.us.archive.org/1/items/netlabel01/01%20Intro%20Track.flac');
+
+    final wm = OnlineMusicService.parseWikimediaResponse({
+      'query': {
+        'pages': {
+          '1': {
+            'title': 'File:De-Bach.oga',
+            'imageinfo': [
+              {'url': 'https://upload.wikimedia.org/small.oga', 'size': 12000},
+            ],
+          },
+          '2': {
+            'title': 'File:J.S. Bach - Cello Suite No. 1.ogg',
+            'imageinfo': [
+              {'url': 'https://upload.wikimedia.org/bach.ogg', 'size': 2500000},
+            ],
+          },
+        },
+      },
+    });
+    expect(wm.length, 1);
+    expect(wm.first.artist, 'J.S. Bach');
+    expect(wm.first.title, 'Cello Suite No. 1');
+
+    final radio = OnlineMusicService.parseRadioBrowserResponse([
+      {
+        'stationuuid': 's1',
+        'name': 'HTTP Cleartext Radio',
+        'url_resolved': 'http://insecure.example/stream',
+      },
+      {
+        'stationuuid': 's2',
+        'name': 'Heavy Metal Vault FM',
+        'url_resolved': 'https://metal.example/stream',
+        'tags': 'metal, thrash',
+        'codec': 'MP3',
+        'bitrate': 192,
+        'favicon': 'https://metal.example/icon.png',
+        'countrycode': 'DE',
+      },
+    ]);
+    expect(radio.length, 1);
+    expect(radio.first.isLiveStream, isTrue);
+    expect(radio.first.toLibraryTrack().folderUri, 'online:radio');
+
+    final itunes = OnlineMusicService.parseItunesResponse({
+      'results': [
+        {
+          'trackId': 777,
+          'trackName': 'Nightmare',
+          'artistName': 'Sarcófago',
+          'collectionName': 'I.N.R.I.',
+          'previewUrl': 'https://audio-ssl.itunes.apple.com/preview.m4a',
+          'artworkUrl100': 'https://is1-ssl.mzstatic.com/100x100bb.jpg',
+        },
+      ],
+    });
+    expect(itunes.length, 1);
+    expect(itunes.first.durationMs, 30000);
+    expect(itunes.first.artworkUrl, 'https://is1-ssl.mzstatic.com/600x600bb.jpg');
   });
 
   test('OnlineLibraryNotifier добавляет и удаляет онлайн-треки в БД без дублей', () async {

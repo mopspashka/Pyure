@@ -262,8 +262,8 @@ jobs:
             В основном локальный офлайн-плеер с поддержкой популярных и Hi-Fi аудиоформатов, а также поиском бесплатной открытой музыки онлайн для Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi), Windows 10/11 и Linux (Debian, Ubuntu, Arch Linux, Fedora).
 
             ### Изменения в версии ${{ steps.tag.outputs.name }}
-            - **Поддержка множества аудиокодеков**: сканер, парсер метаданных/обложек и плеер теперь работают с `MP3`, `FLAC`, `M4A`/`M4B`/`ALAC`, `AAC`, `OGG`, `Opus`, `WAV`, `AIFF`, `WMA`, `APE`, `WavPack (.wv)`, `Musepack (.mpc)`, `TTA`, `DSD (.dsf / .dff)`, `MKA`/`WebA`. Для `.dsf` добавлен разбор длительности и встроенного ID3v2/обложки, а на Android SAF корректно читает префиксы FLAC/M4A/OGG/WAV/AIFF.
-            - **Онлайн-поиск и отдельная вкладка «Онлайн»**: добавлен поиск и потоковое воспроизведение бесплатной легальной музыки (Audius, Openverse Creative Commons / Jamendo CC, Internet Archive), вкладка **«Онлайн»** для сохранённых онлайн-треков (с добавлением и удалением) и переключатель **«Оффлайн / Онлайн»** во вкладке **«Поиск»**.
+            - **Расширенный онлайн-поиск (6 открытых площадок)**: к **Audius**, **Openverse (CC)** и **Internet Archive** добавлены **Wikimedia Commons**, живые HTTPS-станции **Radio Browser (`LIVE`)** и официальные 30-секундные превью **iTunes**. Поиск в **Archive.org** освобождён от узкого фильтра по `netlabels` и приоритезирует точные совпадения по названию и исполнителю.
+            - **Поддержка аудиокодеков**: локальный сканер и плеер работают с `MP3`, `FLAC`, `ALAC`, `M4A`, `M4B`, `AAC`, `OGG`, `Opus`, `WAV`, `AIFF`, `WMA`, `APE`, `WV`, `MPC`, `TTA`, `DSF`/`DFF`, `MKA`/`WebA`.
 
             ### Файлы
             - `Pyure-*-android.apk` — универсальный APK для Android 7+ (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi; `arm64-v8a`, `armeabi-v7a`, `x86_64`).

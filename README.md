@@ -37,7 +37,7 @@
 - Сканирует выбранную папку и подпапки, сохраняет локальную библиотеку в SQLite.
 - Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
 - Сортирует альбомы по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треки по названию, альбому или дате добавления.
-- Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»**: мгновенный поиск по локальной базе и поиск по бесплатным легальным площадкам (**Audius**, **Openverse / Creative Commons**, **Internet Archive**).
+- Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»**: мгновенный поиск по локальной базе и поиск по 6 бесплатным открытым площадкам (**Internet Archive**, **Audius**, **Openverse / Creative Commons**, **Wikimedia Commons**, живое интернет-радио **Radio Browser** и официальные 30-секундные превью **iTunes**).
 - Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
 - Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
 - На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
@@ -111,7 +111,7 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 - Scans your selected folder and subfolders and caches your local library in SQLite.
 - Reads tags and album art (`ID3`, `Vorbis`, `MP4`, `FLAC`, `RIFF`, `APEv2`, `DSF`, or adjacent `cover.jpg` / `folder.jpg`). Falls back to parsing filenames (`Artist - Track`) and parent folder names for albums when tags are missing.
 - Sorts albums by artist and title (`A–Z` before Cyrillic `А–Я`), and tracks by title, album, or date added.
-- Split **Offline / Online** search in the **Search** tab: instant filtering across local SQLite plus search on free, legal open-music platforms (**Audius**, **Openverse / Creative Commons**, **Internet Archive**).
+- Split **Offline / Online** search in the **Search** tab: instant filtering across local SQLite plus search across 6 free/public catalogs (**Internet Archive**, **Audius**, **Openverse / Creative Commons**, **Wikimedia Commons**, live **Radio Browser** streams, and official 30s **iTunes** previews).
 - Dedicated **Online** tab where you can save favorite tracks found online, stream them with artwork, and remove them anytime.
 - Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
 - On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.

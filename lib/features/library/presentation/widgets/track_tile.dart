@@ -134,9 +134,18 @@ class TrackTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              track.durationMs > 0 ? formatDurationMs(track.durationMs) : '--:--',
+              track.folderUri == 'online:radio'
+                  ? 'LIVE'
+                  : (track.durationMs > 0
+                        ? formatDurationMs(track.durationMs)
+                        : '--:--'),
               style: theme.textTheme.bodySmall?.copyWith(
-                color: pyure.subtleText,
+                color: track.folderUri == 'online:radio'
+                    ? theme.colorScheme.primary
+                    : pyure.subtleText,
+                fontWeight: track.folderUri == 'online:radio'
+                    ? FontWeight.w700
+                    : null,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

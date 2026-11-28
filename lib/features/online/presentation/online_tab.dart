@@ -172,7 +172,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'Ищите бесплатную и открытую музыку на Audius, Openverse (CC) и Internet Archive и добавляйте понравившиеся треки сюда.',
+                                'Ищите музыку на Archive.org, Audius, Openverse (CC), Wikimedia, в живом Радио и iTunes (30с) — добавленные треки появятся здесь.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: pyure.subtleText,
                                 ),
