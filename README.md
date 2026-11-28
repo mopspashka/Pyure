@@ -14,11 +14,19 @@
 
 ### Скриншоты
 
-![Сетка альбомов Pyure](docs/screenshots/albums.jpg)
+![Главное меню Pyure](docs/screenshots/albums.jpg)
 
-| Экран альбома | Экран воспроизведения |
+| Экран альбома | Экран трека |
 | :---: | :---: |
-| ![Экран альбома Pyure](docs/screenshots/album.jpg) | ![Экран плеера Pyure](docs/screenshots/player.jpg) |
+| ![Окно альбома Pyure](docs/screenshots/album.jpg) | ![Окно трека Pyure](docs/screenshots/player.jpg) |
+
+| Все треки | Онлайн-треки |
+| :---: | :---: |
+| ![Все треки Pyure](docs/screenshots/tracks.png) | ![Онлайн-треки Pyure](docs/screenshots/online.png) |
+
+| Поиск по онлайн-трекам | Поиск по оффлайн-трекам |
+| :---: | :---: |
+| ![Поиск по онлайн-трекам Pyure](docs/screenshots/search-online.jpg) | ![Поиск по оффлайн-трекам Pyure](docs/screenshots/search-offline.jpg) |
 
 ### Поддерживаемые платформы
 
@@ -88,11 +96,19 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 
 ### Screenshots
 
-![Pyure albums grid](docs/screenshots/albums.jpg)
+![Pyure main menu](docs/screenshots/albums.jpg)
 
 | Album view | Now Playing view |
 | :---: | :---: |
-| ![Pyure album view](docs/screenshots/album.jpg) | ![Pyure player view](docs/screenshots/player.jpg) |
+| ![Pyure album view](docs/screenshots/album.jpg) | ![Pyure track view](docs/screenshots/player.jpg) |
+
+| All tracks | Online tracks |
+| :---: | :---: |
+| ![Pyure all tracks](docs/screenshots/tracks.png) | ![Pyure online tracks](docs/screenshots/online.png) |
+
+| Online search | Offline search |
+| :---: | :---: |
+| ![Pyure online search](docs/screenshots/search-online.jpg) | ![Pyure offline search](docs/screenshots/search-offline.jpg) |
 
 ### Supported platforms
 
