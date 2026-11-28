@@ -7,9 +7,6 @@
 [Русский](#русский) · [English](#english)
 
 ---
-
-## Русский
-
 Преимущественно локальный офлайн-плеер без рекламы, аккаунтов и лишних разрешений — с поддержкой множества аудиоформатов (включая форматы аппаратных Hi-Fi плееров) и встроенным поиском бесплатной открытой музыки онлайн.
 
 ### Скриншоты
@@ -89,9 +86,6 @@
 Проект распространяется под лицензией [MIT](LICENSE).
 
 ---
-
-## English
-
 A primarily local offline audio player with no ads, accounts, or intrusive permissions — supporting popular & hardware DAP audio formats alongside optional online search for free, open-licensed music.
 
 ### Screenshots
