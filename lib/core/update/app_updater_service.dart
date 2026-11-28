@@ -1,0 +1,525 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+/// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
+const String kCurrentAppVersion = '0.1.5';
+
+/// Эндпоинт последнего стабильного релиза Pyure на GitHub.
+const String kGitHubLatestReleaseApi =
+    'https://api.github.com/repos/rcorsar/Pyure/releases/latest';
+
+/// Страница релизов Pyure на GitHub.
+const String kGitHubReleasesPageUrl =
+    'https://github.com/rcorsar/Pyure/releases';
+
+/// Минимально допустимый размер установочного файла (1 МБ), чтобы отсечь HTML-ответы ошибок.
+const int _kMinValidBinaryBytes = 1024 * 1024;
+
+enum AppUpdateTargetPlatform { android, windows, linux, other }
+
+enum AndroidInstallResult { started, needsPermission }
+
+class UpdateCancelledException implements Exception {
+  const UpdateCancelledException();
+}
+
+/// Структурированная семантическая версия (`major.minor.patch`).
+@immutable
+class SemVer implements Comparable<SemVer> {
+  const SemVer({
+    required this.major,
+    required this.minor,
+    required this.patch,
+    this.isPreRelease = false,
+  });
+
+  final int major;
+  final int minor;
+  final int patch;
+  final bool isPreRelease;
+
+  static final RegExp _pattern = RegExp(
+    r'^[vV]?(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$',
+  );
+
+  static SemVer? tryParse(String raw) {
+    final trimmed = raw.trim();
+    final match = _pattern.firstMatch(trimmed);
+    if (match == null) return null;
+    final major = int.tryParse(match.group(1)!);
+    final minor = int.tryParse(match.group(2)!);
+    final patch = match.group(3) != null ? int.tryParse(match.group(3)!) : 0;
+    if (major == null || minor == null || patch == null) return null;
+    final pre = match.group(4);
+    return SemVer(
+      major: major,
+      minor: minor,
+      patch: patch,
+      isPreRelease: pre != null && pre.isNotEmpty,
+    );
+  }
+
+  /// Возвращает `true`, если [candidate] новее [current].
+  static bool isNewer(String candidate, String current) {
+    final cand = tryParse(candidate);
+    final curr = tryParse(current);
+    if (cand == null || curr == null) return false;
+    return cand.compareTo(curr) > 0;
+  }
+
+  String get normalized => '$major.$minor.$patch';
+
+  @override
+  int compareTo(SemVer other) {
+    if (major != other.major) return major.compareTo(other.major);
+    if (minor != other.minor) return minor.compareTo(other.minor);
+    if (patch != other.patch) return patch.compareTo(other.patch);
+    if (isPreRelease == other.isPreRelease) return 0;
+    return isPreRelease ? -1 : 1;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SemVer &&
+      other.major == major &&
+      other.minor == minor &&
+      other.patch == patch &&
+      other.isPreRelease == isPreRelease;
+
+  @override
+  int get hashCode => Object.hash(major, minor, patch, isPreRelease);
+}
+
+@immutable
+class AppReleaseAsset {
+  const AppReleaseAsset({
+    required this.name,
+    required this.downloadUrl,
+    required this.sizeBytes,
+  });
+
+  final String name;
+  final String downloadUrl;
+  final int sizeBytes;
+}
+
+@immutable
+class AppReleaseInfo {
+  const AppReleaseInfo({
+    required this.tagName,
+    required this.version,
+    required this.releaseUrl,
+    required this.notes,
+    required this.assets,
+  });
+
+  final String tagName;
+  final String version;
+  final String releaseUrl;
+  final String notes;
+  final List<AppReleaseAsset> assets;
+
+  static AppReleaseInfo? fromGitHubJson(Map<String, dynamic> json) {
+    if (json['draft'] == true || json['prerelease'] == true) {
+      return null;
+    }
+    final tagName = (json['tag_name'] as String?)?.trim() ?? '';
+    if (tagName.isEmpty) return null;
+    final parsed = SemVer.tryParse(tagName);
+    if (parsed == null) return null;
+
+    final rawUrl = (json['html_url'] as String?)?.trim();
+    final releaseUrl = (rawUrl != null && rawUrl.isNotEmpty)
+        ? rawUrl
+        : kGitHubReleasesPageUrl;
+    final notes = ((json['body'] as String?) ?? '').trim();
+
+    final rawAssets = json['assets'];
+    final assets = <AppReleaseAsset>[];
+    if (rawAssets is List) {
+      for (final entry in rawAssets) {
+        if (entry is! Map) continue;
+        final name = (entry['name'] as String?)?.trim() ?? '';
+        final url = (entry['browser_download_url'] as String?)?.trim() ?? '';
+        final size = (entry['size'] as num?)?.toInt() ?? 0;
+        if (name.isEmpty || url.isEmpty) continue;
+        assets.add(
+          AppReleaseAsset(name: name, downloadUrl: url, sizeBytes: size),
+        );
+      }
+    }
+
+    return AppReleaseInfo(
+      tagName: tagName,
+      version: parsed.normalized,
+      releaseUrl: releaseUrl,
+      notes: notes,
+      assets: List.unmodifiable(assets),
+    );
+  }
+}
+
+/// Подбирает наиболее подходящий файл релиза для целевой платформы.
+AppReleaseAsset? selectReleaseAsset(
+  AppReleaseInfo release,
+  AppUpdateTargetPlatform platform, {
+  String? linuxOsId,
+}) {
+  final assets = release.assets;
+  if (assets.isEmpty) return null;
+
+  AppReleaseAsset? findSuffix(String suffix) {
+    final lower = suffix.toLowerCase();
+    for (final a in assets) {
+      if (a.name.toLowerCase().endsWith(lower)) return a;
+    }
+    return null;
+  }
+
+  switch (platform) {
+    case AppUpdateTargetPlatform.android:
+      return findSuffix('-android.apk') ?? findSuffix('.apk');
+    case AppUpdateTargetPlatform.windows:
+      return findSuffix('-windows-x64-setup.exe') ?? findSuffix('.exe');
+    case AppUpdateTargetPlatform.linux:
+      final os = (linuxOsId ?? '').toLowerCase();
+      if (os.contains('debian') ||
+          os.contains('ubuntu') ||
+          os.contains('mint') ||
+          os.contains('pop')) {
+        return findSuffix('.deb') ?? findSuffix('.tar.gz');
+      }
+      if (os.contains('fedora') ||
+          os.contains('rhel') ||
+          os.contains('centos')) {
+        return findSuffix('.rpm') ?? findSuffix('.tar.gz');
+      }
+      if (os.contains('arch') ||
+          os.contains('manjaro') ||
+          os.contains('endeavouros') ||
+          os.contains('cachyos')) {
+        return findSuffix('.pkg.tar.zst') ?? findSuffix('.tar.gz');
+      }
+      return findSuffix('.tar.gz') ??
+          findSuffix('.deb') ??
+          findSuffix('.rpm') ??
+          findSuffix('.pkg.tar.zst');
+    case AppUpdateTargetPlatform.other:
+      return null;
+  }
+}
+
+class UpdateDownloadHandle {
+  bool _cancelled = false;
+  HttpClient? _client;
+
+  bool get isCancelled => _cancelled;
+
+  void attachClient(HttpClient client) {
+    _client = client;
+    if (_cancelled) {
+      client.close(force: true);
+    }
+  }
+
+  void cancel() {
+    _cancelled = true;
+    _client?.close(force: true);
+  }
+}
+
+/// Сервис проверки, скачивания и запуска обновлений Pyure из GitHub Releases.
+class AppUpdaterService {
+  AppUpdaterService({
+    MethodChannel? channel,
+    HttpClient Function()? httpClientFactory,
+  })  : _channel = channel ?? const MethodChannel('com.pyure.player/app_updater'),
+        _httpClientFactory = httpClientFactory ?? _defaultHttpClient;
+
+  final MethodChannel _channel;
+  final HttpClient Function() _httpClientFactory;
+
+  static HttpClient _defaultHttpClient() =>
+      HttpClient()..connectionTimeout = const Duration(seconds: 15);
+
+  AppUpdateTargetPlatform get platform {
+    if (kIsWeb) return AppUpdateTargetPlatform.other;
+    if (Platform.isAndroid) return AppUpdateTargetPlatform.android;
+    if (Platform.isWindows) return AppUpdateTargetPlatform.windows;
+    if (Platform.isLinux) return AppUpdateTargetPlatform.linux;
+    return AppUpdateTargetPlatform.other;
+  }
+
+  Future<({String version, String? androidCacheDir})> readInstalledAppInfo() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final info = await _channel.invokeMapMethod<String, dynamic>('getAppInfo');
+        final ver = (info?['versionName'] as String?)?.trim() ?? '';
+        final cacheDir = (info?['cacheDir'] as String?)?.trim();
+        return (
+          version: ver.isNotEmpty ? ver : kCurrentAppVersion,
+          androidCacheDir: cacheDir,
+        );
+      } catch (_) {
+        return (version: kCurrentAppVersion, androidCacheDir: null);
+      }
+    }
+    return (version: kCurrentAppVersion, androidCacheDir: null);
+  }
+
+  Future<String?> detectLinuxDistroId() async {
+    if (kIsWeb || !Platform.isLinux) return null;
+    try {
+      final file = File('/etc/os-release');
+      if (!await file.exists()) return null;
+      final lines = await file.readAsLines();
+      String? id;
+      String? idLike;
+      for (final line in lines) {
+        if (line.startsWith('ID=')) {
+          id = line.substring(3).replaceAll('"', '').trim();
+        } else if (line.startsWith('ID_LIKE=')) {
+          idLike = line.substring(8).replaceAll('"', '').trim();
+        }
+      }
+      return [id, idLike].whereType<String>().join(' ').trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<AppReleaseInfo?> fetchLatestRelease({
+    String apiUrl = kGitHubLatestReleaseApi,
+  }) async {
+    final client = _httpClientFactory();
+    try {
+      final request = await client
+          .getUrl(Uri.parse(apiUrl))
+          .timeout(const Duration(seconds: 15));
+      request.followRedirects = true;
+      request.maxRedirects = 5;
+      request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Pyure/$kCurrentAppVersion',
+      );
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        throw HttpException(
+          'GitHub API ответил со статусом ${response.statusCode}',
+          uri: Uri.parse(apiUrl),
+        );
+      }
+      final body = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) {
+        return null;
+      }
+      return AppReleaseInfo.fromGitHubJson(decoded);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Directory> resolveUpdatesDirectory({String? androidCacheDir}) async {
+    if (!kIsWeb && Platform.isAndroid) {
+      if (androidCacheDir != null && androidCacheDir.isNotEmpty) {
+        return Directory(p.join(androidCacheDir, 'updates'));
+      }
+      final cache = await getTemporaryDirectory();
+      return Directory(p.join(cache.path, 'updates'));
+    }
+    if (!kIsWeb && Platform.isLinux) {
+      final home = Platform.environment['HOME'];
+      if (home != null && home.isNotEmpty) {
+        final downloads = Directory(p.join(home, 'Downloads'));
+        if (await downloads.exists()) {
+          return downloads;
+        }
+      }
+    }
+    final temp = await getTemporaryDirectory();
+    return Directory(p.join(temp.path, 'pyure-updates'));
+  }
+
+  Future<void> _cleanupStaleUpdateFiles(
+    Directory dir,
+    String keepFileName,
+  ) async {
+    if (!await dir.exists()) return;
+    // Для пользовательской папки Downloads на Linux не удаляем сторонние файлы,
+    // чистим только старые установочные файлы Pyure во временных директориях.
+    if (Platform.isLinux && p.basename(dir.path) == 'Downloads') return;
+    try {
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (name == keepFileName) continue;
+        if (name.startsWith('Pyure-') || name.endsWith('.part')) {
+          try {
+            await entity.delete();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<File> downloadAsset({
+    required AppReleaseAsset asset,
+    required Directory targetDir,
+    required void Function(int receivedBytes, int totalBytes) onProgress,
+    required UpdateDownloadHandle handle,
+  }) async {
+    await targetDir.create(recursive: true);
+    final safeName = p.basename(asset.name);
+    await _cleanupStaleUpdateFiles(targetDir, safeName);
+
+    final destPath = p.join(targetDir.path, safeName);
+    final destFile = File(destPath);
+    final partFile = File('$destPath.part');
+    if (await partFile.exists()) {
+      await partFile.delete();
+    }
+
+    final client = _httpClientFactory();
+    handle.attachClient(client);
+    IOSink? sink;
+    try {
+      final request = await client
+          .getUrl(Uri.parse(asset.downloadUrl))
+          .timeout(const Duration(seconds: 20));
+      request.followRedirects = true;
+      request.maxRedirects = 8;
+      request.headers.set(HttpHeaders.acceptHeader, 'application/octet-stream');
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Pyure/$kCurrentAppVersion',
+      );
+      final response = await request.close().timeout(const Duration(seconds: 25));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
+        throw HttpException(
+          'Ошибка загрузки (${response.statusCode})',
+          uri: Uri.parse(asset.downloadUrl),
+        );
+      }
+
+      final headerTotal = response.contentLength;
+      final totalBytes = headerTotal > 0 ? headerTotal : asset.sizeBytes;
+      var receivedBytes = 0;
+      var lastReportedBytes = 0;
+      onProgress(0, totalBytes);
+
+      sink = partFile.openWrite();
+      await for (final chunk in response) {
+        if (handle.isCancelled) {
+          throw const UpdateCancelledException();
+        }
+        sink.add(chunk);
+        receivedBytes += chunk.length;
+        if (receivedBytes - lastReportedBytes >= 65536 ||
+            (totalBytes > 0 && receivedBytes >= totalBytes)) {
+          lastReportedBytes = receivedBytes;
+          onProgress(receivedBytes, totalBytes);
+        }
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      if (handle.isCancelled) {
+        throw const UpdateCancelledException();
+      }
+      final finalSize = await partFile.length();
+      if (finalSize < _kMinValidBinaryBytes) {
+        throw const FormatException(
+          'Скачанный файл повреждён или имеет неполный размер.',
+        );
+      }
+
+      if (await destFile.exists()) {
+        await destFile.delete();
+      }
+      await partFile.rename(destPath);
+      onProgress(finalSize, totalBytes > 0 ? totalBytes : finalSize);
+      return destFile;
+    } catch (_) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      if (await partFile.exists()) {
+        try {
+          await partFile.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<AndroidInstallResult> installAndroidApk(String apkPath) async {
+    final res = await _channel.invokeMethod<String>(
+      'installApk',
+      <String, dynamic>{'path': apkPath},
+    );
+    if (res == 'needs_permission') {
+      return AndroidInstallResult.needsPermission;
+    }
+    return AndroidInstallResult.started;
+  }
+
+  Future<bool> canRequestAndroidPackageInstalls() async {
+    final res = await _channel.invokeMethod<bool>('canRequestPackageInstalls');
+    return res ?? true;
+  }
+
+  Future<void> openAndroidUnknownSourcesSettings() async {
+    await _channel.invokeMethod<bool>('openUnknownSourcesSettings');
+  }
+
+  Future<void> launchWindowsInstallerAndExit(
+    String setupExePath, {
+    void Function(int code)? exitProcess,
+  }) async {
+    await Process.start(
+      setupExePath,
+      const <String>[
+        '/SILENT',
+        '/CLOSEAPPLICATIONS',
+        '/NORESTART',
+        '/LAUNCH=1',
+      ],
+      mode: ProcessStartMode.detached,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    (exitProcess ?? exit)(0);
+  }
+
+  Future<void> openExternalTarget(String target) async {
+    if (kIsWeb) return;
+    if (Platform.isWindows) {
+      await Process.start(
+        'cmd',
+        <String>['/c', 'start', '', target],
+        mode: ProcessStartMode.detached,
+      );
+    } else if (Platform.isLinux) {
+      await Process.start(
+        'xdg-open',
+        <String>[target],
+        mode: ProcessStartMode.detached,
+      );
+    }
+  }
+}

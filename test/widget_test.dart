@@ -17,6 +17,7 @@ import 'package:pyure/core/models/track_sort_order.dart';
 import 'package:pyure/core/platform/background_scan_guard.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
+import 'package:pyure/core/update/app_updater_service.dart';
 import 'package:pyure/core/utils/formatters.dart';
 import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
@@ -26,6 +27,7 @@ import 'package:pyure/features/player/data/audio_playback_backend.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
+import 'package:pyure/features/update/presentation/update_provider.dart';
 
 class _FakeAppDatabase implements AppDatabase {
   _FakeAppDatabase(this.tracks);
@@ -876,6 +878,188 @@ void main() {
       tempDir.deleteSync(recursive: true);
     }
   });
+
+  test('SemVer корректно сравнивает версии релизов Pyure', () {
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.5');
+    expect(SemVer.isNewer('v0.1.5', '0.1.4'), isTrue);
+    expect(SemVer.isNewer('0.1.6', '0.1.5+8'), isTrue);
+    expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
+    expect(SemVer.isNewer('0.1.5+8', '0.1.5'), isFalse);
+    expect(SemVer.isNewer('0.1.5-rc.1', '0.1.5'), isFalse);
+    expect(SemVer.isNewer('0.1.4', '0.1.5'), isFalse);
+  });
+
+  test('selectReleaseAsset выбирает правильный бинарник для каждой ОС', () {
+    final draft = AppReleaseInfo.fromGitHubJson({
+      'tag_name': 'v0.1.6',
+      'draft': true,
+      'assets': <dynamic>[],
+    });
+    expect(draft, isNull);
+
+    final release = AppReleaseInfo.fromGitHubJson({
+      'tag_name': 'v0.1.6',
+      'html_url': 'https://github.com/rcorsar/Pyure/releases/tag/v0.1.6',
+      'body': 'Список изменений',
+      'assets': [
+        {
+          'name': 'Pyure-0.1.6-android.apk',
+          'browser_download_url': 'https://example.com/android.apk',
+          'size': 30000000,
+        },
+        {
+          'name': 'Pyure-0.1.6-windows-x64-setup.exe',
+          'browser_download_url': 'https://example.com/setup.exe',
+          'size': 18000000,
+        },
+        {
+          'name': 'Pyure-0.1.6-linux-x64.deb',
+          'browser_download_url': 'https://example.com/app.deb',
+          'size': 19000000,
+        },
+        {
+          'name': 'Pyure-0.1.6-linux-x64.rpm',
+          'browser_download_url': 'https://example.com/app.rpm',
+          'size': 19500000,
+        },
+        {
+          'name': 'Pyure-0.1.6-linux-x64.pkg.tar.zst',
+          'browser_download_url': 'https://example.com/app.pkg.tar.zst',
+          'size': 18500000,
+        },
+        {
+          'name': 'Pyure-0.1.6-linux-x64.tar.gz',
+          'browser_download_url': 'https://example.com/app.tar.gz',
+          'size': 18200000,
+        },
+      ],
+    });
+    expect(release, isNotNull);
+    expect(
+      selectReleaseAsset(release!, AppUpdateTargetPlatform.android)?.name,
+      'Pyure-0.1.6-android.apk',
+    );
+    expect(
+      selectReleaseAsset(release, AppUpdateTargetPlatform.windows)?.name,
+      'Pyure-0.1.6-windows-x64-setup.exe',
+    );
+    expect(
+      selectReleaseAsset(
+        release,
+        AppUpdateTargetPlatform.linux,
+        linuxOsId: 'ubuntu debian',
+      )?.name,
+      'Pyure-0.1.6-linux-x64.deb',
+    );
+    expect(
+      selectReleaseAsset(
+        release,
+        AppUpdateTargetPlatform.linux,
+        linuxOsId: 'fedora',
+      )?.name,
+      'Pyure-0.1.6-linux-x64.rpm',
+    );
+    expect(
+      selectReleaseAsset(
+        release,
+        AppUpdateTargetPlatform.linux,
+        linuxOsId: 'arch',
+      )?.name,
+      'Pyure-0.1.6-linux-x64.pkg.tar.zst',
+    );
+  });
+
+  test('AppUpdaterService.downloadAsset качает файл с прогрессом и чистит старые файлы', () async {
+    await HttpOverrides.runWithHttpOverrides(() async {
+      final payload = List<int>.generate(1150 * 1024, (i) => i & 0xFF);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) {
+        req.response.contentLength = payload.length;
+        req.response.add(payload);
+        req.response.close();
+      });
+      final tempDir = Directory.systemTemp.createTempSync('pyure_upd_dl_');
+      try {
+        final oldFile = File(
+          '${tempDir.path}${Platform.pathSeparator}Pyure-0.1.4-windows-x64-setup.exe',
+        );
+        oldFile.writeAsBytesSync(const [1, 2, 3]);
+
+        final service = AppUpdaterService();
+        final asset = AppReleaseAsset(
+          name: 'Pyure-0.1.6-windows-x64-setup.exe',
+          downloadUrl:
+              'http://127.0.0.1:${server.port}/Pyure-0.1.6-windows-x64-setup.exe',
+          sizeBytes: payload.length,
+        );
+        final progresses = <int>[];
+        final file = await service.downloadAsset(
+          asset: asset,
+          targetDir: tempDir,
+          handle: UpdateDownloadHandle(),
+          onProgress: (received, total) => progresses.add(received),
+        );
+        expect(file.existsSync(), isTrue);
+        expect(file.lengthSync(), payload.length);
+        expect(oldFile.existsSync(), isFalse);
+        expect(progresses.last, payload.length);
+      } finally {
+        await server.close(force: true);
+        tempDir.deleteSync(recursive: true);
+      }
+    }, _RealHttpOverrides());
+  });
+
+  test('UpdateNotifier корректно обрабатывает проверку, запрос разрешения и установку', () async {
+    final fakeDir = Directory.systemTemp.createTempSync('pyure_upd_state_');
+    try {
+      final fakeService = _FakeAppUpdaterService(
+        targetDir: fakeDir,
+        targetPlatform: AppUpdateTargetPlatform.android,
+      );
+      final container = ProviderContainer(
+        overrides: [appUpdaterServiceProvider.overrideWithValue(fakeService)],
+      );
+      addTearDown(container.dispose);
+
+      // Тихая ошибка при запуске не показывает ошибку.
+      fakeService.throwOnFetch = true;
+      await container.read(updateProvider.notifier).checkForUpdates(silent: true);
+      expect(container.read(updateProvider).phase, AppUpdatePhase.idle);
+      expect(container.read(updateProvider).errorMessage, isNull);
+
+      // Явная проверка показывает ошибку.
+      await container.read(updateProvider.notifier).checkForUpdates(silent: false);
+      expect(container.read(updateProvider).phase, AppUpdatePhase.error);
+      expect(container.read(updateProvider).errorMessage, isNotNull);
+
+      // Актуальная версия -> upToDate.
+      fakeService.throwOnFetch = false;
+      fakeService.remoteTag = 'v0.1.5';
+      await container.read(updateProvider.notifier).checkForUpdates(silent: false);
+      expect(container.read(updateProvider).phase, AppUpdatePhase.upToDate);
+
+      // Новая версия 0.1.6 -> available -> download -> needsPermission -> started.
+      fakeService.remoteTag = 'v0.1.6';
+      await container.read(updateProvider.notifier).checkForUpdates(silent: true);
+      expect(container.read(updateProvider).phase, AppUpdatePhase.available);
+      expect(container.read(updateProvider).targetAsset?.name, 'Pyure-0.1.6-android.apk');
+
+      fakeService.nextAndroidInstallResult = AndroidInstallResult.needsPermission;
+      await container.read(updateProvider.notifier).startDownloadAndInstall();
+      expect(
+        container.read(updateProvider).phase,
+        AppUpdatePhase.awaitingInstallPermission,
+      );
+
+      fakeService.nextAndroidInstallResult = AndroidInstallResult.started;
+      await container.read(updateProvider.notifier).installDownloaded();
+      expect(container.read(updateProvider).phase, AppUpdatePhase.downloaded);
+      expect(fakeService.installedApkPaths.length, 2);
+    } finally {
+      fakeDir.deleteSync(recursive: true);
+    }
+  });
 }
 
 class _SpyBackgroundScanGuard implements BackgroundScanGuard {
@@ -919,3 +1103,77 @@ class _FakeLibraryScannerService extends LibraryScannerService {
     required void Function(ScanProgress progress) onProgress,
   }) => onScan(onProgress);
 }
+
+class _FakeAppUpdaterService extends AppUpdaterService {
+  _FakeAppUpdaterService({
+    required this.targetDir,
+    required this.targetPlatform,
+  });
+
+  final Directory targetDir;
+  final AppUpdateTargetPlatform targetPlatform;
+  bool throwOnFetch = false;
+  String remoteTag = 'v0.1.6';
+  AndroidInstallResult nextAndroidInstallResult = AndroidInstallResult.started;
+  final List<String> installedApkPaths = [];
+
+  @override
+  AppUpdateTargetPlatform get platform => targetPlatform;
+
+  @override
+  Future<({String version, String? androidCacheDir})> readInstalledAppInfo() async =>
+      (version: '0.1.5', androidCacheDir: targetDir.path);
+
+  @override
+  Future<AppReleaseInfo?> fetchLatestRelease({
+    String apiUrl = kGitHubLatestReleaseApi,
+  }) async {
+    if (throwOnFetch) {
+      throw const SocketException('Offline');
+    }
+    return AppReleaseInfo(
+      tagName: remoteTag,
+      version: remoteTag.replaceFirst('v', ''),
+      releaseUrl: kGitHubReleasesPageUrl,
+      notes: 'Changelog',
+      assets: const [
+        AppReleaseAsset(
+          name: 'Pyure-0.1.6-android.apk',
+          downloadUrl: 'https://example.com/Pyure-0.1.6-android.apk',
+          sizeBytes: 1500000,
+        ),
+        AppReleaseAsset(
+          name: 'Pyure-0.1.6-windows-x64-setup.exe',
+          downloadUrl: 'https://example.com/Pyure-0.1.6-windows-x64-setup.exe',
+          sizeBytes: 1500000,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<Directory> resolveUpdatesDirectory({String? androidCacheDir}) async =>
+      targetDir;
+
+  @override
+  Future<File> downloadAsset({
+    required AppReleaseAsset asset,
+    required Directory targetDir,
+    required void Function(int receivedBytes, int totalBytes) onProgress,
+    required UpdateDownloadHandle handle,
+  }) async {
+    onProgress(500000, 1500000);
+    final file = File('${targetDir.path}${Platform.pathSeparator}${asset.name}');
+    await file.writeAsBytes(List<int>.filled(1024, 1));
+    onProgress(1500000, 1500000);
+    return file;
+  }
+
+  @override
+  Future<AndroidInstallResult> installAndroidApk(String apkPath) async {
+    installedApkPaths.add(apkPath);
+    return nextAndroidInstallResult;
+  }
+}
+
+class _RealHttpOverrides extends HttpOverrides {}
