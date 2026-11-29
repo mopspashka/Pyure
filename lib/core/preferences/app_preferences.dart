@@ -10,7 +10,7 @@ import '../platform/music_source.dart';
 enum PlaybackRepeatMode {
   off('Повтор выкл'),
   one('Повтор трека'),
-  all('Повтор всех');
+  all('Повтор альбома / списка');
 
   const PlaybackRepeatMode(this.labelRu);
 
@@ -37,6 +37,8 @@ class AppPreferences {
   static const _kLastTrackId = 'last_track_id';
   static const _kLastTrackUri = 'last_track_uri';
   static const _kLastPositionMs = 'last_position_ms';
+  static const _kLastQueueMode = 'last_queue_mode';
+  static const _kLastQueueAlbumKey = 'last_queue_album_key';
   static const _kRepeatMode = 'repeat_mode';
   static const _kVolume = 'volume';
   static const _kSortOrder = 'track_sort_order';
@@ -62,14 +64,28 @@ class AppPreferences {
 
   int getLastPositionMs() => _prefs.getInt(_kLastPositionMs) ?? 0;
 
+  String? getLastQueueMode() => _prefs.getString(_kLastQueueMode);
+
+  String? getLastQueueAlbumKey() => _prefs.getString(_kLastQueueAlbumKey);
+
   Future<void> saveLastPlayback({
     required int trackId,
     required String sourceUri,
     required int positionMs,
+    String? queueMode,
+    String? queueAlbumKey,
   }) async {
     await _prefs.setInt(_kLastTrackId, trackId);
     await _prefs.setString(_kLastTrackUri, sourceUri);
     await _prefs.setInt(_kLastPositionMs, positionMs);
+    if (queueMode != null) {
+      await _prefs.setString(_kLastQueueMode, queueMode);
+      if (queueAlbumKey != null && queueAlbumKey.isNotEmpty) {
+        await _prefs.setString(_kLastQueueAlbumKey, queueAlbumKey);
+      } else {
+        await _prefs.remove(_kLastQueueAlbumKey);
+      }
+    }
   }
 
   Future<void> saveLastPositionMs(int positionMs) async {

@@ -198,6 +198,7 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   int playCalls = 0;
   int pauseCalls = 0;
   final List<(String source, bool play)> openCalls = [];
+  final List<Duration> seekCalls = [];
 
   @override
   Stream<bool> get playingStream => _playing.stream;
@@ -207,6 +208,10 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   Stream<Duration> get durationStream => _duration.stream;
   @override
   Stream<bool> get completedStream => _completed.stream;
+
+  void emitCompleted() {
+    _completed.add(true);
+  }
 
   void _setPlaying(bool value) {
     currentPlaying = value;
@@ -241,7 +246,10 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   }
 
   @override
-  Future<void> seek(Duration position) async => _position.add(position);
+  Future<void> seek(Duration position) async {
+    seekCalls.add(position);
+    _position.add(position);
+  }
 
   @override
   Future<void> setVolume(double volumeZeroToOne) async {}
@@ -937,13 +945,13 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.8');
-    expect(SemVer.isNewer('v0.1.9', '0.1.8'), isTrue);
-    expect(SemVer.isNewer('0.1.9', '0.1.8+11'), isTrue);
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.9');
+    expect(SemVer.isNewer('v0.1.10', '0.1.9'), isTrue);
+    expect(SemVer.isNewer('0.1.10', '0.1.9+12'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
-    expect(SemVer.isNewer('0.1.8+11', '0.1.8'), isFalse);
-    expect(SemVer.isNewer('0.1.8-rc.1', '0.1.8'), isFalse);
-    expect(SemVer.isNewer('0.1.7', '0.1.8'), isFalse);
+    expect(SemVer.isNewer('0.1.9+12', '0.1.9'), isFalse);
+    expect(SemVer.isNewer('0.1.9-rc.1', '0.1.9'), isFalse);
+    expect(SemVer.isNewer('0.1.8', '0.1.9'), isFalse);
   });
 
   test('selectReleaseAsset выбирает правильный бинарник для каждой ОС', () {
@@ -956,7 +964,7 @@ void main() {
 
     final release = AppReleaseInfo.fromGitHubJson({
       'tag_name': 'v0.1.6',
-      'html_url': 'https://github.com/rcorsar/Pyure/releases/tag/v0.1.6',
+      'html_url': 'https://github.com/mopspashka/Pyure/releases/tag/v0.1.6',
       'body': 'Список изменений',
       'assets': [
         {
@@ -1712,6 +1720,209 @@ void main() {
       expect(fakeOnline.lastSearchBy, SearchByMode.artist);
     },
   );
+
+  test(
+    'next() через колбэк гарнитуры с последнего трека включает первый при любом режиме повтора',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final backend = _FakePlaybackBackend();
+      final mediaBridge = _RecordingSystemMediaBridge();
+
+      const albumTracks = [
+        Track(
+          id: 1,
+          title: 'First Song',
+          artist: 'Band',
+          album: 'Album One',
+          albumKey: 'album:one',
+          trackNumber: 1,
+          sourceUri: 'sample://a1.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Album One',
+          durationMs: 180000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 3000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 2,
+          title: 'Last Song',
+          artist: 'Band',
+          album: 'Album One',
+          albumKey: 'album:one',
+          trackNumber: 2,
+          sourceUri: 'sample://a2.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Album One',
+          durationMs: 200000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 3200,
+          lastModifiedMs: 1000,
+        ),
+      ];
+
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+          appDatabaseProvider.overrideWithValue(_FakeAppDatabase(albumTracks)),
+          musicStorageSourceProvider.overrideWithValue(
+            _FakeMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(mediaBridge),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await backend.dispose();
+      });
+
+      final notifier = container.read(playerProvider.notifier);
+      await notifier.playQueue(
+        albumTracks,
+        initialIndex: 1,
+        queueAlbumKey: 'album:one',
+      );
+      expect(container.read(playerProvider).currentTrack?.id, 2);
+
+      // Повтор выключен: двойное нажатие наушников (onNext) с последнего трека включает 1-й трек.
+      expect(container.read(playerProvider).repeatMode, PlaybackRepeatMode.off);
+      await mediaBridge.boundCallbacks!.onNext();
+      expect(container.read(playerProvider).currentIndex, 0);
+      expect(container.read(playerProvider).currentTrack?.id, 1);
+
+      // Повтор одного трека: ручной onNext идёт на 2-й, а с 2-го (последнего) снова на 1-й.
+      await notifier.cycleRepeatMode(); // all
+      await notifier.cycleRepeatMode(); // one
+      expect(container.read(playerProvider).repeatMode, PlaybackRepeatMode.one);
+      await mediaBridge.boundCallbacks!.onNext();
+      expect(container.read(playerProvider).currentIndex, 1);
+      await mediaBridge.boundCallbacks!.onNext();
+      expect(container.read(playerProvider).currentIndex, 0);
+
+      // Автозавершение при repeatMode == one повторяет текущий трек, а не перескакивает дальше.
+      final seeksBefore = backend.seekCalls.length;
+      backend.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(playerProvider).currentIndex, 0);
+      expect(backend.seekCalls.length, greaterThan(seeksBefore));
+
+      // Автозавершение на последнем треке при repeatMode == all переходит на первый, а при off — стоп.
+      await notifier.playQueue(
+        albumTracks,
+        initialIndex: 1,
+        queueAlbumKey: 'album:one',
+      );
+      await notifier.cycleRepeatMode(); // off
+      expect(container.read(playerProvider).repeatMode, PlaybackRepeatMode.off);
+      backend.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(playerProvider).isPlaying, isFalse);
+      expect(container.read(playerProvider).currentIndex, 1);
+
+      await notifier.cycleRepeatMode(); // all
+      expect(container.read(playerProvider).repeatMode, PlaybackRepeatMode.all);
+      backend.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(playerProvider).currentIndex, 0);
+      expect(container.read(playerProvider).isPlaying, isTrue);
+    },
+  );
+
+  test(
+    'PlayerNotifier при перезапуске восстанавливает очередь альбома, а не случайные треки библиотеки',
+    () async {
+      const tracks = [
+        Track(
+          id: 10,
+          title: 'A Track One',
+          artist: 'Pantera',
+          album: 'Cowboys',
+          albumKey: 'album:cowboys',
+          trackNumber: 1,
+          sourceUri: 'sample://p1.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Cowboys',
+          durationMs: 210000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 4000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 11,
+          title: 'B Unrelated Track',
+          artist: 'Other Band',
+          album: 'Random Album',
+          albumKey: 'album:random',
+          trackNumber: 1,
+          sourceUri: 'sample://other.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Random Album',
+          durationMs: 190000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 3800,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 12,
+          title: 'Z Track Two',
+          artist: 'Pantera',
+          album: 'Cowboys',
+          albumKey: 'album:cowboys',
+          trackNumber: 2,
+          sourceUri: 'sample://p2.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Cowboys',
+          durationMs: 220000,
+          addedAtEpochMs: 3000,
+          fileSizeBytes: 4200,
+          lastModifiedMs: 1000,
+        ),
+      ];
+
+      // Эмулируем перезапуск приложения (включая старый формат без last_queue_mode) с повтором альбома.
+      SharedPreferences.setMockInitialValues({
+        'last_track_id': 10,
+        'last_track_uri': 'sample://p1.mp3',
+        'repeat_mode': 'all',
+      });
+      final sp = await SharedPreferences.getInstance();
+      final backend = _FakePlaybackBackend();
+
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+          appDatabaseProvider.overrideWithValue(_FakeAppDatabase(tracks)),
+          musicStorageSourceProvider.overrideWithValue(
+            _FakeMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(NoopSystemMediaBridge()),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await backend.dispose();
+      });
+
+      final notifier = container.read(playerProvider.notifier);
+      // Ждём завершения асинхронного _initializeAndRestore.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final restored = container.read(playerProvider);
+      expect(restored.queue.map((t) => t.id).toList(), [10, 12]);
+      expect(restored.currentTrack?.id, 10);
+
+      // Двойное нажатие на наушниках идёт на 2-й трек того же альбома, пропуская чужой 'album:random'.
+      await notifier.next();
+      expect(container.read(playerProvider).currentTrack?.id, 12);
+
+      // С последнего трека возвращается на первый трек того же альбома.
+      await notifier.next();
+      expect(container.read(playerProvider).currentTrack?.id, 10);
+    },
+  );
 }
 
 class _SpyBackgroundScanGuard implements BackgroundScanGuard {
@@ -1829,6 +2040,15 @@ class _FakeAppUpdaterService extends AppUpdaterService {
 }
 
 class _RealHttpOverrides extends HttpOverrides {}
+
+class _RecordingSystemMediaBridge extends NoopSystemMediaBridge {
+  MediaControlCallbacks? boundCallbacks;
+
+  @override
+  void bindCallbacks(MediaControlCallbacks callbacks) {
+    boundCallbacks = callbacks;
+  }
+}
 
 class _FakeOnlineMusicService extends OnlineMusicService {
   SearchByMode? lastSearchBy;

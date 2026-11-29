@@ -236,6 +236,12 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
             MediaControl.skipToNext,
           ],
           systemActions: const {
+            MediaAction.play,
+            MediaAction.pause,
+            MediaAction.playPause,
+            MediaAction.skipToNext,
+            MediaAction.skipToPrevious,
+            MediaAction.stop,
             MediaAction.seek,
             MediaAction.seekForward,
             MediaAction.seekBackward,

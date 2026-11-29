@@ -1,16 +1,16 @@
 pkgname=pyure
-pkgver=0.1.8
+pkgver=0.1.9
 pkgrel=1
 pkgdesc="Local offline multi-format audio player with free open-music online search"
 arch=('x86_64')
-url="https://github.com/rcorsar/Pyure"
+url="https://github.com/mopspashka/Pyure"
 license=('MIT')
 depends=('gtk3' 'mpv' 'xdg-desktop-portal')
 optdepends=(
   'zenity: fallback folder picker dialog'
   'kdialog: KDE fallback folder picker dialog'
 )
-source=("Pyure-${pkgver}-linux-x64.tar.gz::https://github.com/rcorsar/Pyure/releases/download/v${pkgver}/Pyure-${pkgver}-linux-x64.tar.gz")
+source=("Pyure-${pkgver}-linux-x64.tar.gz::https://github.com/mopspashka/Pyure/releases/download/v${pkgver}/Pyure-${pkgver}-linux-x64.tar.gz")
 sha256sums=('SKIP')
 
 package() {

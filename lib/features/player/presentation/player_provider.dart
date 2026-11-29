@@ -43,6 +43,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _isOpeningBackend = false;
   bool _pauseRequestedDuringLoad = false;
   bool _pausedByInterruption = false;
+  String _queueMode = 'library';
+  String? _queueAlbumKey;
 
   AudioPlaybackBackend get _backend => ref.read(audioPlaybackBackendProvider);
   SystemMediaBridge get _mediaBridge => ref.read(systemMediaBridgeProvider);
@@ -202,9 +204,42 @@ class PlayerNotifier extends Notifier<PlayerState> {
       );
       if (track == null || !ref.mounted) return;
 
-      final allTracks = isRemoteHttpSource(track.sourceUri)
-          ? await db.getOnlineTracks()
-          : await db.getAllTracks(sortOrder: prefs.getTrackSortOrder());
+      final savedMode = prefs.getLastQueueMode();
+      final savedAlbumKey = prefs.getLastQueueAlbumKey();
+      late final List<Track> allTracks;
+      if (isRemoteHttpSource(track.sourceUri)) {
+        _queueMode = 'online';
+        _queueAlbumKey = null;
+        allTracks = await db.getOnlineTracks();
+      } else {
+        final targetAlbumKey =
+            (savedAlbumKey != null && savedAlbumKey.isNotEmpty)
+                ? savedAlbumKey
+                : track.albumKey;
+        final shouldRestoreAlbum =
+            savedMode == 'album' ||
+            (savedMode == null && targetAlbumKey.isNotEmpty);
+        if (shouldRestoreAlbum && targetAlbumKey.isNotEmpty) {
+          final albumTracks = await db.getTracksByAlbum(targetAlbumKey);
+          if (albumTracks.isNotEmpty) {
+            _queueMode = 'album';
+            _queueAlbumKey = targetAlbumKey;
+            allTracks = albumTracks;
+          } else {
+            _queueMode = 'library';
+            _queueAlbumKey = null;
+            allTracks = await db.getAllTracks(
+              sortOrder: prefs.getTrackSortOrder(),
+            );
+          }
+        } else {
+          _queueMode = 'library';
+          _queueAlbumKey = null;
+          allTracks = await db.getAllTracks(
+            sortOrder: prefs.getTrackSortOrder(),
+          );
+        }
+      }
       if (!ref.mounted || _transitionGeneration > 0) return;
 
       final queue = allTracks.isNotEmpty
@@ -251,9 +286,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
   }
 
-  Future<void> playQueue(List<Track> tracks, {int initialIndex = 0}) async {
+  Future<void> playQueue(
+    List<Track> tracks, {
+    int initialIndex = 0,
+    String? queueAlbumKey,
+  }) async {
     if (tracks.isEmpty) return;
     final safeIndex = initialIndex.clamp(0, tracks.length - 1);
+
+    if (tracks.every((t) => isRemoteHttpSource(t.sourceUri))) {
+      _queueMode = 'online';
+      _queueAlbumKey = null;
+    } else if (queueAlbumKey != null && queueAlbumKey.isNotEmpty) {
+      _queueMode = 'album';
+      _queueAlbumKey = queueAlbumKey;
+    } else {
+      _queueMode = 'library';
+      _queueAlbumKey = null;
+    }
 
     state = state.copyWith(
       queue: List<Track>.unmodifiable(tracks),
@@ -300,11 +350,16 @@ class PlayerNotifier extends Notifier<PlayerState> {
         .saveLastPositionMs(clamped.inMilliseconds);
   }
 
-  Future<void> next() async {
+  /// Ручной переход к следующему треку (кнопка или двойное нажатие на наушниках):
+  /// с последнего трека всегда возвращается на первый независимо от режима повтора.
+  Future<void> next() => _advanceNext(fromAutoComplete: false);
+
+  Future<void> _advanceNext({required bool fromAutoComplete}) async {
     if (state.queue.isEmpty || _isTransitioning) return;
     if (state.currentIndex + 1 < state.queue.length) {
       await _loadAndPlayIndex(state.currentIndex + 1, autoplay: true);
-    } else if (state.repeatMode == PlaybackRepeatMode.all) {
+    } else if (!fromAutoComplete ||
+        state.repeatMode == PlaybackRepeatMode.all) {
       await _loadAndPlayIndex(0, autoplay: true);
     } else {
       await _backend.pause();
@@ -355,7 +410,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
-    await next();
+    await _advanceNext(fromAutoComplete: true);
   }
 
   Future<void> _loadAndPlayIndex(int index, {required bool autoplay}) async {
@@ -414,6 +469,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
             trackId: track.id,
             sourceUri: track.sourceUri,
             positionMs: 0,
+            queueMode: _queueMode,
+            queueAlbumKey: _queueAlbumKey,
           );
     } catch (e) {
       if (!ref.mounted || myGen != _transitionGeneration) return;
@@ -434,8 +491,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (!ref.mounted || state.queue.isEmpty) return;
     final nextIndex = currentIndex + 1 < state.queue.length
         ? currentIndex + 1
-        : (state.repeatMode == PlaybackRepeatMode.all ? 0 : -1);
-    if (nextIndex < 0 || nextIndex == currentIndex) return;
+        : 0;
+    if (nextIndex == currentIndex) return;
     final nextTrack = state.queue[nextIndex];
     if (isRemoteHttpSource(nextTrack.sourceUri)) return;
     try {
@@ -454,6 +511,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
           trackId: track.id,
           sourceUri: track.sourceUri,
           positionMs: state.position.inMilliseconds,
+          queueMode: _queueMode,
+          queueAlbumKey: _queueAlbumKey,
         );
   }
 
