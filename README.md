@@ -4,96 +4,16 @@
 
 # Pyure
 
-[![Release](https://img.shields.io/github/v/release/rcorsar/Pyure?label=release)](https://github.com/rcorsar/Pyure/releases)
-[![CI](https://github.com/rcorsar/Pyure/actions/workflows/ci.yml/badge.svg)](https://github.com/rcorsar/Pyure/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/rcorsar/Pyure)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/mopspashka/Pyure?label=release)](https://github.com/mopspashka/Pyure/releases)
+[![CI](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml/badge.svg)](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/mopspashka/Pyure)](LICENSE)
 
-[Русский](#русский) · [English](#english)
+[English](#en) · [Русский](#ru)
 
 </div>
 
 ---
-<a id="русский"></a>
-Преимущественно локальный офлайн-плеер без рекламы, аккаунтов и лишних разрешений — с поддержкой множества аудиоформатов (включая форматы аппаратных Hi-Fi плееров) и встроенным поиском бесплатной открытой музыки онлайн.
-
-### Скриншоты
-
-![Главное меню Pyure](docs/screenshots/albums.jpg)
-
-| Экран альбома | Экран трека |
-| :---: | :---: |
-| ![Окно альбома Pyure](docs/screenshots/album.jpg) | ![Окно трека Pyure](docs/screenshots/player.jpg) |
-
-| Все треки | Онлайн-треки |
-| :---: | :---: |
-| ![Все треки Pyure](docs/screenshots/tracks.png) | ![Онлайн-треки Pyure](docs/screenshots/online.png) |
-
-| Поиск по онлайн-трекам | Поиск по оффлайн-трекам |
-| :---: | :---: |
-| ![Поиск по онлайн-трекам Pyure](docs/screenshots/search-online.jpg) | ![Поиск по оффлайн-трекам Pyure](docs/screenshots/search-offline.jpg) |
-
-### Поддерживаемые платформы
-
-- **Android (Android 7+)** — **Google Pixel (включая GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** и другие Android-смартфоны (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-- **Windows** — **Windows 10** и **Windows 11** (`x64`, необходимые системные библиотеки VC++ включены в установщик).
-- **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** и **Fedora**.
-
-### Поддерживаемые аудиоформаты и кодеки
-
-- **Популярные и с потерями**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
-- **Lossless и нежатые**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
-- **Hi-Res / физические плееры (DAP)**: `DSD (.dsf / .dff)` (с чтением длительности и встроенных ID3/обложек для `.dsf`)
-
-### Что умеет
-
-- Сканирует выбранную папку и подпапки, сохраняет локальную библиотеку в SQLite.
-- Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
-- Сортирует альбомы по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треки по названию, альбому или дате добавления.
-- Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»** с двумя фильтрами **«По исполнителю»** и **«По названию»** (поиск по исполнителю и названию альбома или трека без разницы между строчными/заглавными буквами и `ё`/`е`): мгновенный локальный поиск и поиск по 10 открытым площадкам (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, **Radio Browser**, **SomaFM** и 30-секундные превью **iTunes**).
-- Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
-- Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
-- На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
-- Поддерживает обновление прямо внутри приложения на Android (APK), Windows (установщик с автоперезапуском) и подбор пакета на Linux.
-
-### Установка
-
-Готовые сборки лежат на странице [Releases](https://github.com/rcorsar/Pyure/releases):
-
-#### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-Скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`).
-Также обновления можно получать прямо внутри приложения или отслеживать репозиторий `https://github.com/rcorsar/Pyure` через **Obtainium**.
-
-#### Windows 10 и Windows 11 (x64)
-Скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установщик.
-
-#### Linux (`x64`)
-Для системного вывода звука требуется установленный `libmpv` / `mpv` (и портал/диалог выбора папки):
-
-- **Debian / Ubuntu**:
-  ```bash
-  sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb
-  ```
-- **Fedora** *(предварительно подключите RPM Fusion Free для пакета `mpv`/`mpv-libs`)*:
-  ```bash
-  sudo dnf install ./Pyure-<версия>-linux-x64.rpm
-  ```
-- **Arch Linux**:
-  ```bash
-  sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst
-  ```
-- **Портативный архив (любой из перечисленных дистрибутивов)**:
-  Распакуйте `Pyure-<версия>-linux-x64.tar.gz` и запустите:
-  ```bash
-  sudo bash install.sh
-  ```
-  *(или `bash install.sh --user` для установки в `~/.local` без `sudo`)*.
-
-### Лицензия
-
-Проект распространяется под лицензией [MIT](LICENSE).
-
----
-<a id="english"></a>
+<a id="en"></a>
 A primarily local offline audio player with no ads, accounts, or intrusive permissions — supporting popular & hardware DAP audio formats alongside optional online search for free, open-licensed music.
 
 ### Screenshots
@@ -137,11 +57,11 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 
 ### Installation
 
-Prebuilt binaries are available on the [Releases](https://github.com/rcorsar/Pyure/releases) page:
+Prebuilt binaries are available on the [Releases](https://github.com/mopspashka/Pyure/releases) page:
 
 #### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch.
-Updates are also supported directly inside the app or via **Obtainium** tracking `https://github.com/rcorsar/Pyure`.
+Updates are also supported directly inside the app or via **Obtainium** tracking `https://github.com/mopspashka/Pyure`.
 
 #### Windows 10 and Windows 11 (x64)
 Download `Pyure-<version>-windows-x64-setup.exe` and run the installer.
@@ -171,3 +91,83 @@ Requires system `libmpv` / `mpv` for audio output (and a desktop portal / folder
 ### License
 
 Licensed under the [MIT License](LICENSE).
+
+---
+<a id="ru"></a>
+Преимущественно локальный офлайн-плеер без рекламы, аккаунтов и лишних разрешений — с поддержкой множества аудиоформатов (включая форматы аппаратных Hi-Fi плееров) и встроенным поиском бесплатной открытой музыки онлайн.
+
+### Скриншоты
+
+![Главное меню Pyure](docs/screenshots/albums.jpg)
+
+| Экран альбома | Экран трека |
+| :---: | :---: |
+| ![Окно альбома Pyure](docs/screenshots/album.jpg) | ![Окно трека Pyure](docs/screenshots/player.jpg) |
+
+| Все треки | Онлайн-треки |
+| :---: | :---: |
+| ![Все треки Pyure](docs/screenshots/tracks.png) | ![Онлайн-треки Pyure](docs/screenshots/online.png) |
+
+| Поиск по онлайн-трекам | Поиск по оффлайн-трекам |
+| :---: | :---: |
+| ![Поиск по онлайн-трекам Pyure](docs/screenshots/search-online.jpg) | ![Поиск по оффлайн-трекам Pyure](docs/screenshots/search-offline.jpg) |
+
+### Поддерживаемые платформы
+
+- **Android (Android 7+)** — **Google Pixel (включая GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** и другие Android-смартфоны (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
+- **Windows** — **Windows 10** и **Windows 11** (`x64`, необходимые системные библиотеки VC++ включены в установщик).
+- **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** и **Fedora**.
+
+### Поддерживаемые аудиоформаты и кодеки
+
+- **Популярные и с потерями**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
+- **Lossless и нежатые**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
+- **Hi-Res / физические плееры (DAP)**: `DSD (.dsf / .dff)` (с чтением длительности и встроенных ID3/обложек для `.dsf`)
+
+### Что умеет
+
+- Сканирует выбранную папку и подпапки, сохраняет локальную библиотеку в SQLite.
+- Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
+- Сортирует альбомы по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треки по названию, альбому или дате добавления.
+- Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»** с двумя фильтрами **«По исполнителю»** и **«По названию»** (поиск по исполнителю и названию альбома или трека без разницы между строчными/заглавными буквами и `ё`/`е`): мгновенный локальный поиск и поиск по 10 открытым площадкам (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, **Radio Browser**, **SomaFM** и 30-секундные превью **iTunes**).
+- Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
+- Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
+- На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
+- Поддерживает обновление прямо внутри приложения на Android (APK), Windows (установщик с автоперезапуском) и подбор пакета на Linux.
+
+### Установка
+
+Готовые сборки лежат на странице [Releases](https://github.com/mopspashka/Pyure/releases):
+
+#### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
+Скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`).
+Также обновления можно получать прямо внутри приложения или отслеживать репозиторий `https://github.com/mopspashka/Pyure` через **Obtainium**.
+
+#### Windows 10 и Windows 11 (x64)
+Скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установщик.
+
+#### Linux (`x64`)
+Для системного вывода звука требуется установленный `libmpv` / `mpv` (и портал/диалог выбора папки):
+
+- **Debian / Ubuntu**:
+  ```bash
+  sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb
+  ```
+- **Fedora** *(предварительно подключите RPM Fusion Free для пакета `mpv`/`mpv-libs`)*:
+  ```bash
+  sudo dnf install ./Pyure-<версия>-linux-x64.rpm
+  ```
+- **Arch Linux**:
+  ```bash
+  sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst
+  ```
+- **Портативный архив (любой из перечисленных дистрибутивов)**:
+  Распакуйте `Pyure-<версия>-linux-x64.tar.gz` и запустите:
+  ```bash
+  sudo bash install.sh
+  ```
+  *(или `bash install.sh --user` для установки в `~/.local` без `sudo`)*.
+
+### Лицензия
+
+Проект распространяется под лицензией [MIT](LICENSE).
