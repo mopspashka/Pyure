@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/icon.png" alt="Pyure" width="112" height="112" />
+
 # Pyure
 
 [![Release](https://img.shields.io/github/v/release/rcorsar/Pyure?label=release)](https://github.com/rcorsar/Pyure/releases)
@@ -6,7 +10,10 @@
 
 [Русский](#русский) · [English](#english)
 
+</div>
+
 ---
+<a id="русский"></a>
 Преимущественно локальный офлайн-плеер без рекламы, аккаунтов и лишних разрешений — с поддержкой множества аудиоформатов (включая форматы аппаратных Hi-Fi плееров) и встроенным поиском бесплатной открытой музыки онлайн.
 
 ### Скриншоты
@@ -86,6 +93,7 @@
 Проект распространяется под лицензией [MIT](LICENSE).
 
 ---
+<a id="english"></a>
 A primarily local offline audio player with no ads, accounts, or intrusive permissions — supporting popular & hardware DAP audio formats alongside optional online search for free, open-licensed music.
 
 ### Screenshots
