@@ -113,6 +113,8 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                               .playQueue(
                                                                 tracks,
                                                                 initialIndex: 0,
+                                                                queueAlbumKey:
+                                                                    album.key,
                                                               ),
                                                   ),
                                                 ),
@@ -144,6 +146,8 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                             .playQueue(
                                                               tracks,
                                                               initialIndex: 0,
+                                                              queueAlbumKey:
+                                                                  album.key,
                                                             ),
                                                 ),
                                               ],
@@ -196,6 +200,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                 .playQueue(
                                                   tracks,
                                                   initialIndex: index,
+                                                  queueAlbumKey: album.key,
                                                 ),
                                           );
                                         },

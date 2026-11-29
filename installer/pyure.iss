@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.8"
+  #define MyAppVersion "0.1.9"
 #endif
 
 [Setup]
@@ -8,8 +8,8 @@ AppName=Pyure
 AppVersion={#MyAppVersion}
 AppVerName=Pyure {#MyAppVersion}
 AppPublisher=Pyure
-AppPublisherURL=https://github.com/rcorsar/Pyure
-AppSupportURL=https://github.com/rcorsar/Pyure/issues
+AppPublisherURL=https://github.com/mopspashka/Pyure
+AppSupportURL=https://github.com/mopspashka/Pyure/issues
 DefaultDirName={localappdata}\Programs\Pyure
 DefaultGroupName=Pyure
 DisableProgramGroupPage=yes

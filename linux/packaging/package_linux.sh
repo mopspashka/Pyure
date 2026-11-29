@@ -60,8 +60,8 @@ Architecture: amd64
 Installed-Size: ${INSTALLED_KB}
 Depends: libgtk-3-0t64 | libgtk-3-0, libmpv2 | libmpv1, xdg-desktop-portal
 Recommends: xdg-desktop-portal-gtk | xdg-desktop-portal-kde, zenity
-Maintainer: Pyure <https://github.com/rcorsar/Pyure>
-Homepage: https://github.com/rcorsar/Pyure
+Maintainer: Pyure <https://github.com/mopspashka/Pyure>
+Homepage: https://github.com/mopspashka/Pyure
 Description: Offline MP3 player for Linux, Windows, and Android
  Local offline MP3 player without internet permissions or ads.
 EOF
@@ -94,7 +94,7 @@ Version:        ${VERSION}
 Release:        1%{?dist}
 Summary:        Offline MP3 player
 License:        MIT
-URL:            https://github.com/rcorsar/Pyure
+URL:            https://github.com/mopspashka/Pyure
 AutoReqProv:    no
 Requires:       gtk3
 Requires:       (mpv-libs or libmpv or mpv)
@@ -140,7 +140,7 @@ pkgname = pyure
 pkgbase = pyure
 pkgver = ${VERSION}-1
 pkgdesc = Pyure offline MP3 player
-url = https://github.com/rcorsar/Pyure
+url = https://github.com/mopspashka/Pyure
 builddate = ${BUILD_DATE}
 packager = Pyure CI <noreply@github.com>
 size = ${INSTALLED_BYTES}

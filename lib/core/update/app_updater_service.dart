@@ -8,15 +8,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '0.1.8';
+const String kCurrentAppVersion = '0.1.9';
 
 /// Эндпоинт последнего стабильного релиза Pyure на GitHub.
 const String kGitHubLatestReleaseApi =
-    'https://api.github.com/repos/rcorsar/Pyure/releases/latest';
+    'https://api.github.com/repos/mopspashka/Pyure/releases/latest';
 
 /// Страница релизов Pyure на GitHub.
 const String kGitHubReleasesPageUrl =
-    'https://github.com/rcorsar/Pyure/releases';
+    'https://github.com/mopspashka/Pyure/releases';
 
 /// Минимально допустимый размер установочного файла (1 МБ), чтобы отсечь HTML-ответы ошибок.
 const int _kMinValidBinaryBytes = 1024 * 1024;
