@@ -56,15 +56,15 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 - Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
 - On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.
 - Built-in in-app updates with **SHA-256 checksum verification** (`SHA256SUMS.txt`) on Android (APK), Windows (silent setup or **Portable** ZIP via `portable` marker / `pyure_data`), and Linux.
+- Dedicated **`fdroid` build flavor** without self-updater, `FileProvider`, or `REQUEST_INSTALL_PACKAGES` (with Android `sqlite3` build hook mapped to system SQLite via `sqflite_android`), lighter split-per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), and bilingual **Fastlane** metadata (`en-US`, `ru-RU`).
 
 ### Installation
 
 Prebuilt binaries are available on the [Releases](https://github.com/mopspashka/Pyure/releases) page:
 
 #### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch.
-Updates are also supported directly inside the app or via **Obtainium** tracking `https://github.com/mopspashka/Pyure`.
-Dedicated **F-Droid-compatible** builds without self-updater (`Pyure-<version>-android-fdroid*.apk`), Fastlane metadata, and the F-Droid recipe are documented in [docs/fdroid/README.md](docs/fdroid/README.md).
+- **GitHub Releases / Obtainium**: Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch. Updates are supported directly inside the app (with SHA-256 check) or via **Obtainium** tracking `https://github.com/mopspashka/Pyure`.
+- **F-Droid & IzzyOnDroid** *(without self-updater)*: Inclusion requests for **F-Droid** and **IzzyOnDroid** are currently under review (direct store links will be added once published). Meanwhile, clean `fdroid` builds (`Pyure-<version>-android-fdroid.apk` and split-per-ABI `Pyure-<version>-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk`) are attached to Releases, and packaging details live in [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 and Windows 11 (x64)
 - **Installer**: Download `Pyure-<version>-windows-x64-setup.exe` and run the setup.
@@ -130,23 +130,25 @@ Licensed under the [MIT License](LICENSE).
 
 ### Что умеет
 
-- Сканирует выбранную папку и подпапки, сохраняет локальную библиотеку в SQLite.
+- Сканирует выбранную папку и подпапки, разбирает **`.cue`-листы** (`UTF-8`, `UTF-16`, `Windows-1251`) для разбивки цельных альбомов-образов на виртуальные треки и сохраняет локальную библиотеку в SQLite.
 - Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
-- Сортирует альбомы по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треки по названию, альбому или дате добавления.
+- **Вкладка «Папки»** для древовидной навигации по реальным папкам и подпапкам коллекции (через Android SAF и на ПК), плюс сортировка альбомов по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треков по названию, альбому или дате добавления.
+- **Локальные плейлисты + M3U/M3U8**: хранение в SQLite с изменением порядка перетаскиванием, быстрым добавлением треков, альбомов и папок, а также импортом и экспортом `.m3u` / `.m3u8`.
+- **True Gapless Playback**, **ReplayGain** (`По альбому` / `По треку` / `Выкл`), **выбор устройства аудиовывода** (`libmpv` WASAPI / PulseAudio / PipeWire / AudioTrack) и **таймер сна** (`10–90 мин` или остановка после текущего трека).
 - Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»** с двумя фильтрами **«По исполнителю»** и **«По названию»** (поиск по исполнителю и названию альбома или трека без разницы между строчными/заглавными буквами и `ё`/`е`): мгновенный локальный поиск и поиск по 10 открытым площадкам (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, **Radio Browser**, **SomaFM** и 30-секундные превью **iTunes**).
 - Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
 - Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
 - На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
-- Поддерживает обновление прямо внутри приложения на Android (APK), Windows (установщик с автоперезапуском) и подбор пакета на Linux.
+- Поддерживает обновление прямо внутри приложения с проверкой **SHA-256** (`SHA256SUMS.txt`) на Android (APK), Windows (тихий установщик или **Portable** ZIP с маркером `portable` и локальной папкой `pyure_data`) и подбор пакета на Linux.
+- Отдельный **F-Droid-совместимый флейвор (`fdroid`)**: без встроенного самообновления, `FileProvider` и `REQUEST_INSTALL_PACKAGES`, с отключённой загрузкой бинарного `sqlite3` под Android (используется системный `sqflite_android`), облегчёнными split-per-ABI APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) и двуязычными метаданными **Fastlane** (`en-US`, `ru-RU`).
 
 ### Установка
 
 Готовые сборки лежат на странице [Releases](https://github.com/mopspashka/Pyure/releases):
 
 #### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-Скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`).
-Также обновления можно получать прямо внутри приложения или отслеживать репозиторий `https://github.com/mopspashka/Pyure` через **Obtainium**.
-Отдельные сборки без самообновления (`Pyure-<версия>-android-fdroid*.apk`), метаданные Fastlane и рецепт для включения в **F-Droid** описаны в [docs/fdroid/README.md](docs/fdroid/README.md).
+- **GitHub Releases / Obtainium**: скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`). Обновления можно получать прямо внутри приложения (с проверкой SHA-256) или отслеживая репозиторий `https://github.com/mopspashka/Pyure` через **Obtainium**.
+- **F-Droid и IzzyOnDroid** *(без самообновления)*: заявки на добавление в **F-Droid** и **IzzyOnDroid** уже отправлены и ожидают проверки (прямые ссылки на каталоги появятся после публикации). До этого чистые F-Droid-сборки (`Pyure-<версия>-android-fdroid.apk` и облегчённые по ABI `Pyure-<версия>-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk`) доступны в Releases; рецепт и инструкции — в [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 и Windows 11 (x64)
 - **Установщик**: скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установку.

@@ -319,10 +319,11 @@ jobs:
           body: |
             В основном локальный офлайн-плеер с поддержкой популярных и Hi-Fi аудиоформатов, а также поиском бесплатной открытой музыки онлайн для Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi), Windows 10/11 и Linux (Debian, Ubuntu, Arch Linux, Fedora).
 
-            ### Изменения в версии ${{ steps.tag.outputs.name }}
+            ### Основные изменения (серия 0.2.x / ${{ steps.tag.outputs.name }})
+            - **Подготовка к F-Droid и IzzyOnDroid**: добавлен отдельный Android-флейвор `fdroid` без самообновления, `FileProvider` и `REQUEST_INSTALL_PACKAGES`, отключена загрузка бинарного `sqlite3` при сборке под Android (`sqflite_android`), добавлены двуязычные метаданные Fastlane (`en-US` / `ru-RU`), рецепт для `fdroiddata` и раздельные APK под каждый ABI (`12–13 МБ`). Заявки в каталоги **F-Droid** и **IzzyOnDroid** находятся на рассмотрении.
             - **Вкладка «Папки»**: древовидная навигация по реальным папкам и подпапкам коллекции (на Android SAF и ПК) с хлебными крошками и кнопкой воспроизведения всей папки.
             - **Локальные плейлисты + M3U/M3U8**: создание, переименование, удаление и сортировка треков перетаскиванием в SQLite, добавление треков и целых альбомов/папок в плейлист, импорт и экспорт `.m3u`/`.m3u8`.
-            - **Поддержка CUE-листов (`.cue`)**: автоматическая разбивка цельных альбомов (`.flac`, `.ape`, `.wav`, `.wv` и др.) на виртуальные треки при сканировании (включая UTF-8, UTF-16 и Windows-1251), безшовное переключение между треками образа.
+            - **Поддержка CUE-листов (`.cue`)**: автоматическая разбивка цельных альбомов (`.flac`, `.ape`, `.wav`, `.wv` и др.) на виртуальные треки при сканировании (включая UTF-8, UTF-16 и Windows-1251), бесшовное переключение между треками образа.
             - **True Gapless Playback**: предзагрузка следующего трека в `libmpv` через `append` и `gapless-audio=yes` на всех платформах для бесшовного воспроизведения концептуальных альбомов.
             - **ReplayGain**: нормализация громкости (`По альбому` / `По треку` / `Выкл`) на базе `libmpv`.
             - **Выбор устройства аудиовывода**: прямой выбор звуковой карты / ЦАП / наушников в окне настроек (WASAPI / PulseAudio / PipeWire / AudioTrack).
@@ -331,8 +332,8 @@ jobs:
             - **Проверка SHA-256 при обновлениях**: генерация `SHA256SUMS.txt` для всех файлов релиза и автоматическая сверка контрольной суммы перед установкой обновления.
 
             ### Файлы
-            - `Pyure-*-android.apk` — универсальный APK для Android 7+ (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi; `arm64-v8a`, `armeabi-v7a`, `x86_64`).
-            - `Pyure-*-android-fdroid.apk` и раздельные `Pyure-*-android-fdroid-*.apk` — F-Droid-совместимые APK без самообновления и разрешения на установку пакетов.
+            - `Pyure-*-android.apk` — универсальный APK для Android 7+ (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi; `arm64-v8a`, `armeabi-v7a`, `x86_64`) с автообновлением и поддержкой **Obtainium**.
+            - `Pyure-*-android-fdroid.apk` и раздельные `Pyure-*-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk` — F-Droid / IzzyOnDroid-совместимые APK без самообновления и разрешения `REQUEST_INSTALL_PACKAGES` (ожидается публикация в **F-Droid** и **IzzyOnDroid**).
             - `Pyure-*-windows-x64-setup.exe` — установщик для Windows 10 и Windows 11 (x64).
             - `Pyure-*-windows-x64-portable.zip` — портативная сборка для Windows 10/11 (x64) с маркер-файлом `portable` (без установки и записи в `%APPDATA%`).
             - `Pyure-*-linux-x64.deb` — пакет для Debian и Ubuntu (`sudo apt install ./Pyure-*.deb`).
