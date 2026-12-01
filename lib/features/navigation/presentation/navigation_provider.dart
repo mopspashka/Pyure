@@ -25,6 +25,16 @@ enum AppTab {
     icon: Icons.music_note_outlined,
     selectedIcon: Icons.music_note_rounded,
   ),
+  folders(
+    labelRu: 'Папки',
+    icon: Icons.folder_outlined,
+    selectedIcon: Icons.folder_rounded,
+  ),
+  playlists(
+    labelRu: 'Плейлисты',
+    icon: Icons.queue_music_outlined,
+    selectedIcon: Icons.queue_music_rounded,
+  ),
   online(
     labelRu: 'Онлайн',
     icon: Icons.cloud_outlined,
@@ -70,6 +80,26 @@ class NavigationNotifier extends Notifier<AppTab> {
 final navigationProvider = NotifierProvider<NavigationNotifier, AppTab>(
   NavigationNotifier.new,
 );
+
+class FolderBrowserPathNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void setPath(String path) {
+    state = path;
+  }
+
+  void stepUp() {
+    if (state.isEmpty) return;
+    final idx = state.lastIndexOf('/');
+    state = idx <= 0 ? '' : state.substring(0, idx);
+  }
+}
+
+final folderBrowserPathProvider =
+    NotifierProvider<FolderBrowserPathNotifier, String>(
+      FolderBrowserPathNotifier.new,
+    );
 
 class SearchScopeNotifier extends Notifier<SearchScope> {
   @override

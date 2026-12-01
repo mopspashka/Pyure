@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
 import '../../library/presentation/albums_tab.dart';
+import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
 import '../../online/presentation/online_tab.dart';
 import '../../player/presentation/mini_player.dart';
+import '../../playlists/presentation/playlists_tab.dart';
 import '../../search/presentation/search_tab.dart';
+import '../../settings/presentation/settings_sheet.dart';
 import '../../update/presentation/update_dialog.dart';
 import '../../update/presentation/update_provider.dart';
 import 'navigation_provider.dart';
@@ -66,9 +69,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     final activePage = switch (currentTab) {
       AppTab.albums => const AlbumsTab(),
       AppTab.tracks => const TracksTab(),
+      AppTab.folders => const FoldersTab(),
+      AppTab.playlists => const PlaylistsTab(),
       AppTab.online => const OnlineTab(),
       AppTab.search => const SearchTab(),
     };
+    final folderPath = ref.watch(folderBrowserPathProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -98,6 +104,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                         onRescan: () => ref
                             .read(libraryProvider.notifier)
                             .rescanLibrary(),
+                        onOpenSettings: () => showPyureSettingsSheet(context),
                         onOpenUpdates: () => showUpdateDialog(context),
                       ),
                       const VerticalDivider(width: 1),
@@ -130,9 +137,14 @@ class _AppShellState extends ConsumerState<AppShell> {
         }
 
         return PopScope(
-          canPop: currentTab == AppTab.albums,
+          canPop:
+              currentTab == AppTab.albums &&
+              !(currentTab == AppTab.folders && folderPath.isNotEmpty),
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && currentTab != AppTab.albums) {
+            if (didPop) return;
+            if (currentTab == AppTab.folders && folderPath.isNotEmpty) {
+              ref.read(folderBrowserPathProvider.notifier).stepUp();
+            } else if (currentTab != AppTab.albums) {
               ref.read(navigationProvider.notifier).selectTab(AppTab.albums);
             }
           },
@@ -140,6 +152,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           appBar: AppBar(
             title: const _BrandTitle(),
             actions: [
+              IconButton(
+                tooltip: 'Настройки',
+                onPressed: () => showPyureSettingsSheet(context),
+                icon: const Icon(Icons.tune_rounded),
+              ),
               IconButton(
                 tooltip: updateSummary.hasUpdate
                     ? 'Доступно обновление ${updateSummary.availableVersion}'
@@ -253,6 +270,7 @@ class _DesktopSidebar extends StatelessWidget {
     required this.onSelectTab,
     required this.onPickFolder,
     required this.onRescan,
+    required this.onOpenSettings,
     required this.onOpenUpdates,
   });
 
@@ -266,6 +284,7 @@ class _DesktopSidebar extends StatelessWidget {
   final ValueChanged<int> onSelectTab;
   final VoidCallback onPickFolder;
   final VoidCallback onRescan;
+  final VoidCallback onOpenSettings;
   final VoidCallback onOpenUpdates;
 
   @override
@@ -331,6 +350,12 @@ class _DesktopSidebar extends StatelessWidget {
                   label: Text(isScanning ? 'Сканирование...' : 'Обновить'),
                 ),
                 const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: onOpenSettings,
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: const Text('Настройки'),
+                ),
+                const SizedBox(height: 2),
                 if (availableVersion != null)
                   FilledButton.icon(
                     onPressed: onOpenUpdates,

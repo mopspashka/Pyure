@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../platform/portable_storage.dart';
+
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '0.1.9';
+const String kCurrentAppVersion = '0.2.0';
 
 /// Эндпоинт последнего стабильного релиза Pyure на GitHub.
 const String kGitHubLatestReleaseApi =
@@ -20,6 +23,45 @@ const String kGitHubReleasesPageUrl =
 
 /// Минимально допустимый размер установочного файла (1 МБ), чтобы отсечь HTML-ответы ошибок.
 const int _kMinValidBinaryBytes = 1024 * 1024;
+
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) => value = data;
+
+  @override
+  void close() {}
+}
+
+/// Разбирает содержимое файла `SHA256SUMS.txt` в карту `имя_файла_lower -> sha256_lower`.
+Map<String, String> parseSha256Sums(String content) {
+  final result = <String, String>{};
+  final hexPattern = RegExp(r'^[0-9a-fA-F]{64}$');
+  for (final rawLine in content.split(RegExp(r'\r?\n'))) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$').firstMatch(line);
+    if (match == null) continue;
+    final hash = match.group(1)!.toLowerCase();
+    final fileName = p.basename(match.group(2)!.trim()).toLowerCase();
+    if (hexPattern.hasMatch(hash) && fileName.isNotEmpty) {
+      result[fileName] = hash;
+    }
+  }
+  return result;
+}
+
+/// Потоково вычисляет SHA-256 дайджест файла [file] в нижнем регистре hex.
+Future<String> computeFileSha256(File file) async {
+  final sink = _DigestSink();
+  final input = sha256.startChunkedConversion(sink);
+  await for (final chunk in file.openRead()) {
+    input.add(chunk);
+  }
+  input.close();
+  return sink.value!.toString().toLowerCase();
+}
 
 enum AppUpdateTargetPlatform { android, windows, linux, other }
 
@@ -125,6 +167,14 @@ class AppReleaseInfo {
   final String notes;
   final List<AppReleaseAsset> assets;
 
+  /// Возвращает asset с контрольными суммами `SHA256SUMS.txt`, если он есть в релизе.
+  AppReleaseAsset? get sha256SumsAsset {
+    for (final a in assets) {
+      if (a.name.toLowerCase() == 'sha256sums.txt') return a;
+    }
+    return null;
+  }
+
   static AppReleaseInfo? fromGitHubJson(Map<String, dynamic> json) {
     if (json['draft'] == true || json['prerelease'] == true) {
       return null;
@@ -170,6 +220,7 @@ AppReleaseAsset? selectReleaseAsset(
   AppReleaseInfo release,
   AppUpdateTargetPlatform platform, {
   String? linuxOsId,
+  bool isPortableWindows = false,
 }) {
   final assets = release.assets;
   if (assets.isEmpty) return null;
@@ -186,6 +237,12 @@ AppReleaseAsset? selectReleaseAsset(
     case AppUpdateTargetPlatform.android:
       return findSuffix('-android.apk') ?? findSuffix('.apk');
     case AppUpdateTargetPlatform.windows:
+      if (isPortableWindows) {
+        return findSuffix('-windows-x64-portable.zip') ??
+            findSuffix('-portable.zip') ??
+            findSuffix('-windows-x64-setup.exe') ??
+            findSuffix('.exe');
+      }
       return findSuffix('-windows-x64-setup.exe') ?? findSuffix('.exe');
     case AppUpdateTargetPlatform.linux:
       final os = (linuxOsId ?? '').toLowerCase();
@@ -234,19 +291,22 @@ class UpdateDownloadHandle {
   }
 }
 
-/// Сервис проверки, скачивания и запуска обновлений Pyure из GitHub Releases.
+/// Сервис проверки, скачивания, верификации SHA-256 и запуска обновлений Pyure.
 class AppUpdaterService {
   AppUpdaterService({
     MethodChannel? channel,
     HttpClient Function()? httpClientFactory,
-  })  : _channel = channel ?? const MethodChannel('com.pyure.player/app_updater'),
-        _httpClientFactory = httpClientFactory ?? _defaultHttpClient;
+  }) : _channel =
+           channel ?? const MethodChannel('com.pyure.player/app_updater'),
+       _httpClientFactory = httpClientFactory ?? _defaultHttpClient;
 
   final MethodChannel _channel;
   final HttpClient Function() _httpClientFactory;
 
   static HttpClient _defaultHttpClient() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 15);
+
+  bool get isPortableWindows => PortableStorage.isPortableWindows();
 
   AppUpdateTargetPlatform get platform {
     if (kIsWeb) return AppUpdateTargetPlatform.other;
@@ -331,6 +391,44 @@ class AppUpdaterService {
     }
   }
 
+  /// Загружает `SHA256SUMS.txt` из релиза (если опубликован) и возвращает ожидаемый SHA-256 для [asset].
+  Future<String?> fetchExpectedAssetSha256({
+    required AppReleaseInfo release,
+    required AppReleaseAsset asset,
+  }) async {
+    final sumsAsset = release.sha256SumsAsset;
+    if (sumsAsset == null) return null;
+
+    final client = _httpClientFactory();
+    try {
+      final request = await client
+          .getUrl(Uri.parse(sumsAsset.downloadUrl))
+          .timeout(const Duration(seconds: 15));
+      request.followRedirects = true;
+      request.maxRedirects = 8;
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Pyure/$kCurrentAppVersion',
+      );
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
+        throw HttpException(
+          'Не удалось загрузить SHA256SUMS.txt (${response.statusCode})',
+          uri: Uri.parse(sumsAsset.downloadUrl),
+        );
+      }
+      final text = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 15));
+      final sums = parseSha256Sums(text);
+      return sums[p.basename(asset.name).toLowerCase()];
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<Directory> resolveUpdatesDirectory({String? androidCacheDir}) async {
     if (!kIsWeb && Platform.isAndroid) {
       if (androidCacheDir != null && androidCacheDir.isNotEmpty) {
@@ -338,6 +436,10 @@ class AppUpdaterService {
       }
       final cache = await getTemporaryDirectory();
       return Directory(p.join(cache.path, 'updates'));
+    }
+    if (!kIsWeb && Platform.isWindows && isPortableWindows) {
+      final exeDir = File(Platform.resolvedExecutable).parent;
+      return Directory(p.join(exeDir.path, 'pyure_data', 'updates'));
     }
     if (!kIsWeb && Platform.isLinux) {
       final home = Platform.environment['HOME'];
@@ -357,8 +459,6 @@ class AppUpdaterService {
     String keepFileName,
   ) async {
     if (!await dir.exists()) return;
-    // Для пользовательской папки Downloads на Linux не удаляем сторонние файлы,
-    // чистим только старые установочные файлы Pyure во временных директориях.
     if (Platform.isLinux && p.basename(dir.path) == 'Downloads') return;
     try {
       await for (final entity in dir.list(followLinks: false)) {
@@ -379,6 +479,7 @@ class AppUpdaterService {
     required Directory targetDir,
     required void Function(int receivedBytes, int totalBytes) onProgress,
     required UpdateDownloadHandle handle,
+    String? expectedSha256,
   }) async {
     await targetDir.create(recursive: true);
     final safeName = p.basename(asset.name);
@@ -445,6 +546,15 @@ class AppUpdaterService {
         throw const FormatException(
           'Скачанный файл повреждён или имеет неполный размер.',
         );
+      }
+
+      if (expectedSha256 != null && expectedSha256.trim().isNotEmpty) {
+        final actualSha256 = await computeFileSha256(partFile);
+        if (actualSha256 != expectedSha256.trim().toLowerCase()) {
+          throw const FormatException(
+            'Контрольная сумма SHA-256 скачанного обновления не совпадает.',
+          );
+        }
       }
 
       if (await destFile.exists()) {

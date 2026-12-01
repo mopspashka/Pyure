@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/platform/portable_storage.dart';
 import 'update_provider.dart';
 
 /// Открывает диалог проверки, загрузки и установки обновления Pyure.
@@ -45,6 +46,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
     final pyure = theme.extension<PyureThemeExtension>()!;
     final isAndroid = !kIsWeb && Platform.isAndroid;
     final isWindows = !kIsWeb && Platform.isWindows;
+    final isPortableWin = isWindows && PortableStorage.isPortableWindows();
     final isLinux = !kIsWeb && Platform.isLinux;
 
     final release = state.availableRelease;
@@ -132,6 +134,26 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                           color: pyure.subtleText,
                         ),
                       ),
+                      if (state.sha256Verified) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.verified_user_outlined,
+                              size: 14,
+                              color: pyure.accentSilver,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'SHA-256 проверен',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: pyure.accentSilver,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -175,7 +197,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                   ),
                 ),
               ] else if (state.phase == AppUpdatePhase.downloaded &&
-                  isLinux &&
+                  (isLinux || isPortableWin) &&
                   state.downloadedFilePath != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -188,7 +210,9 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                   state.phase == AppUpdatePhase.available) ...[
                 const SizedBox(height: 10),
                 Text(
-                  'Установщик сам закроет Pyure, обновит файлы и запустит новую версию.',
+                  isPortableWin
+                      ? 'Скачается Portable ZIP-архив с проверкой SHA-256. Распакуйте его поверх текущей папки (папка pyure_data сохранит ваши настройки и базу).'
+                      : 'Установщик сам закроет Pyure, обновит файлы и запустит новую версию.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.subtleText,
                   ),
@@ -222,6 +246,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
         notifier: notifier,
         isAndroid: isAndroid,
         isLinux: isLinux,
+        isPortableWin: isPortableWin,
       ),
     );
   }
@@ -232,6 +257,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
     required UpdateNotifier notifier,
     required bool isAndroid,
     required bool isLinux,
+    required bool isPortableWin,
   }) {
     if (state.phase == AppUpdatePhase.downloading) {
       return [
@@ -272,10 +298,16 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
         FilledButton.icon(
           onPressed: notifier.installDownloaded,
           icon: Icon(
-            isLinux ? Icons.folder_open_rounded : Icons.install_mobile_rounded,
+            (isLinux || isPortableWin)
+                ? Icons.folder_open_rounded
+                : Icons.install_mobile_rounded,
             size: 18,
           ),
-          label: Text(isLinux ? 'Открыть папку' : 'Установить обновление'),
+          label: Text(
+            (isLinux || isPortableWin)
+                ? 'Открыть папку'
+                : 'Установить обновление',
+          ),
         ),
       ];
     }
@@ -306,9 +338,11 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
             label: Text(
               isLinux
                   ? 'Скачать пакет'
-                  : (isAndroid
-                        ? 'Скачать и обновить'
-                        : 'Скачать и установить'),
+                  : (isPortableWin
+                        ? 'Скачать Portable ZIP'
+                        : (isAndroid
+                              ? 'Скачать и обновить'
+                              : 'Скачать и установить')),
             ),
           ),
         ],

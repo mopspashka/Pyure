@@ -12,7 +12,9 @@ import '../../library/presentation/album_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import '../../online/presentation/online_provider.dart';
+import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'player_provider.dart';
+import 'sleep_timer_sheet.dart';
 
 /// Открывает раскрывающийся полноэкранный плеер.
 Future<void> showPyureNowPlayingSheet(BuildContext context) {
@@ -42,6 +44,9 @@ class NowPlayingSheet extends ConsumerWidget {
           isLoading: s.isLoadingTrack,
           volume: s.volume,
           repeatMode: s.repeatMode,
+          sleepEndsAt: s.sleepTimerEndsAt,
+          sleepAfterTrack: s.sleepAfterCurrentTrack,
+          hasSleepTimer: s.hasSleepTimer,
           errorMessage: s.errorMessage,
         ),
       ),
@@ -137,9 +142,70 @@ class NowPlayingSheet extends ConsumerWidget {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 48),
+                                  IconButton(
+                                    tooltip: 'Добавить в плейлист',
+                                    onPressed: () => showAddToPlaylistSheet(
+                                      context,
+                                      tracks: [track],
+                                    ),
+                                    icon: const Icon(
+                                      Icons.playlist_add_rounded,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Таймер сна',
+                                    onPressed: () =>
+                                        showSleepTimerSheet(context),
+                                    icon: Icon(
+                                      snap.hasSleepTimer
+                                          ? Icons.bedtime_rounded
+                                          : Icons.bedtime_outlined,
+                                      color: snap.hasSleepTimer
+                                          ? theme.colorScheme.primary
+                                          : null,
+                                    ),
+                                  ),
                                 ],
                               ),
+                              if (snap.hasSleepTimer) ...[
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => showSleepTimerSheet(context),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.bedtime_rounded,
+                                          size: 13,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        SleepTimerCountdownText(
+                                          endsAt: snap.sleepEndsAt,
+                                          afterTrack: snap.sleepAfterTrack,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color:
+                                                    theme.colorScheme.primary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 20),
                               DecoratedBox(
                                 decoration: BoxDecoration(

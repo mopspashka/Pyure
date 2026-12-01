@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/album_sort_order.dart';
 import '../models/track_sort_order.dart';
 import '../platform/music_source.dart';
+import '../platform/portable_storage.dart';
 
 /// Режим повтора воспроизведения.
 enum PlaybackRepeatMode {
@@ -25,11 +26,26 @@ enum PlaybackRepeatMode {
   }
 }
 
+/// Режим нормализации громкости ReplayGain в движке `libmpv`.
+enum ReplayGainMode {
+  off('Выкл', 'no'),
+  track('По треку', 'track'),
+  album('По альбому', 'album');
+
+  const ReplayGainMode(this.labelRu, this.mpvValue);
+
+  final String labelRu;
+  final String mpvValue;
+}
+
 /// Хранилище пользовательских настроек и последнего состояния воспроизведения.
 class AppPreferences {
-  const AppPreferences(this._prefs);
+  AppPreferences(SharedPreferences prefs)
+    : _store = SharedPrefsKeyValueStore(prefs);
 
-  final SharedPreferences _prefs;
+  const AppPreferences.fromStore(KeyValueStore store) : _store = store;
+
+  final KeyValueStore _store;
 
   static const _kFolderUri = 'selected_folder_uri';
   static const _kFolderName = 'selected_folder_name';
@@ -43,30 +59,32 @@ class AppPreferences {
   static const _kVolume = 'volume';
   static const _kSortOrder = 'track_sort_order';
   static const _kAlbumSortOrder = 'album_sort_order';
+  static const _kReplayGainMode = 'replay_gain_mode';
+  static const _kAudioDeviceId = 'audio_device_id';
 
   MusicFolderRef? getSelectedFolder() {
-    final uri = _prefs.getString(_kFolderUri);
+    final uri = _store.getString(_kFolderUri);
     if (uri == null || uri.isEmpty) return null;
-    final name = _prefs.getString(_kFolderName) ?? 'Музыка';
-    final isSaf = _prefs.getBool(_kFolderIsSaf) ?? false;
+    final name = _store.getString(_kFolderName) ?? 'Музыка';
+    final isSaf = _store.getBool(_kFolderIsSaf) ?? false;
     return MusicFolderRef(uri: uri, displayName: name, isSafTree: isSaf);
   }
 
   Future<void> setSelectedFolder(MusicFolderRef folder) async {
-    await _prefs.setString(_kFolderUri, folder.uri);
-    await _prefs.setString(_kFolderName, folder.displayName);
-    await _prefs.setBool(_kFolderIsSaf, folder.isSafTree);
+    await _store.setString(_kFolderUri, folder.uri);
+    await _store.setString(_kFolderName, folder.displayName);
+    await _store.setBool(_kFolderIsSaf, folder.isSafTree);
   }
 
-  int? getLastTrackId() => _prefs.getInt(_kLastTrackId);
+  int? getLastTrackId() => _store.getInt(_kLastTrackId);
 
-  String? getLastTrackUri() => _prefs.getString(_kLastTrackUri);
+  String? getLastTrackUri() => _store.getString(_kLastTrackUri);
 
-  int getLastPositionMs() => _prefs.getInt(_kLastPositionMs) ?? 0;
+  int getLastPositionMs() => _store.getInt(_kLastPositionMs) ?? 0;
 
-  String? getLastQueueMode() => _prefs.getString(_kLastQueueMode);
+  String? getLastQueueMode() => _store.getString(_kLastQueueMode);
 
-  String? getLastQueueAlbumKey() => _prefs.getString(_kLastQueueAlbumKey);
+  String? getLastQueueAlbumKey() => _store.getString(_kLastQueueAlbumKey);
 
   Future<void> saveLastPlayback({
     required int trackId,
@@ -75,25 +93,25 @@ class AppPreferences {
     String? queueMode,
     String? queueAlbumKey,
   }) async {
-    await _prefs.setInt(_kLastTrackId, trackId);
-    await _prefs.setString(_kLastTrackUri, sourceUri);
-    await _prefs.setInt(_kLastPositionMs, positionMs);
+    await _store.setInt(_kLastTrackId, trackId);
+    await _store.setString(_kLastTrackUri, sourceUri);
+    await _store.setInt(_kLastPositionMs, positionMs);
     if (queueMode != null) {
-      await _prefs.setString(_kLastQueueMode, queueMode);
+      await _store.setString(_kLastQueueMode, queueMode);
       if (queueAlbumKey != null && queueAlbumKey.isNotEmpty) {
-        await _prefs.setString(_kLastQueueAlbumKey, queueAlbumKey);
+        await _store.setString(_kLastQueueAlbumKey, queueAlbumKey);
       } else {
-        await _prefs.remove(_kLastQueueAlbumKey);
+        await _store.remove(_kLastQueueAlbumKey);
       }
     }
   }
 
   Future<void> saveLastPositionMs(int positionMs) async {
-    await _prefs.setInt(_kLastPositionMs, positionMs);
+    await _store.setInt(_kLastPositionMs, positionMs);
   }
 
   PlaybackRepeatMode getRepeatMode() {
-    final raw = _prefs.getString(_kRepeatMode);
+    final raw = _store.getString(_kRepeatMode);
     for (final mode in PlaybackRepeatMode.values) {
       if (mode.name == raw) return mode;
     }
@@ -101,11 +119,11 @@ class AppPreferences {
   }
 
   Future<void> setRepeatMode(PlaybackRepeatMode mode) async {
-    await _prefs.setString(_kRepeatMode, mode.name);
+    await _store.setString(_kRepeatMode, mode.name);
   }
 
   double getVolume() {
-    final value = _prefs.getDouble(_kVolume);
+    final value = _store.getDouble(_kVolume);
     if (value == null) {
       return Platform.isAndroid || Platform.isIOS ? 1.0 : 0.85;
     }
@@ -113,11 +131,11 @@ class AppPreferences {
   }
 
   Future<void> setVolume(double volume) async {
-    await _prefs.setDouble(_kVolume, volume.clamp(0.0, 1.0));
+    await _store.setDouble(_kVolume, volume.clamp(0.0, 1.0));
   }
 
   TrackSortOrder getTrackSortOrder() {
-    final raw = _prefs.getString(_kSortOrder);
+    final raw = _store.getString(_kSortOrder);
     for (final order in TrackSortOrder.values) {
       if (order.name == raw) return order;
     }
@@ -125,11 +143,11 @@ class AppPreferences {
   }
 
   Future<void> setTrackSortOrder(TrackSortOrder order) async {
-    await _prefs.setString(_kSortOrder, order.name);
+    await _store.setString(_kSortOrder, order.name);
   }
 
   AlbumSortOrder getAlbumSortOrder() {
-    final raw = _prefs.getString(_kAlbumSortOrder);
+    final raw = _store.getString(_kAlbumSortOrder);
     for (final order in AlbumSortOrder.values) {
       if (order.name == raw) return order;
     }
@@ -137,6 +155,30 @@ class AppPreferences {
   }
 
   Future<void> setAlbumSortOrder(AlbumSortOrder order) async {
-    await _prefs.setString(_kAlbumSortOrder, order.name);
+    await _store.setString(_kAlbumSortOrder, order.name);
+  }
+
+  ReplayGainMode getReplayGainMode() {
+    final raw = _store.getString(_kReplayGainMode);
+    for (final mode in ReplayGainMode.values) {
+      if (mode.name == raw) return mode;
+    }
+    return ReplayGainMode.album;
+  }
+
+  Future<void> setReplayGainMode(ReplayGainMode mode) async {
+    await _store.setString(_kReplayGainMode, mode.name);
+  }
+
+  String getAudioDeviceId() {
+    final raw = _store.getString(_kAudioDeviceId);
+    return (raw == null || raw.isEmpty) ? 'auto' : raw;
+  }
+
+  Future<void> setAudioDeviceId(String deviceId) async {
+    await _store.setString(
+      _kAudioDeviceId,
+      deviceId.trim().isEmpty ? 'auto' : deviceId.trim(),
+    );
   }
 }

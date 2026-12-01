@@ -9,6 +9,7 @@ import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../player/presentation/player_provider.dart';
+import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'library_provider.dart';
 import 'widgets/artwork_box.dart';
 import 'widgets/track_tile.dart';
@@ -103,6 +104,12 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                   child: _AlbumHeaderMeta(
                                                     album: album,
                                                     trackCount: tracks.length,
+                                                    onAddToPlaylist: tracks.isEmpty
+                                                        ? null
+                                                        : () => showAddToPlaylistSheet(
+                                                            context,
+                                                            tracks: tracks,
+                                                          ),
                                                     onPlayAll: tracks.isEmpty
                                                         ? null
                                                         : () => ref
@@ -136,6 +143,12 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                   album: album,
                                                   trackCount: tracks.length,
                                                   centered: true,
+                                                  onAddToPlaylist: tracks.isEmpty
+                                                      ? null
+                                                      : () => showAddToPlaylistSheet(
+                                                          context,
+                                                          tracks: tracks,
+                                                        ),
                                                   onPlayAll: tracks.isEmpty
                                                       ? null
                                                       : () => ref
@@ -195,6 +208,11 @@ class AlbumDetailScreen extends ConsumerWidget {
                                             isPlaying:
                                                 isActive &&
                                                 playback.isPlaying,
+                                            onAddToPlaylist: () =>
+                                                showAddToPlaylistSheet(
+                                                  context,
+                                                  tracks: [track],
+                                                ),
                                             onTap: () => ref
                                                 .read(playerProvider.notifier)
                                                 .playQueue(
@@ -247,12 +265,14 @@ class _AlbumHeaderMeta extends StatelessWidget {
     required this.album,
     required this.trackCount,
     required this.onPlayAll,
+    this.onAddToPlaylist,
     this.centered = false,
   });
 
   final Album album;
   final int trackCount;
   final VoidCallback? onPlayAll;
+  final VoidCallback? onAddToPlaylist;
   final bool centered;
 
   @override
@@ -281,10 +301,23 @@ class _AlbumHeaderMeta extends StatelessWidget {
           textAlign: centered ? TextAlign.center : TextAlign.start,
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: onPlayAll,
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Слушать'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          children: [
+            FilledButton.icon(
+              onPressed: onPlayAll,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Слушать'),
+            ),
+            if (onAddToPlaylist != null)
+              IconButton.outlined(
+                tooltip: 'Добавить альбом в плейлист',
+                onPressed: onAddToPlaylist,
+                icon: const Icon(Icons.playlist_add_rounded),
+              ),
+          ],
         ),
       ],
     );

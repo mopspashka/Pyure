@@ -10,6 +10,7 @@ class TrackTile extends StatelessWidget {
   const TrackTile({
     required this.track,
     required this.onTap,
+    this.onAddToPlaylist,
     this.isActive = false,
     this.isPlaying = false,
     this.showAlbum = true,
@@ -21,6 +22,7 @@ class TrackTile extends StatelessWidget {
 
   final Track track;
   final VoidCallback onTap;
+  final VoidCallback? onAddToPlaylist;
   final bool isActive;
   final bool isPlaying;
   final bool showAlbum;
@@ -39,6 +41,8 @@ class TrackTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
+      onLongPress: onAddToPlaylist,
+      onSecondaryTap: onAddToPlaylist,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

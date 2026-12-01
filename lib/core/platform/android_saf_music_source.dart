@@ -89,9 +89,20 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
   Future<List<ScannedAudioEntry>> listMp3Entries(MusicFolderRef folder) async {
     await _cleanupStaleScanFiles();
     final entries = <ScannedAudioEntry>[];
-    final pendingDirs = <({String dirUri, String folderName, bool isRootLevel})>[
-      (dirUri: folder.uri, folderName: '', isRootLevel: true),
-    ];
+    final pendingDirs =
+        <({
+          String dirUri,
+          String folderName,
+          String relativePath,
+          bool isRootLevel,
+        })>[
+          (
+            dirUri: folder.uri,
+            folderName: '',
+            relativePath: '',
+            isRootLevel: true,
+          ),
+        ];
     const concurrency = 6;
 
     while (pendingDirs.isNotEmpty) {
@@ -106,6 +117,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
           _listSingleSafDir(
             dirUri: node.dirUri,
             folderName: node.folderName,
+            relativePath: node.relativePath,
             isRootLevel: node.isRootLevel,
           ),
       ]);
@@ -137,12 +149,21 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
   Future<
     ({
       List<ScannedAudioEntry> entries,
-      List<({String dirUri, String folderName, bool isRootLevel})> subDirs,
+      List<
+        ({
+          String dirUri,
+          String folderName,
+          String relativePath,
+          bool isRootLevel,
+        })
+      >
+      subDirs,
     })
   >
   _listSingleSafDir({
     required String dirUri,
     required String folderName,
+    required String relativePath,
     required bool isRootLevel,
   }) async {
     List<SafDocumentFile> children;
@@ -151,13 +172,29 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     } catch (_) {
       return (
         entries: <ScannedAudioEntry>[],
-        subDirs: <({String dirUri, String folderName, bool isRootLevel})>[],
+        subDirs:
+            <
+              ({
+                String dirUri,
+                String folderName,
+                String relativePath,
+                bool isRootLevel,
+              })
+            >[],
       );
     }
 
     final subDirs =
-        <({String dirUri, String folderName, bool isRootLevel})>[];
+        <
+          ({
+            String dirUri,
+            String folderName,
+            String relativePath,
+            bool isRootLevel,
+          })
+        >[];
     final mp3Docs = <SafDocumentFile>[];
+    final cueFiles = <ScannedCueRef>[];
     String? siblingCoverUri;
     var bestCoverPriority = _coverCandidates.length;
 
@@ -171,14 +208,26 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
             nameLower == 'lost+found') {
           continue;
         }
+        final childRelativePath = relativePath.isEmpty
+            ? doc.name
+            : '$relativePath/${doc.name}';
         subDirs.add((
           dirUri: doc.uri,
           folderName: doc.name,
+          relativePath: childRelativePath,
           isRootLevel: false,
         ));
         continue;
       }
-      if (isSupportedAudioFileName(doc.name)) {
+      if (nameLower.endsWith('.cue')) {
+        cueFiles.add(
+          ScannedCueRef(
+            uri: doc.uri,
+            fileName: doc.name,
+            modifiedMs: doc.lastModified,
+          ),
+        );
+      } else if (isSupportedAudioFileName(doc.name)) {
         _extByUri[doc.uri] = resolveAudioExtension(doc.name);
         mp3Docs.add(doc);
       } else {
@@ -190,16 +239,21 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
       }
     }
 
+    final unmodifiableCues = cueFiles.isEmpty
+        ? const <ScannedCueRef>[]
+        : List<ScannedCueRef>.unmodifiable(cueFiles);
     final out = <ScannedAudioEntry>[
       for (final doc in mp3Docs)
         ScannedAudioEntry(
           sourceUri: doc.uri,
           fileName: doc.name,
           parentFolderName: folderName,
+          relativeFolderPath: relativePath,
           isRootLevel: isRootLevel,
           sizeBytes: doc.length < 0 ? 0 : doc.length,
           modifiedMs: doc.lastModified,
           siblingCoverUri: siblingCoverUri,
+          siblingCueFiles: unmodifiableCues,
         ),
     ];
 
@@ -220,13 +274,14 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     String sourceUri,
     Future<T> Function(File file) action,
   ) async {
+    final cleanUri = sourceUri.replaceFirst(RegExp(r'#cue=\d+$'), '');
     final tempDir = await _getTempDir();
-    final ext = _extForUri(sourceUri);
+    final ext = _extForUri(cleanUri);
     final tempFile = File(
-      p.join(tempDir.path, 'pyure_scan_${stableHexHash(sourceUri)}$ext'),
+      p.join(tempDir.path, 'pyure_scan_${stableHexHash(cleanUri)}$ext'),
     );
     try {
-      await _safStream.copyToLocalFile(sourceUri, tempFile.path);
+      await _safStream.copyToLocalFile(cleanUri, tempFile.path);
       return await action(tempFile);
     } finally {
       if (await tempFile.exists()) {
@@ -416,8 +471,9 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
 
   @override
   Future<String> resolvePlayableSource(String sourceUri) async {
-    if (isRemoteHttpSource(sourceUri) || !sourceUri.startsWith('content://')) {
-      return sourceUri;
+    final cleanUri = sourceUri.replaceFirst(RegExp(r'#cue=\d+$'), '');
+    if (isRemoteHttpSource(cleanUri) || !cleanUri.startsWith('content://')) {
+      return cleanUri;
     }
     final tempDir = await _getTempDir();
     final cacheDir = Directory(p.join(tempDir.path, 'pyure_playback_cache'));
@@ -425,10 +481,10 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
       await cacheDir.create(recursive: true);
     }
 
-    final ext = _extForUri(sourceUri);
+    final ext = _extForUri(cleanUri);
     final targetPath = p.join(
       cacheDir.path,
-      '${stableHexHash(sourceUri)}$ext',
+      '${stableHexHash(cleanUri)}$ext',
     );
     final targetFile = File(targetPath);
     if (await targetFile.exists()) {
@@ -443,7 +499,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
 
     final tempPart = File('$targetPath.part');
     try {
-      await _safStream.copyToLocalFile(sourceUri, tempPart.path);
+      await _safStream.copyToLocalFile(cleanUri, tempPart.path);
       if (!await tempPart.exists() || await tempPart.length() == 0) {
         throw const FileSystemException('Empty audio copy from SAF');
       }

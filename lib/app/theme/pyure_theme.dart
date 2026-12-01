@@ -174,7 +174,7 @@ abstract final class PyureTheme {
           final isSelected = states.contains(WidgetState.selected);
           return TextStyle(
             color: isSelected ? _primarySilver : _mutedGrey,
-            fontSize: 12,
+            fontSize: 10.5,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
           );
         }),

@@ -8,6 +8,7 @@ import '../../../core/widgets/smooth_scroll.dart';
 import '../../library/presentation/widgets/track_tile.dart';
 import '../../navigation/presentation/navigation_provider.dart';
 import '../../player/presentation/player_provider.dart';
+import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'online_provider.dart';
 
 /// Вкладка «Онлайн»: сохранённые треки с бесплатных открытых площадок.
@@ -226,6 +227,11 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                                     track: track,
                                     isActive: isActive,
                                     isPlaying: isActive && playback.isPlaying,
+                                    onAddToPlaylist: () =>
+                                        showAddToPlaylistSheet(
+                                          context,
+                                          tracks: [track],
+                                        ),
                                     subtitleOverride:
                                         '${track.artist} • ${track.parentFolderName}',
                                     onTap: () => ref

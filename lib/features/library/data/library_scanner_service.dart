@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/models/track.dart';
 import '../../../core/platform/music_source.dart';
+import '../../../core/platform/portable_storage.dart';
 import '../../../core/utils/audio_formats.dart';
+import '../../../core/utils/cue_parser.dart';
 import '../../../core/utils/formatters.dart';
 import 'metadata_fallback_resolver.dart';
 
@@ -46,10 +48,12 @@ class LibraryScannerService {
   LibraryScannerService({
     required this.storageSource,
     required this.database,
+    this.overrideArtworkDir,
   });
 
   final MusicStorageSource storageSource;
   final AppDatabase database;
+  final Directory? overrideArtworkDir;
 
   /// Корректирует длительность CBR MP3 при префиксном чтении заголовка,
   /// зная длину прочитанного префикса и полный размер исходного файла.
@@ -90,32 +94,139 @@ class LibraryScannerService {
     final knownArtworkFiles = await _listExistingArtworkNames(artworkDir);
     final siblingCoverFutures = <String, Future<String?>>{};
 
+    // Разбираем .cue листы (по одному разу на каждый .cue URI) и сопоставляем
+    // с аудиофайлами в той же папке.
+    final entriesByFolder = <String, List<ScannedAudioEntry>>{};
+    for (final entry in entries) {
+      entriesByFolder
+          .putIfAbsent(entry.relativeFolderPath, () => <ScannedAudioEntry>[])
+          .add(entry);
+    }
+
+    final parsedCueCache = <String, Future<CueSheet?>>{};
+    final cueTracksByAudioUri =
+        <String, ({ScannedCueRef cue, List<CueTrackEntry> cueTracks})>{};
+
+    for (final folderEntries in entriesByFolder.values) {
+      final seenCueUris = <String>{};
+      final cueRefs = <ScannedCueRef>[];
+      for (final entry in folderEntries) {
+        for (final cueRef in entry.siblingCueFiles) {
+          if (seenCueUris.add(cueRef.uri)) {
+            cueRefs.add(cueRef);
+          }
+        }
+      }
+      if (cueRefs.isEmpty) continue;
+
+      for (final cueRef in cueRefs) {
+        final sheet = await parsedCueCache.putIfAbsent(cueRef.uri, () async {
+          final bytes = await storageSource.readBytes(cueRef.uri);
+          if (bytes == null || bytes.isEmpty) return null;
+          return CueSheetParser.parseBytes(
+            bytes,
+            fallbackAlbum: folderEntries.first.parentFolderName,
+          );
+        });
+        if (sheet == null || sheet.tracks.isEmpty) continue;
+
+        final groupedByFile = <String, List<CueTrackEntry>>{};
+        for (final ct in sheet.tracks) {
+          final matchedEntry = CueSheetParser.matchAudioEntry<ScannedAudioEntry>(
+            ct.audioFileName,
+            folderEntries,
+            (e) => e.fileName,
+          );
+          if (matchedEntry == null) continue;
+          groupedByFile
+              .putIfAbsent(matchedEntry.sourceUri, () => <CueTrackEntry>[])
+              .add(ct);
+        }
+
+        for (final kv in groupedByFile.entries) {
+          cueTracksByAudioUri[kv.key] = (
+            cue: cueRef,
+            cueTracks: List<CueTrackEntry>.unmodifiable(kv.value),
+          );
+        }
+      }
+    }
+
     final activeSourceUris = <String>{};
-    final toParse = <({int index, ScannedAudioEntry entry, ExistingTrackRecord? existing})>[];
+    final toParse =
+        <
+          ({
+            int index,
+            ScannedAudioEntry entry,
+            ExistingTrackRecord? existing,
+            ({ScannedCueRef cue, List<CueTrackEntry> cueTracks})? cueInfo,
+          })
+        >[];
     final nowEpochMs = DateTime.now().millisecondsSinceEpoch;
     var processedCount = 0;
 
+    bool hasValidArt(ExistingTrackRecord? rec) {
+      final art = rec?.artworkPath;
+      return art == null ||
+          art.isEmpty ||
+          knownArtworkFiles.contains(p.basename(art));
+    }
+
     for (var i = 0; i < entries.length; i++) {
       final entry = entries[i];
-      activeSourceUris.add(entry.sourceUri);
+      final cueInfo = cueTracksByAudioUri[entry.sourceUri];
 
+      if (cueInfo != null) {
+        final combinedModMs = math.max(entry.modifiedMs, cueInfo.cue.modifiedMs);
+        var allVirtualUnchanged = true;
+        for (final ct in cueInfo.cueTracks) {
+          final virtualUri = '${entry.sourceUri}#cue=${ct.trackNumber}';
+          activeSourceUris.add(virtualUri);
+          final existingCueRec = existingByUri[virtualUri];
+          final unchanged =
+              existingCueRec != null &&
+              existingCueRec.fileSizeBytes == entry.sizeBytes &&
+              existingCueRec.lastModifiedMs == combinedModMs &&
+              existingCueRec.relativeFolderPath == entry.relativeFolderPath &&
+              existingCueRec.cueStartMs == ct.startMs &&
+              hasValidArt(existingCueRec);
+          if (!unchanged) {
+            allVirtualUnchanged = false;
+          }
+        }
+        if (allVirtualUnchanged) {
+          processedCount++;
+          continue;
+        }
+        toParse.add((
+          index: i,
+          entry: entry,
+          existing: null,
+          cueInfo: cueInfo,
+        ));
+        continue;
+      }
+
+      activeSourceUris.add(entry.sourceUri);
       final existing = existingByUri[entry.sourceUri];
-      final existingArt = existing?.artworkPath;
-      final hasValidExistingArt =
-          existingArt == null ||
-          existingArt.isEmpty ||
-          knownArtworkFiles.contains(p.basename(existingArt));
       final isUnchanged =
           existing != null &&
           existing.fileSizeBytes == entry.sizeBytes &&
           existing.lastModifiedMs == entry.modifiedMs &&
-          hasValidExistingArt;
+          existing.relativeFolderPath == entry.relativeFolderPath &&
+          existing.cueStartMs == null &&
+          hasValidArt(existing);
 
       if (isUnchanged) {
         processedCount++;
         continue;
       }
-      toParse.add((index: i, entry: entry, existing: existing));
+      toParse.add((
+        index: i,
+        entry: entry,
+        existing: existing,
+        cueInfo: null,
+      ));
     }
 
     onProgress(
@@ -138,6 +249,7 @@ class LibraryScannerService {
           final task = queue.removeFirst();
           final entry = task.entry;
           final existing = task.existing;
+          final cueInfo = task.cueInfo;
 
           var raw = await storageSource.withMetadataFile<_RawId3Payload?>(
             entry,
@@ -148,8 +260,6 @@ class LibraryScannerService {
             ),
           );
 
-          // Если префиксное чтение не дало тегов/обложки (ID3v1 / APEv2 / trailing moov
-          // или trailing ID3v2 у DSF в конце файла), дочитываем весь файл до 96 МБ.
           final needsFullReadFallback =
               entry.sizeBytes > 0 &&
               entry.sizeBytes <= 96 * 1024 * 1024 &&
@@ -182,32 +292,79 @@ class LibraryScannerService {
             );
           }
 
-          final resolved = MetadataFallbackResolver.resolve(
-            entry: entry,
-            tagTitle: raw?.title,
-            tagArtist: raw?.artist,
-            tagAlbum: raw?.album,
-            tagTrackNumber: raw?.trackNumber,
-          );
+          if (cueInfo != null) {
+            final combinedModMs = math.max(
+              entry.modifiedMs,
+              cueInfo.cue.modifiedMs,
+            );
+            final totalFileDurMs = raw?.durationMs ?? 0;
+            for (var cIdx = 0; cIdx < cueInfo.cueTracks.length; cIdx++) {
+              final ct = cueInfo.cueTracks[cIdx];
+              final virtualUri = '${entry.sourceUri}#cue=${ct.trackNumber}';
+              final prevRec = existingByUri[virtualUri];
+              final segDurMs = ct.endMs != null
+                  ? math.max(0, ct.endMs! - ct.startMs)
+                  : (totalFileDurMs > ct.startMs
+                        ? totalFileDurMs - ct.startMs
+                        : 0);
+              final resolvedCueAlbum = ct.album.trim();
+              final albumKey = resolvedCueAlbum.isEmpty
+                  ? MetadataFallbackResolver.noAlbumKey
+                  : 'album:${resolvedCueAlbum.toLowerCase()}';
+              updatedOrNewTracks.add(
+                Track(
+                  id: prevRec?.id ?? 0,
+                  title: ct.title,
+                  artist: ct.artist,
+                  album: resolvedCueAlbum,
+                  albumKey: albumKey,
+                  trackNumber: ct.trackNumber,
+                  sourceUri: virtualUri,
+                  folderUri: folder.uri,
+                  parentFolderName: entry.parentFolderName,
+                  relativeFolderPath: entry.relativeFolderPath,
+                  durationMs: segDurMs,
+                  artworkPath: artworkPath,
+                  addedAtEpochMs:
+                      prevRec?.addedAtEpochMs ??
+                      nowEpochMs + task.index * 100 + cIdx,
+                  fileSizeBytes: entry.sizeBytes,
+                  lastModifiedMs: combinedModMs,
+                  cueStartMs: ct.startMs,
+                  cueEndMs: ct.endMs,
+                ),
+              );
+            }
+          } else {
+            final resolved = MetadataFallbackResolver.resolve(
+              entry: entry,
+              tagTitle: raw?.title,
+              tagArtist: raw?.artist,
+              tagAlbum: raw?.album,
+              tagTrackNumber: raw?.trackNumber,
+            );
 
-          updatedOrNewTracks.add(
-            Track(
-              id: existing?.id ?? 0,
-              title: resolved.title,
-              artist: resolved.artist,
-              album: resolved.album,
-              albumKey: resolved.albumKey,
-              trackNumber: resolved.trackNumber,
-              sourceUri: entry.sourceUri,
-              folderUri: folder.uri,
-              parentFolderName: entry.parentFolderName,
-              durationMs: raw?.durationMs ?? 0,
-              artworkPath: artworkPath,
-              addedAtEpochMs: existing?.addedAtEpochMs ?? nowEpochMs + task.index,
-              fileSizeBytes: entry.sizeBytes,
-              lastModifiedMs: entry.modifiedMs,
-            ),
-          );
+            updatedOrNewTracks.add(
+              Track(
+                id: existing?.id ?? 0,
+                title: resolved.title,
+                artist: resolved.artist,
+                album: resolved.album,
+                albumKey: resolved.albumKey,
+                trackNumber: resolved.trackNumber,
+                sourceUri: entry.sourceUri,
+                folderUri: folder.uri,
+                parentFolderName: entry.parentFolderName,
+                relativeFolderPath: entry.relativeFolderPath,
+                durationMs: raw?.durationMs ?? 0,
+                artworkPath: artworkPath,
+                addedAtEpochMs:
+                    existing?.addedAtEpochMs ?? nowEpochMs + task.index,
+                fileSizeBytes: entry.sizeBytes,
+                lastModifiedMs: entry.modifiedMs,
+              ),
+            );
+          }
 
           processedCount++;
           final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -254,7 +411,13 @@ class LibraryScannerService {
   }
 
   Future<Directory> _ensureArtworkDir() async {
-    final supportDir = await getApplicationSupportDirectory();
+    if (overrideArtworkDir != null) {
+      if (!await overrideArtworkDir!.exists()) {
+        await overrideArtworkDir!.create(recursive: true);
+      }
+      return overrideArtworkDir!;
+    }
+    final supportDir = await PortableStorage.resolveDataDirectory();
     final artDir = Directory(p.join(supportDir.path, 'pyure_artwork'));
     if (!await artDir.exists()) {
       await artDir.create(recursive: true);
