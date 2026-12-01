@@ -1,7 +1,7 @@
 name: pyure
 description: "Pyure — primarily offline multi-format music player (MP3, FLAC, ALAC, M4A, M4B, AAC, OGG, OGA, Opus, WAV, WAVE, AIFF, AIF, AIFC, WMA, APE, WV, MPC, TTA, DSF, DFF, MKA, WebA) with search across 10 open online catalogs for Android, Windows, and Linux."
 publish_to: "none"
-version: 0.1.9+12
+version: 0.2.0+13
 
 environment:
   sdk: ^3.12.0
@@ -36,7 +36,8 @@ dependencies:
   saf_util: ^3.1.1
   saf_stream: ^4.0.3
 
-  # Paths and lightweight preferences
+  # Paths, hashing, and lightweight preferences
+  crypto: ^3.0.8
   path: ^1.9.1
   path_provider: ^2.1.6
   shared_preferences: ^2.5.6

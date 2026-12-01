@@ -5,6 +5,7 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import 'now_playing_sheet.dart';
 import 'player_provider.dart';
+import 'sleep_timer_sheet.dart';
 
 /// Закреплённый мини-плеер внизу экрана с градиентом в тон обложки и быстрым управлением.
 class MiniPlayerBar extends ConsumerWidget {
@@ -24,6 +25,9 @@ class MiniPlayerBar extends ConsumerWidget {
           isLoading: s.isLoadingTrack,
           volume: s.volume,
           ambientColor: s.ambientColor,
+          hasSleepTimer: s.hasSleepTimer,
+          sleepEndsAt: s.sleepTimerEndsAt,
+          sleepAfterTrack: s.sleepAfterCurrentTrack,
         ),
       ),
     );
@@ -88,6 +92,47 @@ class MiniPlayerBar extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (snap.hasSleepTimer) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => showSleepTimerSheet(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.bedtime_rounded,
+                              size: 13,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            SleepTimerCountdownText(
+                              endsAt: snap.sleepEndsAt,
+                              afterTrack: snap.sleepAfterTrack,
+                              compact: true,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (isWide && track != null) ...[
                   Icon(
                     snap.volume == 0

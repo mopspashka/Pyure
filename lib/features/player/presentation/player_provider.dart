@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   final LinkedHashMap<String, Color?> _ambientColorCache =
       LinkedHashMap<String, Color?>();
 
+  Timer? _sleepTimer;
   int _lastPersistedPositionTimeMs = 0;
   int _lastUiPositionTimeMs = 0;
   int _transitionGeneration = 0;
@@ -43,6 +45,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _isOpeningBackend = false;
   bool _pauseRequestedDuringLoad = false;
   bool _pausedByInterruption = false;
+  bool _isCueBoundaryHandling = false;
+  String? _openedPhysicalPlayable;
+  Duration _lastRawDuration = Duration.zero;
   String _queueMode = 'library';
   String? _queueAlbumKey;
 
@@ -54,15 +59,33 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final prefs = ref.watch(appPreferencesProvider);
     final initialVolume = prefs.getVolume();
     final initialRepeat = prefs.getRepeatMode();
+    final initialReplayGain = prefs.getReplayGainMode();
+    final initialDeviceId = prefs.getAudioDeviceId();
 
     _disposeSubscriptions();
+    _cancelSleepTimerOnly();
     _bindSystemMediaCallbacks();
     _attachStreamListeners();
-    ref.onDispose(_disposeSubscriptions);
+    ref.onDispose(() {
+      _cancelSleepTimerOnly();
+      _disposeSubscriptions();
+    });
 
-    Future.microtask(() => _initializeAndRestore(initialVolume));
+    Future.microtask(
+      () => _initializeAndRestore(
+        initialVolume: initialVolume,
+        replayGainMode: initialReplayGain,
+        audioDeviceId: initialDeviceId,
+      ),
+    );
 
-    return PlayerState(volume: initialVolume, repeatMode: initialRepeat);
+    return PlayerState(
+      volume: initialVolume,
+      repeatMode: initialRepeat,
+      replayGainMode: initialReplayGain,
+      audioDevices: _backend.currentAudioDevices,
+      selectedAudioDeviceId: initialDeviceId,
+    );
   }
 
   void _disposeSubscriptions() {
@@ -70,6 +93,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
       unawaited(sub.cancel());
     }
     _subscriptions.clear();
+  }
+
+  void _cancelSleepTimerOnly() {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
   }
 
   void _bindSystemMediaCallbacks() {
@@ -123,8 +151,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _backend.playingStream.listen((playing) {
         if (!ref.mounted) return;
         if (!playing && _isOpeningBackend) {
-          // Не сбрасываем состояние воспроизведения на паузу, пока MediaKit
-          // выполняет внутренний stop/load при открытии файла.
           return;
         }
         if (playing) {
@@ -133,6 +159,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
         }
         state = state.copyWith(isPlaying: playing);
         unawaited(_syncMediaBridgeState());
+        if (playing && state.currentTrack != null && !_isTransitioning) {
+          unawaited(_scheduleNextGapless(state.currentIndex));
+        }
         if (!playing) {
           unawaited(_persistCurrentState());
         }
@@ -140,30 +169,57 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
 
     _subscriptions.add(
-      _backend.positionStream.listen((pos) {
-        if (!ref.mounted) return;
+      _backend.positionStream.listen((rawPos) {
+        if (!ref.mounted || _isTransitioning || _isOpeningBackend) return;
+        final track = state.currentTrack;
+        if (track == null) return;
+
+        final Duration effectivePos;
+        if (track.isCueTrack) {
+          final startMs = track.cueStartMs!;
+          final endMs = track.cueEndMs;
+          if (endMs != null &&
+              rawPos.inMilliseconds >= endMs &&
+              state.isPlaying &&
+              !_isCueBoundaryHandling) {
+            unawaited(_onCueSegmentEnded());
+          }
+          final relMs = math.max(0, rawPos.inMilliseconds - startMs);
+          final virtualPos = Duration(milliseconds: relMs);
+          effectivePos =
+              (state.duration > Duration.zero && virtualPos > state.duration)
+              ? state.duration
+              : virtualPos;
+        } else {
+          effectivePos = rawPos;
+        }
+
         final nowMs = DateTime.now().millisecondsSinceEpoch;
-        if (pos == Duration.zero || nowMs - _lastUiPositionTimeMs >= 250) {
+        if (effectivePos == Duration.zero || nowMs - _lastUiPositionTimeMs >= 250) {
           _lastUiPositionTimeMs = nowMs;
-          state = state.copyWith(position: pos);
+          state = state.copyWith(position: effectivePos);
         }
         if (state.isPlaying && nowMs - _lastPersistedPositionTimeMs >= 3000) {
           _lastPersistedPositionTimeMs = nowMs;
           unawaited(
             ref
                 .read(appPreferencesProvider)
-                .saveLastPositionMs(pos.inMilliseconds),
+                .saveLastPositionMs(effectivePos.inMilliseconds),
           );
         }
       }),
     );
 
     _subscriptions.add(
-      _backend.durationStream.listen((dur) {
+      _backend.durationStream.listen((rawDur) {
         if (!ref.mounted) return;
-        if (dur > Duration.zero && dur != state.duration) {
-          state = state.copyWith(duration: dur);
-          unawaited(_mediaBridge.updateTrackMetadata(state.currentTrack, dur));
+        _lastRawDuration = rawDur;
+        final track = state.currentTrack;
+        if (track == null) return;
+        final resolvedDur = _resolveVirtualDuration(track, rawDur);
+        if (resolvedDur > Duration.zero && resolvedDur != state.duration) {
+          state = state.copyWith(duration: resolvedDur);
+          unawaited(_mediaBridge.updateTrackMetadata(track, resolvedDur));
           unawaited(_syncMediaBridgeState());
         }
       }),
@@ -175,6 +231,40 @@ class PlayerNotifier extends Notifier<PlayerState> {
         unawaited(_onTrackCompleted());
       }),
     );
+
+    _subscriptions.add(
+      _backend.gaplessAdvanceStream.listen((advancedSource) {
+        if (!ref.mounted || _isTransitioning) return;
+        unawaited(_onGaplessAdvanced(advancedSource));
+      }),
+    );
+
+    _subscriptions.add(
+      _backend.audioDevicesStream.listen((devices) {
+        if (!ref.mounted) return;
+        state = state.copyWith(audioDevices: devices);
+      }),
+    );
+  }
+
+  Duration _resolveVirtualDuration(Track track, Duration rawDuration) {
+    if (!track.isCueTrack) {
+      if (rawDuration > Duration.zero) return rawDuration;
+      if (track.durationMs > 0) return Duration(milliseconds: track.durationMs);
+      return Duration.zero;
+    }
+    if (track.cueEndMs != null) {
+      return Duration(
+        milliseconds: math.max(0, track.cueEndMs! - track.cueStartMs!),
+      );
+    }
+    if (rawDuration > track.cueStartDuration) {
+      return rawDuration - track.cueStartDuration;
+    }
+    if (track.durationMs > 0) {
+      return Duration(milliseconds: track.durationMs);
+    }
+    return Duration.zero;
   }
 
   Future<void> _syncMediaBridgeState() {
@@ -186,9 +276,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
   }
 
-  Future<void> _initializeAndRestore(double initialVolume) async {
+  Future<void> _initializeAndRestore({
+    required double initialVolume,
+    required ReplayGainMode replayGainMode,
+    required String audioDeviceId,
+  }) async {
     try {
       await _backend.setVolume(initialVolume);
+      await _backend.setReplayGainMode(replayGainMode);
+      if (audioDeviceId != 'auto') {
+        await _backend.setAudioDevice(audioDeviceId);
+      }
     } catch (_) {}
 
     final prefs = ref.read(appPreferencesProvider);
@@ -251,9 +349,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final safeIndex = initialIndex >= 0 ? initialIndex : 0;
 
       final restoredPos = Duration(milliseconds: prefs.getLastPositionMs());
-      final initialDuration = track.durationMs > 0
-          ? Duration(milliseconds: track.durationMs)
-          : Duration.zero;
+      final initialDuration = _resolveVirtualDuration(track, Duration.zero);
 
       state = state.copyWith(
         queue: queue,
@@ -268,17 +364,26 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       final playable = await ref
           .read(musicStorageSourceProvider)
-          .resolvePlayableSource(track.sourceUri);
+          .resolvePlayableSource(track.mediaSourceUri);
       if (!ref.mounted || _transitionGeneration > 0) return;
+
+      final physicalSeek = track.isCueTrack
+          ? track.cueStartDuration + restoredPos
+          : restoredPos;
 
       _isOpeningBackend = true;
       try {
-        await _backend.open(playable, play: false);
+        await _backend.open(
+          playable,
+          play: false,
+          initialSeek: physicalSeek > Duration.zero ? physicalSeek : null,
+        );
+        _openedPhysicalPlayable = playable;
       } finally {
         _isOpeningBackend = false;
       }
       if (!ref.mounted || _transitionGeneration > 0) return;
-      if (restoredPos > Duration.zero) {
+      if (!track.isCueTrack && restoredPos > Duration.zero) {
         await _backend.seek(restoredPos);
       }
     } catch (_) {
@@ -335,7 +440,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> seek(Duration position) async {
-    if (!state.hasTrack) return;
+    final track = state.currentTrack;
+    if (track == null) return;
     final clamped = position < Duration.zero
         ? Duration.zero
         : (state.duration > Duration.zero && position > state.duration
@@ -343,7 +449,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
               : position);
     _lastUiPositionTimeMs = DateTime.now().millisecondsSinceEpoch;
     state = state.copyWith(position: clamped);
-    await _backend.seek(clamped);
+    final physicalTarget = track.isCueTrack
+        ? track.cueStartDuration + clamped
+        : clamped;
+    await _backend.seek(physicalTarget);
     await _syncMediaBridgeState();
     await ref
         .read(appPreferencesProvider)
@@ -387,6 +496,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
     await ref.read(appPreferencesProvider).setRepeatMode(nextMode);
     if (!ref.mounted) return;
     state = state.copyWith(repeatMode: nextMode);
+    if (state.isPlaying && !_isTransitioning) {
+      unawaited(_scheduleNextGapless(state.currentIndex));
+    }
   }
 
   Future<void> setVolume(double volume) async {
@@ -396,13 +508,166 @@ class PlayerNotifier extends Notifier<PlayerState> {
     await ref.read(appPreferencesProvider).setVolume(clamped);
   }
 
+  Future<void> setReplayGainMode(ReplayGainMode mode) async {
+    if (state.replayGainMode == mode) return;
+    state = state.copyWith(replayGainMode: mode);
+    await _backend.setReplayGainMode(mode);
+    await ref.read(appPreferencesProvider).setReplayGainMode(mode);
+  }
+
+  Future<void> setAudioDevice(String deviceId) async {
+    final cleanId = deviceId.trim().isEmpty ? 'auto' : deviceId.trim();
+    if (state.selectedAudioDeviceId == cleanId) return;
+    state = state.copyWith(selectedAudioDeviceId: cleanId);
+    await _backend.setAudioDevice(cleanId);
+    await ref.read(appPreferencesProvider).setAudioDeviceId(cleanId);
+  }
+
+  void setSleepTimer(Duration duration) {
+    if (duration <= Duration.zero) {
+      cancelSleepTimer();
+      return;
+    }
+    _cancelSleepTimerOnly();
+    final endsAt = DateTime.now().add(duration);
+    state = state.copyWith(
+      sleepTimerEndsAt: endsAt,
+      sleepAfterCurrentTrack: false,
+    );
+    _sleepTimer = Timer(duration, () {
+      if (ref.mounted) {
+        unawaited(_onSleepTimerFired());
+      }
+    });
+    if (state.isPlaying && !_isTransitioning) {
+      unawaited(_scheduleNextGapless(state.currentIndex));
+    }
+  }
+
+  void setSleepAfterCurrentTrack() {
+    _cancelSleepTimerOnly();
+    state = state.copyWith(
+      clearSleepTimerEndsAt: true,
+      sleepAfterCurrentTrack: true,
+    );
+    if (state.isPlaying && !_isTransitioning) {
+      unawaited(_scheduleNextGapless(state.currentIndex));
+    }
+  }
+
+  void cancelSleepTimer() {
+    _cancelSleepTimerOnly();
+    if (!state.hasSleepTimer) return;
+    state = state.copyWith(
+      clearSleepTimerEndsAt: true,
+      sleepAfterCurrentTrack: false,
+    );
+    if (state.isPlaying && !_isTransitioning) {
+      unawaited(_scheduleNextGapless(state.currentIndex));
+    }
+  }
+
+  Future<void> _onSleepTimerFired() async {
+    _cancelSleepTimerOnly();
+    state = state.copyWith(
+      clearSleepTimerEndsAt: true,
+      sleepAfterCurrentTrack: false,
+    );
+    await _backend.setNextGaplessSource(null);
+    await _backend.pause();
+    await _syncMediaBridgeState();
+  }
+
+  Future<void> _onCueSegmentEnded() async {
+    final track = state.currentTrack;
+    if (track == null || _isTransitioning || _isCueBoundaryHandling) return;
+    _isCueBoundaryHandling = true;
+    try {
+      if (state.repeatMode == PlaybackRepeatMode.one) {
+        await seek(Duration.zero);
+        await _backend.play();
+        return;
+      }
+
+      if (state.sleepAfterCurrentTrack) {
+        cancelSleepTimer();
+        await _backend.pause();
+        await seek(Duration.zero);
+        return;
+      }
+
+      final int nextIndex;
+      if (state.currentIndex + 1 < state.queue.length) {
+        nextIndex = state.currentIndex + 1;
+      } else if (state.repeatMode == PlaybackRepeatMode.all &&
+          state.queue.isNotEmpty) {
+        nextIndex = 0;
+      } else {
+        await _backend.pause();
+        await seek(Duration.zero);
+        return;
+      }
+
+      final nextTrack = state.queue[nextIndex];
+      final isContiguousSameFile =
+          nextTrack.isCueTrack &&
+          track.mediaSourceUri == nextTrack.mediaSourceUri &&
+          track.cueEndMs != null &&
+          nextTrack.cueStartMs != null &&
+          (nextTrack.cueStartMs! - track.cueEndMs!).abs() <= 2000;
+
+      if (isContiguousSameFile) {
+        await _switchMetadataWithoutReopen(nextIndex);
+      } else {
+        await _loadAndPlayIndex(nextIndex, autoplay: true);
+      }
+    } finally {
+      _isCueBoundaryHandling = false;
+    }
+  }
+
+  Future<void> _switchMetadataWithoutReopen(int nextIndex) async {
+    if (!ref.mounted || nextIndex < 0 || nextIndex >= state.queue.length) {
+      return;
+    }
+    final nextTrack = state.queue[nextIndex];
+    final nextDur = _resolveVirtualDuration(nextTrack, _lastRawDuration);
+    _lastUiPositionTimeMs = 0;
+    state = state.copyWith(
+      currentIndex: nextIndex,
+      position: Duration.zero,
+      duration: nextDur,
+      isPlaying: true,
+      isLoadingTrack: false,
+      clearError: true,
+    );
+    unawaited(_updateAmbientColor(nextTrack.artworkPath));
+    unawaited(_mediaBridge.updateTrackMetadata(nextTrack, nextDur));
+    unawaited(_syncMediaBridgeState());
+    unawaited(_scheduleNextGapless(nextIndex));
+    await ref
+        .read(appPreferencesProvider)
+        .saveLastPlayback(
+          trackId: nextTrack.id,
+          sourceUri: nextTrack.sourceUri,
+          positionMs: 0,
+          queueMode: _queueMode,
+          queueAlbumKey: _queueAlbumKey,
+        );
+  }
+
   Future<void> _onTrackCompleted() async {
     if (_isTransitioning || state.queue.isEmpty) return;
 
     if (state.repeatMode == PlaybackRepeatMode.one) {
       _isTransitioning = true;
       try {
-        await _backend.seek(Duration.zero);
+        final track = state.currentTrack;
+        final target = (track != null && track.isCueTrack)
+            ? track.cueStartDuration
+            : Duration.zero;
+        await _backend.seek(target);
+        state = state.copyWith(position: Duration.zero);
         await _backend.play();
       } finally {
         _isTransitioning = false;
@@ -410,7 +675,37 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
+    if (state.sleepAfterCurrentTrack) {
+      cancelSleepTimer();
+      await _backend.pause();
+      await seek(Duration.zero);
+      return;
+    }
+
     await _advanceNext(fromAutoComplete: true);
+  }
+
+  Future<void> _onGaplessAdvanced(String advancedSource) async {
+    if (state.queue.isEmpty || _isTransitioning) return;
+    final nextIndex = _resolveAutoNextIndex(state.currentIndex);
+    if (nextIndex == null || nextIndex == state.currentIndex) return;
+
+    _openedPhysicalPlayable = advancedSource;
+    _lastRawDuration = Duration.zero;
+    await _switchMetadataWithoutReopen(nextIndex);
+  }
+
+  int? _resolveAutoNextIndex(int currentIndex) {
+    if (state.queue.isEmpty) return null;
+    if (state.repeatMode == PlaybackRepeatMode.one) return null;
+    if (state.sleepAfterCurrentTrack) return null;
+    if (currentIndex + 1 < state.queue.length) {
+      return currentIndex + 1;
+    }
+    if (state.repeatMode == PlaybackRepeatMode.all && state.queue.length > 1) {
+      return 0;
+    }
+    return null;
   }
 
   Future<void> _loadAndPlayIndex(int index, {required bool autoplay}) async {
@@ -419,9 +714,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _isTransitioning = true;
     _pauseRequestedDuringLoad = !autoplay;
     final track = state.queue[index];
-    final initialDur = track.durationMs > 0
-        ? Duration(milliseconds: track.durationMs)
-        : Duration.zero;
+    final initialDur = _resolveVirtualDuration(track, Duration.zero);
 
     _lastUiPositionTimeMs = 0;
     state = state.copyWith(
@@ -443,13 +736,35 @@ class PlayerNotifier extends Notifier<PlayerState> {
       }
       final playable = await ref
           .read(musicStorageSourceProvider)
-          .resolvePlayableSource(track.sourceUri);
+          .resolvePlayableSource(track.mediaSourceUri);
       if (!ref.mounted || myGen != _transitionGeneration) return;
 
       final shouldPlay = !_pauseRequestedDuringLoad;
+      final canReuseCueFile =
+          track.isCueTrack &&
+          _openedPhysicalPlayable != null &&
+          _openedPhysicalPlayable == playable;
+
       _isOpeningBackend = true;
       try {
-        await _backend.open(playable, play: shouldPlay);
+        if (canReuseCueFile) {
+          await _backend.seek(track.cueStartDuration);
+          if (shouldPlay) {
+            await _backend.play();
+          } else {
+            await _backend.pause();
+          }
+        } else {
+          await _backend.open(
+            playable,
+            play: shouldPlay,
+            initialSeek: track.isCueTrack && track.cueStartDuration > Duration.zero
+                ? track.cueStartDuration
+                : null,
+          );
+          _openedPhysicalPlayable = playable;
+          _lastRawDuration = Duration.zero;
+        }
       } finally {
         _isOpeningBackend = false;
       }
@@ -461,7 +776,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       );
       await _syncMediaBridgeState();
       if (shouldPlay) {
-        unawaited(_precacheNextTrack(index));
+        unawaited(_scheduleNextGapless(index));
+      } else {
+        unawaited(_backend.setNextGaplessSource(null));
       }
       await ref
           .read(appPreferencesProvider)
@@ -487,19 +804,56 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
   }
 
-  Future<void> _precacheNextTrack(int currentIndex) async {
+  Future<void> _scheduleNextGapless(int currentIndex) async {
     if (!ref.mounted || state.queue.isEmpty) return;
-    final nextIndex = currentIndex + 1 < state.queue.length
-        ? currentIndex + 1
-        : 0;
-    if (nextIndex == currentIndex) return;
+    final currentTrack = state.currentTrack;
+    if (currentTrack == null) return;
+
+    final nextIndex = _resolveAutoNextIndex(currentIndex);
+    if (nextIndex == null) {
+      await _backend.setNextGaplessSource(null);
+      return;
+    }
+
     final nextTrack = state.queue[nextIndex];
-    if (isRemoteHttpSource(nextTrack.sourceUri)) return;
+    if (isRemoteHttpSource(nextTrack.mediaSourceUri)) {
+      await _backend.setNextGaplessSource(null);
+      return;
+    }
+
     try {
-      await ref
+      final nextPlayable = await ref
           .read(musicStorageSourceProvider)
-          .resolvePlayableSource(nextTrack.sourceUri);
-    } catch (_) {}
+          .resolvePlayableSource(nextTrack.mediaSourceUri);
+      if (!ref.mounted ||
+          state.currentIndex != currentIndex ||
+          !state.isPlaying) {
+        return;
+      }
+      // Если следующий CUE-трек находится внутри уже открытого физического файла
+      // и текущий сегмент завершается до EOF (cueEndMs != null), переход идёт
+      // непрерывно внутри открытого файла без append второго экземпляра.
+      if (currentTrack.isCueTrack &&
+          currentTrack.cueEndMs != null &&
+          nextTrack.mediaSourceUri == currentTrack.mediaSourceUri) {
+        await _backend.setNextGaplessSource(null);
+        return;
+      }
+      if (currentTrack.isCueTrack && currentTrack.cueEndMs != null) {
+        await _backend.setNextGaplessSource(null);
+        return;
+      }
+
+      await _backend.setNextGaplessSource(
+        nextPlayable,
+        initialSeek:
+            nextTrack.isCueTrack && nextTrack.cueStartDuration > Duration.zero
+            ? nextTrack.cueStartDuration
+            : null,
+      );
+    } catch (_) {
+      // Фоновая предзагрузка не критична для текущего воспроизведения.
+    }
   }
 
   Future<void> _persistCurrentState() async {

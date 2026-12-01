@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:media_kit/media_kit.dart';
 
+import '../../../core/models/audio_output_device.dart';
+import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
 
 /// Абстракция над аудиодвижком (упрощает тестирование без нативного libmpv).
@@ -11,13 +13,26 @@ abstract interface class AudioPlaybackBackend {
   Stream<Duration> get positionStream;
   Stream<Duration> get durationStream;
   Stream<bool> get completedStream;
+  Stream<String> get gaplessAdvanceStream;
+  Stream<List<AudioOutputDevice>> get audioDevicesStream;
+  List<AudioOutputDevice> get currentAudioDevices;
 
-  Future<void> open(String source, {required bool play});
+  Future<void> open(
+    String source, {
+    required bool play,
+    Duration? initialSeek,
+  });
+  Future<void> setNextGaplessSource(
+    String? nextSource, {
+    Duration? initialSeek,
+  });
   Future<void> play();
   Future<void> pause();
   Future<void> playOrPause();
   Future<void> seek(Duration position);
   Future<void> setVolume(double volumeZeroToOne);
+  Future<void> setReplayGainMode(ReplayGainMode mode);
+  Future<void> setAudioDevice(String deviceId);
   Future<void> dispose();
 }
 
@@ -31,18 +46,32 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
         ),
       ) {
     _playerPlayingSub = _player.stream.playing.listen(_emitPlaying);
-    if (Platform.isAndroid) {
-      _androidAudioInit = _configureAndroidAudioPipeline();
-    }
+    _playlistSub = _player.stream.playlist.listen(_onPlaylistChanged);
+    _audioDevicesSub = _player.stream.audioDevices.listen(_onAudioDevicesChanged);
+    _pipelineInit = _configureAudioPipeline();
   }
 
   final Player _player;
   final StreamController<bool> _playingController =
       StreamController<bool>.broadcast();
+  final StreamController<String> _gaplessController =
+      StreamController<String>.broadcast();
+  final StreamController<List<AudioOutputDevice>> _audioDevicesController =
+      StreamController<List<AudioOutputDevice>>.broadcast();
+
   StreamSubscription<bool>? _playerPlayingSub;
-  Future<void>? _androidAudioInit;
+  StreamSubscription<Playlist>? _playlistSub;
+  StreamSubscription<List<AudioDevice>>? _audioDevicesSub;
+  Future<void>? _pipelineInit;
+  Future<void> _playlistOpQueue = Future<void>.value();
+
   bool _hasOpenedInitialMedia = false;
   bool _isPlaying = false;
+  int _openGeneration = 0;
+  String? _queuedNextSource;
+  bool _expectingGaplessAdvance = false;
+  ReplayGainMode _replayGainMode = ReplayGainMode.album;
+  List<AudioOutputDevice> _currentAudioDevices = const [AudioOutputDevice.auto];
 
   void _emitPlaying(bool playing) {
     if (_playingController.isClosed) return;
@@ -51,26 +80,79 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     _playingController.add(playing);
   }
 
-  Future<void> _configureAndroidAudioPipeline() async {
+  void _onAudioDevicesChanged(List<AudioDevice> raw) {
+    final mapped = <AudioOutputDevice>[AudioOutputDevice.auto];
+    final seen = <String>{'auto'};
+    for (final dev in raw) {
+      if (dev.name.isEmpty || !seen.add(dev.name)) continue;
+      final label = dev.description.trim().isNotEmpty
+          ? dev.description.trim()
+          : dev.name;
+      mapped.add(AudioOutputDevice(id: dev.name, label: label));
+    }
+    _currentAudioDevices = List<AudioOutputDevice>.unmodifiable(mapped);
+    if (!_audioDevicesController.isClosed) {
+      _audioDevicesController.add(_currentAudioDevices);
+    }
+  }
+
+  void _onPlaylistChanged(Playlist playlist) {
+    if (!_expectingGaplessAdvance || _queuedNextSource == null) return;
+    if (playlist.index != 1) return;
+
+    final advancedSource = _queuedNextSource!;
+    _queuedNextSource = null;
+    _expectingGaplessAdvance = false;
+
+    if (!_gaplessController.isClosed) {
+      _gaplessController.add(advancedSource);
+    }
+
+    // Сдвигаем завершённый предыдущий трек (индекс 0) из плейлиста mpv,
+    // чтобы следующий трек снова вставал на индекс 1.
+    final gen = _openGeneration;
+    _enqueuePlaylistOp(() async {
+      if (gen != _openGeneration) return;
+      try {
+        if (_player.state.playlist.medias.length > 1 &&
+            _player.state.playlist.index == 1) {
+          await _player.remove(0);
+        }
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _enqueuePlaylistOp(Future<void> Function() action) {
+    final next = _playlistOpQueue.then((_) => action());
+    _playlistOpQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _configureAudioPipeline() async {
     try {
       final platform = _player.platform;
       if (platform is NativePlayer) {
-        // Держим один и тот же AudioTrack открытым с фиксированными параметрами
-        // 48 kHz / stereo и тишиной в простое, чтобы Android 15–17 / GrapheneOS
-        // не пересоздавали и не глушили аудиопоток при смене трека в фоне.
-        await platform.setProperty('ao', 'audiotrack,opensles');
-        await platform.setProperty('audio-stream-silence', 'yes');
         await platform.setProperty('gapless-audio', 'yes');
-        await platform.setProperty('audio-samplerate', '48000');
-        await platform.setProperty('audio-channels', 'stereo');
-        await platform.setProperty('audio-buffer', '1.5');
-        await platform.setProperty('cache', 'no');
+        await platform.setProperty('replaygain', _replayGainMode.mpvValue);
+        await platform.setProperty('replaygain-clip', 'no');
+
+        if (Platform.isAndroid) {
+          // Держим один и тот же AudioTrack открытым с фиксированными параметрами
+          // 48 kHz / stereo и тишиной в простое, чтобы Android 15–17 / GrapheneOS
+          // не пересоздавали и не глушили аудиопоток при смене трека в фоне.
+          await platform.setProperty('ao', 'audiotrack,opensles');
+          await platform.setProperty('audio-stream-silence', 'yes');
+          await platform.setProperty('audio-samplerate', '48000');
+          await platform.setProperty('audio-channels', 'stereo');
+          await platform.setProperty('audio-buffer', '1.5');
+          await platform.setProperty('cache', 'no');
+        }
       }
     } catch (_) {}
   }
 
-  Future<void> _ensureAndroidConfigured() async {
-    final init = _androidAudioInit;
+  Future<void> _ensurePipelineConfigured() async {
+    final init = _pipelineInit;
     if (init != null) {
       await init;
     }
@@ -87,6 +169,16 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
 
   @override
   Stream<bool> get completedStream => _player.stream.completed;
+
+  @override
+  Stream<String> get gaplessAdvanceStream => _gaplessController.stream;
+
+  @override
+  Stream<List<AudioOutputDevice>> get audioDevicesStream =>
+      _audioDevicesController.stream;
+
+  @override
+  List<AudioOutputDevice> get currentAudioDevices => _currentAudioDevices;
 
   Future<void> _configureStreamCache(String source) async {
     try {
@@ -120,36 +212,107 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
   }
 
   @override
-  Future<void> open(String source, {required bool play}) async {
-    await _ensureAndroidConfigured();
+  Future<void> open(
+    String source, {
+    required bool play,
+    Duration? initialSeek,
+  }) async {
+    await _ensurePipelineConfigured();
     await _configureStreamCache(source);
-    if (Platform.isAndroid && _hasOpenedInitialMedia) {
-      final platform = _player.platform;
-      if (platform is NativePlayer) {
-        // Включаем обработку START_FILE / pause / eof-reached до loadfile,
-        // чтобы media_kit синхронизировал playing/completed без вызова stop().
-        platform.isPlayingStateChangeAllowed = play;
-        await platform.command(['loadfile', source, 'replace']);
-        await platform.setProperty('pause', play ? 'no' : 'yes');
-        platform.state = platform.state.copyWith(
-          playing: play,
-          completed: false,
-        );
-        _emitPlaying(play);
+    final validStart = (initialSeek != null && initialSeek > Duration.zero)
+        ? initialSeek
+        : null;
+
+    await _enqueuePlaylistOp(() async {
+      _openGeneration++;
+      _queuedNextSource = null;
+      _expectingGaplessAdvance = false;
+
+      if (Platform.isAndroid && _hasOpenedInitialMedia) {
+        final platform = _player.platform;
+        if (platform is NativePlayer) {
+          try {
+            final len = platform.state.playlist.medias.length;
+            for (var i = len - 1; i >= 1; i--) {
+              await _player.remove(i);
+            }
+          } catch (_) {}
+
+          final media = Media(
+            source,
+            httpHeaders: _headersForSource(source),
+            start: validStart,
+          );
+          platform.current = [media];
+          platform.state = platform.state.copyWith(
+            playlist: Playlist([media], index: 0),
+          );
+          platform.isPlayingStateChangeAllowed = play;
+          await platform.command(['loadfile', media.uri, 'replace']);
+          await platform.setProperty('pause', play ? 'no' : 'yes');
+          platform.state = platform.state.copyWith(
+            playing: play,
+            completed: false,
+          );
+          _emitPlaying(play);
+          return;
+        }
+      }
+
+      _hasOpenedInitialMedia = true;
+      await _player.open(
+        Media(
+          source,
+          httpHeaders: _headersForSource(source),
+          start: validStart,
+        ),
+        play: play,
+      );
+      _emitPlaying(play);
+    });
+  }
+
+  @override
+  Future<void> setNextGaplessSource(
+    String? nextSource, {
+    Duration? initialSeek,
+  }) async {
+    final gen = _openGeneration;
+    await _enqueuePlaylistOp(() async {
+      if (gen != _openGeneration) return;
+
+      try {
+        final medias = _player.state.playlist.medias;
+        for (var i = medias.length - 1; i >= 1; i--) {
+          if (i != _player.state.playlist.index) {
+            await _player.remove(i);
+          }
+        }
+      } catch (_) {}
+
+      if (nextSource == null || nextSource.isEmpty || !_isPlaying) {
+        _queuedNextSource = null;
+        _expectingGaplessAdvance = false;
         return;
       }
-    }
-    _hasOpenedInitialMedia = true;
-    await _player.open(
-      Media(source, httpHeaders: _headersForSource(source)),
-      play: play,
-    );
-    _emitPlaying(play);
+
+      final validStart = (initialSeek != null && initialSeek > Duration.zero)
+          ? initialSeek
+          : null;
+      final media = Media(
+        nextSource,
+        httpHeaders: _headersForSource(nextSource),
+        start: validStart,
+      );
+      _queuedNextSource = nextSource;
+      _expectingGaplessAdvance = true;
+      await _player.add(media);
+    });
   }
 
   @override
   Future<void> play() async {
-    await _ensureAndroidConfigured();
+    await _ensurePipelineConfigured();
     await _player.play();
     _emitPlaying(true);
   }
@@ -179,9 +342,35 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
   }
 
   @override
+  Future<void> setReplayGainMode(ReplayGainMode mode) async {
+    _replayGainMode = mode;
+    await _ensurePipelineConfigured();
+    try {
+      final platform = _player.platform;
+      if (platform is NativePlayer) {
+        await platform.setProperty('replaygain', mode.mpvValue);
+        await platform.setProperty('replaygain-clip', 'no');
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setAudioDevice(String deviceId) async {
+    await _ensurePipelineConfigured();
+    try {
+      final cleanId = deviceId.trim().isEmpty ? 'auto' : deviceId.trim();
+      await _player.setAudioDevice(AudioDevice(cleanId, ''));
+    } catch (_) {}
+  }
+
+  @override
   Future<void> dispose() async {
     await _playerPlayingSub?.cancel();
+    await _playlistSub?.cancel();
+    await _audioDevicesSub?.cancel();
     await _playingController.close();
+    await _gaplessController.close();
+    await _audioDevicesController.close();
     await _player.dispose();
   }
 }

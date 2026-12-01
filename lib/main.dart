@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'core/database/app_database.dart';
+import 'core/platform/portable_storage.dart';
 import 'core/preferences/app_preferences.dart';
 import 'features/library/presentation/library_provider.dart';
 import 'features/player/data/system_media_bridge.dart';
@@ -37,13 +37,13 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
   initDesktopDatabaseIfNeeded();
 
-  final prefs = await SharedPreferences.getInstance();
+  final store = await PortableStorage.openPreferencesStore();
   final mediaBridge = await AudioServiceMediaBridge.initialize();
 
   runApp(
     ProviderScope(
       overrides: [
-        appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+        appPreferencesProvider.overrideWithValue(AppPreferences.fromStore(store)),
         systemMediaBridgeProvider.overrideWithValue(mediaBridge),
       ],
       child: const PyureApp(),

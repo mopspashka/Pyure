@@ -14,6 +14,8 @@ import 'package:pyure/app/theme/pyure_theme.dart';
 import 'package:pyure/core/database/app_database.dart';
 import 'package:pyure/core/models/album.dart';
 import 'package:pyure/core/models/album_sort_order.dart';
+import 'package:pyure/core/models/audio_output_device.dart';
+import 'package:pyure/core/models/playlist.dart';
 import 'package:pyure/core/models/search_by_mode.dart';
 import 'package:pyure/core/models/track.dart';
 import 'package:pyure/core/models/track_sort_order.dart';
@@ -43,7 +45,10 @@ class _FakeAppDatabase implements AppDatabase {
 
   final List<Track> tracks;
   final List<Track> onlineTracks = [];
+  final List<UserPlaylist> _playlists = [];
+  final Map<int, List<Track>> _playlistTracks = {};
   int _nextOnlineId = 1;
+  int _nextPlaylistId = 1;
 
   @override
   String? get overridePath => null;
@@ -151,6 +156,89 @@ class _FakeAppDatabase implements AppDatabase {
         )
         .toList(growable: false);
   }
+
+  @override
+  Future<List<UserPlaylist>> getPlaylists() async {
+    return _playlists.map((p) {
+      final list = _playlistTracks[p.id] ?? const [];
+      String? art;
+      for (final t in list) {
+        if (t.artworkPath != null && t.artworkPath!.isNotEmpty) {
+          art = t.artworkPath;
+          break;
+        }
+      }
+      return p.copyWith(trackCount: list.length, artworkPath: art);
+    }).toList(growable: false);
+  }
+
+  @override
+  Future<UserPlaylist> createPlaylist(
+    String name, {
+    List<Track> initialTracks = const [],
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = _nextPlaylistId++;
+    final pl = UserPlaylist(
+      id: id,
+      name: name.trim(),
+      trackCount: initialTracks.length,
+      createdAtEpochMs: now,
+      updatedAtEpochMs: now,
+    );
+    _playlists.insert(0, pl);
+    _playlistTracks[id] = List<Track>.from(initialTracks);
+    return pl;
+  }
+
+  @override
+  Future<void> renamePlaylist(int playlistId, String newName) async {
+    final idx = _playlists.indexWhere((p) => p.id == playlistId);
+    if (idx >= 0) {
+      _playlists[idx] = _playlists[idx].copyWith(name: newName.trim());
+    }
+  }
+
+  @override
+  Future<void> deletePlaylist(int playlistId) async {
+    _playlists.removeWhere((p) => p.id == playlistId);
+    _playlistTracks.remove(playlistId);
+  }
+
+  @override
+  Future<List<Track>> getPlaylistTracks(int playlistId) async =>
+      List<Track>.unmodifiable(_playlistTracks[playlistId] ?? const []);
+
+  @override
+  Future<void> addTracksToPlaylist(int playlistId, List<Track> newTracks) async {
+    final list = _playlistTracks.putIfAbsent(playlistId, () => <Track>[]);
+    list.addAll(newTracks);
+  }
+
+  @override
+  Future<void> removeTrackFromPlaylist(int playlistId, int position) async {
+    final list = _playlistTracks[playlistId];
+    if (list != null && position >= 0 && position < list.length) {
+      list.removeAt(position);
+    }
+  }
+
+  @override
+  Future<void> reorderPlaylistTrack(
+    int playlistId,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    final list = _playlistTracks[playlistId];
+    if (list != null &&
+        oldIndex >= 0 &&
+        oldIndex < list.length &&
+        newIndex >= 0 &&
+        newIndex < list.length) {
+      final item = list.removeAt(oldIndex);
+      list.insert(newIndex, item);
+    }
+  }
 }
 
 class _FakeMusicStorageSource implements MusicStorageSource {
@@ -193,12 +281,22 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   final _position = StreamController<Duration>.broadcast();
   final _duration = StreamController<Duration>.broadcast();
   final _completed = StreamController<bool>.broadcast();
+  final _gaplessAdvance = StreamController<String>.broadcast();
+  final _audioDevices = StreamController<List<AudioOutputDevice>>.broadcast();
 
   bool currentPlaying = false;
   int playCalls = 0;
   int pauseCalls = 0;
-  final List<(String source, bool play)> openCalls = [];
+  ReplayGainMode? lastReplayGainMode;
+  String? lastAudioDeviceId;
+  String? queuedNextSource;
+  Duration? queuedNextInitialSeek;
+  final List<(String source, bool play, Duration? initialSeek)> openCalls = [];
   final List<Duration> seekCalls = [];
+  List<AudioOutputDevice> devices = const [
+    AudioOutputDevice.auto,
+    AudioOutputDevice(id: 'wasapi/dac', label: 'FiiO K7 USB DAC'),
+  ];
 
   @override
   Stream<bool> get playingStream => _playing.stream;
@@ -208,9 +306,24 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   Stream<Duration> get durationStream => _duration.stream;
   @override
   Stream<bool> get completedStream => _completed.stream;
+  @override
+  Stream<String> get gaplessAdvanceStream => _gaplessAdvance.stream;
+  @override
+  Stream<List<AudioOutputDevice>> get audioDevicesStream =>
+      _audioDevices.stream;
+  @override
+  List<AudioOutputDevice> get currentAudioDevices => devices;
 
   void emitCompleted() {
     _completed.add(true);
+  }
+
+  void emitPosition(Duration pos) {
+    _position.add(pos);
+  }
+
+  void emitGaplessAdvance(String source) {
+    _gaplessAdvance.add(source);
   }
 
   void _setPlaying(bool value) {
@@ -219,9 +332,22 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   }
 
   @override
-  Future<void> open(String source, {required bool play}) async {
-    openCalls.add((source, play));
+  Future<void> open(
+    String source, {
+    required bool play,
+    Duration? initialSeek,
+  }) async {
+    openCalls.add((source, play, initialSeek));
     _setPlaying(play);
+  }
+
+  @override
+  Future<void> setNextGaplessSource(
+    String? nextSource, {
+    Duration? initialSeek,
+  }) async {
+    queuedNextSource = nextSource;
+    queuedNextInitialSeek = initialSeek;
   }
 
   @override
@@ -255,11 +381,23 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   Future<void> setVolume(double volumeZeroToOne) async {}
 
   @override
+  Future<void> setReplayGainMode(ReplayGainMode mode) async {
+    lastReplayGainMode = mode;
+  }
+
+  @override
+  Future<void> setAudioDevice(String deviceId) async {
+    lastAudioDeviceId = deviceId;
+  }
+
+  @override
   Future<void> dispose() async {
     await _playing.close();
     await _position.close();
     await _duration.close();
     await _completed.close();
+    await _gaplessAdvance.close();
+    await _audioDevices.close();
   }
 }
 
@@ -945,13 +1083,13 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.1.9');
-    expect(SemVer.isNewer('v0.1.10', '0.1.9'), isTrue);
-    expect(SemVer.isNewer('0.1.10', '0.1.9+12'), isTrue);
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.2.0');
+    expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
+    expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
-    expect(SemVer.isNewer('0.1.9+12', '0.1.9'), isFalse);
-    expect(SemVer.isNewer('0.1.9-rc.1', '0.1.9'), isFalse);
-    expect(SemVer.isNewer('0.1.8', '0.1.9'), isFalse);
+    expect(SemVer.isNewer('0.2.0+13', '0.2.0'), isFalse);
+    expect(SemVer.isNewer('0.2.0-rc.1', '0.2.0'), isFalse);
+    expect(SemVer.isNewer('0.1.9', '0.2.0'), isFalse);
   });
 
   test('selectReleaseAsset выбирает правильный бинарник для каждой ОС', () {
@@ -2024,6 +2162,7 @@ class _FakeAppUpdaterService extends AppUpdaterService {
     required Directory targetDir,
     required void Function(int receivedBytes, int totalBytes) onProgress,
     required UpdateDownloadHandle handle,
+    String? expectedSha256,
   }) async {
     onProgress(500000, 1500000);
     final file = File('${targetDir.path}${Platform.pathSeparator}${asset.name}');

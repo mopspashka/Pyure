@@ -177,10 +177,33 @@ jobs:
           & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" "installer\pyure.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Build Portable Windows (.zip)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $stageRoot = "build\portable_stage"
+          $portableDir = "$stageRoot\Pyure-$ver-windows-x64-portable"
+          if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
+          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+          Copy-Item -Recurse -Force "build\windows\x64\runner\Release\*" $portableDir
+          Copy-Item -Force "windows\runner\resources\app_icon.ico" "$portableDir\pyure.ico"
+          New-Item -ItemType File -Force -Path "$portableDir\portable" | Out-Null
+          Set-Content -Encoding UTF8 -Path "$portableDir\README-PORTABLE.txt" -Value @(
+            "Pyure $ver Portable (Windows x64)"
+            ""
+            "Все настройки, база библиотеки (SQLite) и кэш обложек хранятся локально"
+            "в папке pyure_data рядом с pyure.exe (благодаря маркер-файлу portable)."
+            "Для обновления распакуйте новый ZIP поверх этой папки — pyure_data сохранится."
+          )
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path $portableDir -DestinationPath "dist\Pyure-$ver-windows-x64-portable.zip" -CompressionLevel Optimal -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: pyure-windows
-          path: dist/Pyure-*-windows-x64-setup.exe
+          path: |
+            dist/Pyure-*-windows-x64-setup.exe
+            dist/Pyure-*-windows-x64-portable.zip
 
   build-linux:
     runs-on: ubuntu-22.04
@@ -253,6 +276,14 @@ jobs:
             echo "name=v${VERSION}" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Generate SHA256SUMS.txt
+        run: |
+          (
+            cd release-assets
+            sha256sum Pyure-* | sort -k2 > SHA256SUMS.txt
+          )
+          cat release-assets/SHA256SUMS.txt
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -262,17 +293,24 @@ jobs:
             В основном локальный офлайн-плеер с поддержкой популярных и Hi-Fi аудиоформатов, а также поиском бесплатной открытой музыки онлайн для Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi), Windows 10/11 и Linux (Debian, Ubuntu, Arch Linux, Fedora).
 
             ### Изменения в версии ${{ steps.tag.outputs.name }}
-            - **Переключение треков и повтор альбома (Android / гарнитура)**:
-              - При восстановлении последнего трека (после перезапуска приложения или выгрузки из памяти Android) очередь теперь восстанавливается строго **в пределах исходного альбома** в порядке номеров треков, а не по всем трекам библиотеки.
-              - Ручной переход к следующему треку (двойное нажатие на наушниках, шторка уведомлений и кнопка в интерфейсе) с последнего трека теперь **всегда переходит на первый трек альбома** независимо от того, включён ли повтор трека, повтор альбома или повтор выключен.
-              - Обновлены `systemActions` Android `MediaSession` (`skipToNext`, `skipToPrevious`, `playPause`, `play`, `pause`, `stop`) и адрес автообновления (`mopspashka/Pyure`).
+            - **Вкладка «Папки»**: древовидная навигация по реальным папкам и подпапкам коллекции (на Android SAF и ПК) с хлебными крошками и кнопкой воспроизведения всей папки.
+            - **Локальные плейлисты + M3U/M3U8**: создание, переименование, удаление и сортировка треков перетаскиванием в SQLite, добавление треков и целых альбомов/папок в плейлист, импорт и экспорт `.m3u`/`.m3u8`.
+            - **Поддержка CUE-листов (`.cue`)**: автоматическая разбивка цельных альбомов (`.flac`, `.ape`, `.wav`, `.wv` и др.) на виртуальные треки при сканировании (включая UTF-8, UTF-16 и Windows-1251), безшовное переключение между треками образа.
+            - **True Gapless Playback**: предзагрузка следующего трека в `libmpv` через `append` и `gapless-audio=yes` на всех платформах для бесшовного воспроизведения концептуальных альбомов.
+            - **ReplayGain**: нормализация громкости (`По альбому` / `По треку` / `Выкл`) на базе `libmpv`.
+            - **Выбор устройства аудиовывода**: прямой выбор звуковой карты / ЦАП / наушников в окне настроек (WASAPI / PulseAudio / PipeWire / AudioTrack).
+            - **Таймер сна**: кнопка в полноэкранном плеере и в настройках — остановка через 10–90 минут (с `+10 мин`) или после текущего трека.
+            - **Portable-версия для Windows**: `Pyure-*-windows-x64-portable.zip` с маркер-файлом `portable` — база, настройки и обновления хранятся в локальной папке `pyure_data` без записи в `%APPDATA%`.
+            - **Проверка SHA-256 при обновлениях**: генерация `SHA256SUMS.txt` для всех файлов релиза и автоматическая сверка контрольной суммы перед установкой обновления.
 
             ### Файлы
             - `Pyure-*-android.apk` — универсальный APK для Android 7+ (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi; `arm64-v8a`, `armeabi-v7a`, `x86_64`).
             - `Pyure-*-windows-x64-setup.exe` — установщик для Windows 10 и Windows 11 (x64).
+            - `Pyure-*-windows-x64-portable.zip` — портативная сборка для Windows 10/11 (x64) с маркер-файлом `portable` (без установки и записи в `%APPDATA%`).
             - `Pyure-*-linux-x64.deb` — пакет для Debian и Ubuntu (`sudo apt install ./Pyure-*.deb`).
             - `Pyure-*-linux-x64.rpm` — пакет для Fedora (`sudo dnf install ./Pyure-*.rpm`).
             - `Pyure-*-linux-x64.pkg.tar.zst` — пакет для Arch Linux (`sudo pacman -U ./Pyure-*.pkg.tar.zst`).
             - `Pyure-*-linux-x64.tar.gz` — портативный архив для Linux (`bash install.sh`).
+            - `SHA256SUMS.txt` — контрольные суммы SHA-256 всех файлов релиза.
           files: |
             release-assets/*

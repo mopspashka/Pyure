@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/models/audio_output_device.dart';
 import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
 
@@ -14,6 +15,11 @@ class PlayerState {
     this.duration = Duration.zero,
     this.volume = 0.85,
     this.repeatMode = PlaybackRepeatMode.off,
+    this.replayGainMode = ReplayGainMode.album,
+    this.audioDevices = const [AudioOutputDevice.auto],
+    this.selectedAudioDeviceId = 'auto',
+    this.sleepTimerEndsAt,
+    this.sleepAfterCurrentTrack = false,
     this.ambientColor,
     this.errorMessage,
   });
@@ -26,6 +32,11 @@ class PlayerState {
   final Duration duration;
   final double volume;
   final PlaybackRepeatMode repeatMode;
+  final ReplayGainMode replayGainMode;
+  final List<AudioOutputDevice> audioDevices;
+  final String selectedAudioDeviceId;
+  final DateTime? sleepTimerEndsAt;
+  final bool sleepAfterCurrentTrack;
   final Color? ambientColor;
   final String? errorMessage;
 
@@ -35,6 +46,15 @@ class PlayerState {
       : null;
 
   bool get hasTrack => currentTrack != null;
+
+  bool get hasSleepTimer => sleepAfterCurrentTrack || sleepTimerEndsAt != null;
+
+  Duration? sleepTimerRemainingAt(DateTime now) {
+    final ends = sleepTimerEndsAt;
+    if (ends == null) return null;
+    final diff = ends.difference(now);
+    return diff.isNegative ? Duration.zero : diff;
+  }
 
   double get progressFraction {
     final totalMs = duration.inMilliseconds;
@@ -51,6 +71,12 @@ class PlayerState {
     Duration? duration,
     double? volume,
     PlaybackRepeatMode? repeatMode,
+    ReplayGainMode? replayGainMode,
+    List<AudioOutputDevice>? audioDevices,
+    String? selectedAudioDeviceId,
+    DateTime? sleepTimerEndsAt,
+    bool clearSleepTimerEndsAt = false,
+    bool? sleepAfterCurrentTrack,
     Color? ambientColor,
     bool clearAmbientColor = false,
     String? errorMessage,
@@ -65,6 +91,15 @@ class PlayerState {
       duration: duration ?? this.duration,
       volume: volume ?? this.volume,
       repeatMode: repeatMode ?? this.repeatMode,
+      replayGainMode: replayGainMode ?? this.replayGainMode,
+      audioDevices: audioDevices ?? this.audioDevices,
+      selectedAudioDeviceId:
+          selectedAudioDeviceId ?? this.selectedAudioDeviceId,
+      sleepTimerEndsAt: clearSleepTimerEndsAt
+          ? null
+          : (sleepTimerEndsAt ?? this.sleepTimerEndsAt),
+      sleepAfterCurrentTrack:
+          sleepAfterCurrentTrack ?? this.sleepAfterCurrentTrack,
       ambientColor: clearAmbientColor
           ? null
           : (ambientColor ?? this.ambientColor),

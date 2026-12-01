@@ -29,6 +29,7 @@ class AppUpdateState {
     this.receivedBytes = 0,
     this.totalBytes = 0,
     this.downloadedFilePath,
+    this.sha256Verified = false,
     this.errorMessage,
     this.bannerDismissed = false,
   });
@@ -40,6 +41,7 @@ class AppUpdateState {
   final int receivedBytes;
   final int totalBytes;
   final String? downloadedFilePath;
+  final bool sha256Verified;
   final String? errorMessage;
   final bool bannerDismissed;
 
@@ -66,6 +68,7 @@ class AppUpdateState {
     int? totalBytes,
     String? downloadedFilePath,
     bool clearDownloadedFile = false,
+    bool? sha256Verified,
     String? errorMessage,
     bool clearError = false,
     bool? bannerDismissed,
@@ -82,6 +85,7 @@ class AppUpdateState {
       downloadedFilePath: clearDownloadedFile
           ? null
           : (downloadedFilePath ?? this.downloadedFilePath),
+      sha256Verified: sha256Verified ?? this.sha256Verified,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       bannerDismissed: bannerDismissed ?? this.bannerDismissed,
     );
@@ -143,6 +147,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
           currentVersion: appInfo.version,
           clearAvailableRelease: true,
           clearTargetAsset: true,
+          sha256Verified: false,
           clearError: true,
         );
         return;
@@ -154,6 +159,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
         release,
         service.platform,
         linuxOsId: linuxId,
+        isPortableWindows: service.isPortableWindows,
       );
 
       final keepDownloaded =
@@ -171,13 +177,13 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
         targetAsset: asset,
         clearTargetAsset: asset == null,
         clearDownloadedFile: !keepDownloaded,
+        sha256Verified: keepDownloaded ? state.sha256Verified : false,
         clearError: true,
         bannerDismissed: false,
       );
     } catch (e) {
       if (_disposed) return;
       if (silent) {
-        // Фоновая авто-проверка без интернета не должна мешать пользователю.
         return;
       }
       state = state.copyWith(
@@ -198,7 +204,6 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       return;
     }
 
-    // Если файл нужной версии уже скачан — сразу запускаем установку.
     final existingPath = state.downloadedFilePath;
     if (existingPath != null &&
         p.basename(existingPath) == p.basename(asset.name) &&
@@ -215,11 +220,20 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       phase: AppUpdatePhase.downloading,
       receivedBytes: 0,
       totalBytes: asset.sizeBytes,
+      sha256Verified: false,
       clearError: true,
       clearDownloadedFile: true,
     );
 
     try {
+      String? expectedSha256;
+      if (release.sha256SumsAsset != null) {
+        expectedSha256 = await service.fetchExpectedAssetSha256(
+          release: release,
+          asset: asset,
+        );
+      }
+
       final updatesDir = await service.resolveUpdatesDirectory(
         androidCacheDir: _androidCacheDir,
       );
@@ -227,6 +241,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
         asset: asset,
         targetDir: updatesDir,
         handle: handle,
+        expectedSha256: expectedSha256,
         onProgress: (received, total) {
           if (_disposed || handle.isCancelled) return;
           state = state.copyWith(
@@ -241,6 +256,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       state = state.copyWith(
         phase: AppUpdatePhase.downloaded,
         downloadedFilePath: downloaded.path,
+        sha256Verified: expectedSha256 != null,
         clearError: true,
       );
       await installDownloaded();
@@ -251,6 +267,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
         phase: AppUpdatePhase.available,
         receivedBytes: 0,
         totalBytes: 0,
+        sha256Verified: false,
         clearError: true,
       );
     } catch (e) {
@@ -258,6 +275,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       if (_disposed) return;
       state = state.copyWith(
         phase: AppUpdatePhase.error,
+        sha256Verified: false,
         errorMessage: 'Ошибка загрузки обновления: $e',
       );
     }
@@ -290,12 +308,16 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
               phase: AppUpdatePhase.awaitingInstallPermission,
             );
           } else {
-            // Возвращаем downloaded, чтобы при закрытии системного окна
-            // пользователь мог сразу нажать «Установить» повторно без новой загрузки.
             state = state.copyWith(phase: AppUpdatePhase.downloaded);
           }
         case AppUpdateTargetPlatform.windows:
-          await service.launchWindowsInstallerAndExit(filePath);
+          if (filePath.toLowerCase().endsWith('.zip')) {
+            await service.openExternalTarget(p.dirname(filePath));
+            if (_disposed) return;
+            state = state.copyWith(phase: AppUpdatePhase.downloaded);
+          } else {
+            await service.launchWindowsInstallerAndExit(filePath);
+          }
         case AppUpdateTargetPlatform.linux:
           await service.openExternalTarget(p.dirname(filePath));
           if (_disposed) return;

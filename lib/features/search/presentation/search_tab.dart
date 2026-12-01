@@ -17,6 +17,7 @@ import '../../navigation/presentation/navigation_provider.dart';
 import '../../online/data/online_music_service.dart';
 import '../../online/presentation/online_provider.dart';
 import '../../player/presentation/player_provider.dart';
+import '../../playlists/presentation/playlist_picker_sheet.dart';
 
 /// Вкладка «Поиск» с переключением «Оффлайн / Онлайн» и фильтром
 /// «По исполнителю / По названию» без зависимости от регистра.
@@ -488,6 +489,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           track: track,
                           isActive: isActive,
                           isPlaying: isActive && playback.isPlaying,
+                          onAddToPlaylist: () => showAddToPlaylistSheet(
+                            context,
+                            tracks: [track],
+                          ),
                           onTap: () => ref
                               .read(playerProvider.notifier)
                               .playQueue(tracks, initialIndex: i),

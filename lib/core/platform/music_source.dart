@@ -30,7 +30,20 @@ class MusicFolderRef {
   int get hashCode => Object.hash(uri, displayName, isSafTree);
 }
 
-/// Найденный при обходе папки MP3-файл (без предположений о `dart:io` пути).
+/// Описание `.cue` файла, найденного рядом с аудиофайлами в одной папке.
+class ScannedCueRef {
+  const ScannedCueRef({
+    required this.uri,
+    required this.fileName,
+    required this.modifiedMs,
+  });
+
+  final String uri;
+  final String fileName;
+  final int modifiedMs;
+}
+
+/// Найденный при обходе папки аудиофайл (без предположений о `dart:io` пути).
 class ScannedAudioEntry {
   const ScannedAudioEntry({
     required this.sourceUri,
@@ -40,12 +53,17 @@ class ScannedAudioEntry {
     required this.sizeBytes,
     required this.modifiedMs,
     this.siblingCoverUri,
+    this.relativeFolderPath = '',
+    this.siblingCueFiles = const [],
   });
 
   /// Идентификатор файла: путь ФС (Windows) или `content://` URI (Android SAF).
   final String sourceUri;
   final String fileName;
   final String parentFolderName;
+
+  /// Относительный путь папки от корня библиотеки (например `Metal/Darkthrone`).
+  final String relativeFolderPath;
 
   /// `true`, если файл лежит непосредственно в корне выбранной папки («Без альбома»).
   final bool isRootLevel;
@@ -55,6 +73,9 @@ class ScannedAudioEntry {
 
   /// URI соседнего `cover.jpg` / `folder.jpg`, если он найден в той же папке.
   final String? siblingCoverUri;
+
+  /// Список `.cue` файлов в той же папке.
+  final List<ScannedCueRef> siblingCueFiles;
 }
 
 /// Платформозависимая абстракция доступа к локальной музыке.
@@ -65,7 +86,7 @@ abstract interface class MusicStorageSource {
 
   Future<List<ScannedAudioEntry>> listMp3Entries(MusicFolderRef folder);
 
-  /// Чтение сырых байтов файла (например, `cover.jpg` / `folder.jpg`).
+  /// Чтение сырых байтов файла (например, `cover.jpg` / `.cue`).
   Future<Uint8List?> readBytes(String sourceUri);
 
   /// Предоставляет временный или нативный `File` для парсинга ID3-тегов.

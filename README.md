@@ -35,7 +35,7 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 ### Supported platforms
 
 - **Android (Android 7+)** — **Google Pixel (including GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)**, and other Android devices (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-- **Windows** — **Windows 10** and **Windows 11** (`x64`, required VC++ runtime libraries are bundled in the installer).
+- **Windows** — **Windows 10** and **Windows 11** (`x64`, installer with bundled VC++ runtime libraries, plus standalone **Portable ZIP**).
 - **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux**, and **Fedora**.
 
 ### Supported audio formats & codecs
@@ -46,14 +46,16 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 
 ### Features
 
-- Scans your selected folder and subfolders and caches your local library in SQLite.
+- Scans your selected folder and subfolders, parses **`.cue` sheets** (`UTF-8`, `UTF-16`, `Windows-1251`) to split single-file images into virtual tracks, and caches your library in SQLite.
 - Reads tags and album art (`ID3`, `Vorbis`, `MP4`, `FLAC`, `RIFF`, `APEv2`, `DSF`, or adjacent `cover.jpg` / `folder.jpg`). Falls back to parsing filenames (`Artist - Track`) and parent folder names for albums when tags are missing.
-- Sorts albums by artist and title (`A–Z` before Cyrillic `А–Я`), and tracks by title, album, or date added.
+- **Folders** tab for hierarchical directory browsing (on Android SAF and desktop), plus sorting albums by artist/title (`A–Z` before Cyrillic `А–Я`) and tracks by title, album, or date added.
+- **Playlists + M3U/M3U8**: local SQLite playlists with drag reordering, album/folder quick-add, and `.m3u`/`.m3u8` import & export.
+- **True Gapless Playback**, **ReplayGain** (`Album` / `Track` / `Off`), **audio output device selection** (`libmpv` WASAPI/Pulse/PipeWire), and a **Sleep Timer** (`10–90 min` or end of current track).
 - Split **Offline / Online** search in the **Search** tab with dedicated **By artist** and **By title** filters (case-insensitive across lowercase, uppercase, accented letters, and album artist/title): instant filtering across local SQLite plus search across 10 public catalogs (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, live **Radio Browser** streams, **SomaFM**, and official 30s **iTunes** previews).
 - Dedicated **Online** tab where you can save favorite tracks found online, stream them with artwork, and remove them anytime.
 - Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
 - On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.
-- Built-in in-app updates on Android (APK) and Windows (silent setup with automatic relaunch), plus distro-matched package download on Linux.
+- Built-in in-app updates with **SHA-256 checksum verification** (`SHA256SUMS.txt`) on Android (APK), Windows (silent setup or **Portable** ZIP via `portable` marker / `pyure_data`), and Linux.
 
 ### Installation
 
@@ -64,7 +66,8 @@ Download `Pyure-<version>-android.apk`, install the APK, and pick your music fol
 Updates are also supported directly inside the app or via **Obtainium** tracking `https://github.com/mopspashka/Pyure`.
 
 #### Windows 10 and Windows 11 (x64)
-Download `Pyure-<version>-windows-x64-setup.exe` and run the installer.
+- **Installer**: Download `Pyure-<version>-windows-x64-setup.exe` and run the setup.
+- **Portable**: Download `Pyure-<version>-windows-x64-portable.zip` and extract anywhere — includes the `portable` marker file so settings, database, and cache stay in `pyure_data` next to `pyure.exe`.
 
 #### Linux (`x64`)
 Requires system `libmpv` / `mpv` for audio output (and a desktop portal / folder picker dialog):
@@ -115,7 +118,7 @@ Licensed under the [MIT License](LICENSE).
 ### Поддерживаемые платформы
 
 - **Android (Android 7+)** — **Google Pixel (включая GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** и другие Android-смартфоны (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-- **Windows** — **Windows 10** и **Windows 11** (`x64`, необходимые системные библиотеки VC++ включены в установщик).
+- **Windows** — **Windows 10** и **Windows 11** (`x64`, установщик с необходимыми библиотеками VC++, а также автономная **Portable ZIP**-версия).
 - **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** и **Fedora**.
 
 ### Поддерживаемые аудиоформаты и кодеки
@@ -144,7 +147,8 @@ Licensed under the [MIT License](LICENSE).
 Также обновления можно получать прямо внутри приложения или отслеживать репозиторий `https://github.com/mopspashka/Pyure` через **Obtainium**.
 
 #### Windows 10 и Windows 11 (x64)
-Скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установщик.
+- **Установщик**: скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установку.
+- **Portable-версия**: скачайте `Pyure-<версия>-windows-x64-portable.zip` и распакуйте в любую папку (файл-маркер `portable` уже внутри, все настройки и БД хранятся в локальной папке `pyure_data`).
 
 #### Linux (`x64`)
 Для системного вывода звука требуется установленный `libmpv` / `mpv` (и портал/диалог выбора папки):

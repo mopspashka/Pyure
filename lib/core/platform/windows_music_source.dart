@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
 import '../utils/audio_formats.dart';
+import '../utils/m3u_codec.dart';
 import 'music_source.dart';
 
 /// Реализация [MusicStorageSource] для десктопных ОС (Windows и Linux).
@@ -156,11 +157,13 @@ class WindowsMusicStorageSource implements MusicStorageSource {
 
     final subDirs = <Directory>[];
     final mp3Files = <File>[];
+    final cueFiles = <ScannedCueRef>[];
     String? siblingCover;
     var bestCoverPriority = _coverCandidates.length;
 
     for (final entity in children) {
-      final baseLower = p.basename(entity.path).toLowerCase();
+      final baseName = p.basename(entity.path);
+      final baseLower = baseName.toLowerCase();
       if (entity is Directory) {
         if (baseLower.startsWith('.trash') ||
             baseLower == '.thumbnails' ||
@@ -169,7 +172,20 @@ class WindowsMusicStorageSource implements MusicStorageSource {
         }
         subDirs.add(entity);
       } else if (entity is File) {
-        if (isSupportedAudioFileName(baseLower)) {
+        if (baseLower.endsWith('.cue')) {
+          try {
+            final stat = await entity.stat();
+            cueFiles.add(
+              ScannedCueRef(
+                uri: entity.path,
+                fileName: baseName,
+                modifiedMs: stat.modified.millisecondsSinceEpoch,
+              ),
+            );
+          } on FileSystemException {
+            // Пропускаем недоступный .cue файл.
+          }
+        } else if (isSupportedAudioFileName(baseLower)) {
           mp3Files.add(entity);
         } else {
           final priority = _coverCandidates.indexOf(baseLower);
@@ -184,6 +200,14 @@ class WindowsMusicStorageSource implements MusicStorageSource {
     final normalizedDir = p.normalize(dir.path);
     final isRootLevel = p.equals(normalizedDir, normalizedRoot);
     final parentName = isRootLevel ? '' : p.basename(normalizedDir);
+    final relativeFolderPath = isRootLevel
+        ? ''
+        : normalizeRelativeFolderPath(
+            p.relative(normalizedDir, from: normalizedRoot),
+          );
+    final unmodifiableCues = cueFiles.isEmpty
+        ? const <ScannedCueRef>[]
+        : List<ScannedCueRef>.unmodifiable(cueFiles);
     final out = <ScannedAudioEntry>[];
 
     for (final file in mp3Files) {
@@ -194,10 +218,12 @@ class WindowsMusicStorageSource implements MusicStorageSource {
             sourceUri: file.path,
             fileName: p.basename(file.path),
             parentFolderName: parentName,
+            relativeFolderPath: relativeFolderPath,
             isRootLevel: isRootLevel,
             sizeBytes: stat.size,
             modifiedMs: stat.modified.millisecondsSinceEpoch,
             siblingCoverUri: siblingCover,
+            siblingCueFiles: unmodifiableCues,
           ),
         );
       } on FileSystemException {
@@ -224,7 +250,8 @@ class WindowsMusicStorageSource implements MusicStorageSource {
     String sourceUri,
     Future<T> Function(File file) action,
   ) {
-    return action(File(sourceUri));
+    final cleanUri = sourceUri.replaceFirst(RegExp(r'#cue=\d+$'), '');
+    return action(File(cleanUri));
   }
 
   @override
@@ -237,6 +264,6 @@ class WindowsMusicStorageSource implements MusicStorageSource {
 
   @override
   Future<String> resolvePlayableSource(String sourceUri) async {
-    return sourceUri;
+    return sourceUri.replaceFirst(RegExp(r'#cue=\d+$'), '');
   }
 }
