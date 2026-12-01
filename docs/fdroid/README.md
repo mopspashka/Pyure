@@ -5,7 +5,7 @@
 ## Что сделано в репозитории
 
 1. **Product Flavor `fdroid` (`android/app/build.gradle.kts`)**:
-   - `standard` — основная сборка для GitHub Releases и Obtainium: сохраняет встроенное самообновление (SHA-256 + `REQUEST_INSTALL_PACKAGES` + `FileProvider`).
+   - `standard` — основная сборка для GitHub Releases: сохраняет встроенное самообновление (SHA-256 + `REQUEST_INSTALL_PACKAGES` + `FileProvider`).
    - `fdroid` — сборка для F-Droid:
      - не содержит разрешение `REQUEST_INSTALL_PACKAGES` и `FileProvider` (`android/app/src/main/AndroidManifest.xml` и `android/app/src/fdroid/AndroidManifest.xml`);
      - заменяет нативный мост обновлений заглушкой без вызовов установщика APK (`android/app/src/fdroid/kotlin/com/pyure/player/PlatformUpdaterBridge.kt`);
