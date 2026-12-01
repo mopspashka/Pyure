@@ -34,6 +34,7 @@ import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
 import 'package:pyure/features/playlists/presentation/playlists_tab.dart';
+import 'package:pyure/features/update/presentation/update_provider.dart';
 
 void main() {
   initDesktopDatabaseIfNeeded();
@@ -738,7 +739,84 @@ FILE "AlbumImage.wav" WAVE
       await tester.pumpAndSettle();
       expect(find.text('Остановка после текущего трека'), findsOneWidget);
     });
+
+    testWidgets('F-Droid режим полностью скрывает UI самообновления и не ходит в GitHub API', (
+      tester,
+    ) async {
+      final spyService = _FdroidSpyUpdaterService();
+      final container = ProviderContainer(
+        overrides: [appUpdaterServiceProvider.overrideWithValue(spyService)],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(updateProvider.notifier).checkForUpdates(silent: false);
+      final updateState = container.read(updateProvider);
+      expect(updateState.selfUpdateEnabled, isFalse);
+      expect(updateState.phase, AppUpdatePhase.idle);
+      expect(spyService.fetchCalled, isFalse);
+
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final db = _FakeAppDatabase(const []);
+      final backend = _FakePlaybackBackend();
+      addTearDown(backend.dispose);
+
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+            appDatabaseProvider.overrideWithValue(db),
+            musicStorageSourceProvider.overrideWithValue(
+              _FakeMusicStorageSource(),
+            ),
+            audioPlaybackBackendProvider.overrideWithValue(backend),
+            systemMediaBridgeProvider.overrideWithValue(
+              NoopSystemMediaBridge(),
+            ),
+            appUpdaterServiceProvider.overrideWithValue(spyService),
+            updateProvider.overrideWith(_DisabledUpdateNotifier.new),
+          ],
+          child: const PyureApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.system_update_rounded), findsNothing);
+
+      await tester.tap(find.byTooltip('Настройки'));
+      await tester.pumpAndSettle();
+      expect(find.text('Обновления'), findsNothing);
+      expect(find.textContaining('F-Droid'), findsOneWidget);
+    });
   });
+}
+
+class _DisabledUpdateNotifier extends UpdateNotifier {
+  @override
+  AppUpdateState build() => const AppUpdateState(selfUpdateEnabled: false);
+}
+
+class _FdroidSpyUpdaterService extends AppUpdaterService {
+  bool fetchCalled = false;
+
+  @override
+  bool get isSelfUpdateSupported => false;
+
+  @override
+  Future<({String version, String? androidCacheDir})> readInstalledAppInfo() async =>
+      (version: kCurrentAppVersion, androidCacheDir: null);
+
+  @override
+  Future<AppReleaseInfo?> fetchLatestRelease({
+    String apiUrl = kGitHubLatestReleaseApi,
+  }) async {
+    fetchCalled = true;
+    return null;
+  }
 }
 
 class _FakeAppDatabase implements AppDatabase {

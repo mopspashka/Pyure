@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/update/app_updater_service.dart';
 import '../../library/presentation/albums_tab.dart';
 import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
@@ -30,11 +31,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    Future<void>.microtask(() {
-      if (mounted) {
-        ref.read(updateProvider.notifier).checkForUpdates(silent: true);
-      }
-    });
+    if (!kIsFdroidBuild) {
+      Future<void>.microtask(() {
+        if (mounted) {
+          ref.read(updateProvider.notifier).checkForUpdates(silent: true);
+        }
+      });
+    }
   }
 
   @override
@@ -52,6 +55,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       updateProvider.select(
         (s) => (
           currentVersion: s.currentVersion,
+          selfUpdateEnabled: s.selfUpdateEnabled,
           hasUpdate: s.hasUpdate,
           availableVersion: s.availableRelease?.version,
           phase: s.phase,
@@ -62,9 +66,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
 
     final showUpdateBanner =
-        (updateSummary.hasUpdate && !updateSummary.bannerDismissed) ||
-        updateSummary.phase == AppUpdatePhase.downloading ||
-        updateSummary.phase == AppUpdatePhase.awaitingInstallPermission;
+        updateSummary.selfUpdateEnabled &&
+        ((updateSummary.hasUpdate && !updateSummary.bannerDismissed) ||
+            updateSummary.phase == AppUpdatePhase.downloading ||
+            updateSummary.phase == AppUpdatePhase.awaitingInstallPermission);
 
     final activePage = switch (currentTab) {
       AppTab.albums => const AlbumsTab(),
@@ -92,6 +97,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                         folderName: libSummary.folderName,
                         isScanning: libSummary.isScanning,
                         currentVersion: updateSummary.currentVersion,
+                        selfUpdateEnabled: updateSummary.selfUpdateEnabled,
                         availableVersion: updateSummary.availableVersion,
                         updatePhase: updateSummary.phase,
                         updateProgress: updateSummary.progress,
@@ -157,31 +163,32 @@ class _AppShellState extends ConsumerState<AppShell> {
                 onPressed: () => showPyureSettingsSheet(context),
                 icon: const Icon(Icons.tune_rounded),
               ),
-              IconButton(
-                tooltip: updateSummary.hasUpdate
-                    ? 'Доступно обновление ${updateSummary.availableVersion}'
-                    : 'Проверить обновления',
-                onPressed: () => showUpdateDialog(context),
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Icon(Icons.system_update_rounded),
-                    if (updateSummary.hasUpdate)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary,
-                            shape: BoxShape.circle,
+              if (updateSummary.selfUpdateEnabled)
+                IconButton(
+                  tooltip: updateSummary.hasUpdate
+                      ? 'Доступно обновление ${updateSummary.availableVersion}'
+                      : 'Проверить обновления',
+                  onPressed: () => showUpdateDialog(context),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(Icons.system_update_rounded),
+                      if (updateSummary.hasUpdate)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               IconButton(
                 tooltip: 'Выбрать папку с музыкой',
                 icon: const Icon(Icons.folder_open_rounded),
@@ -264,6 +271,7 @@ class _DesktopSidebar extends StatelessWidget {
     required this.folderName,
     required this.isScanning,
     required this.currentVersion,
+    required this.selfUpdateEnabled,
     required this.availableVersion,
     required this.updatePhase,
     required this.updateProgress,
@@ -278,6 +286,7 @@ class _DesktopSidebar extends StatelessWidget {
   final String? folderName;
   final bool isScanning;
   final String currentVersion;
+  final bool selfUpdateEnabled;
   final String? availableVersion;
   final AppUpdatePhase updatePhase;
   final double? updateProgress;
@@ -356,7 +365,18 @@ class _DesktopSidebar extends StatelessWidget {
                   label: const Text('Настройки'),
                 ),
                 const SizedBox(height: 2),
-                if (availableVersion != null)
+                if (!selfUpdateEnabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Pyure $currentVersion',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: pyure.subtleText,
+                      ),
+                    ),
+                  )
+                else if (availableVersion != null)
                   FilledButton.icon(
                     onPressed: onOpenUpdates,
                     icon: const Icon(Icons.system_update_rounded, size: 18),

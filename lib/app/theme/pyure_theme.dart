@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Дополнительные токены темы Pyure (включая цвет фонового свечения от обложки).
@@ -223,7 +224,13 @@ abstract final class PyureTheme {
         selectedColor: _primarySilver.withValues(alpha: 0.16),
         side: const BorderSide(color: _outline),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        labelStyle: const TextStyle(color: _textLight, fontSize: 13),
+        labelStyle: TextStyle(
+          color: _textLight,
+          fontSize: 13,
+          fontFamily: defaultTargetPlatform == TargetPlatform.android
+              ? 'Roboto'
+              : null,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: _surfaceHigh,

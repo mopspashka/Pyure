@@ -11,6 +11,7 @@ import '../../../core/update/app_updater_service.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../player/presentation/sleep_timer_sheet.dart';
 import '../../update/presentation/update_dialog.dart';
+import '../../update/presentation/update_provider.dart';
 
 /// Открывает минималистичное окно настроек звука и приложения.
 Future<void> showPyureSettingsSheet(BuildContext context) {
@@ -44,6 +45,9 @@ class _PyureSettingsSheet extends ConsumerWidget {
     );
     final notifier = ref.read(playerProvider.notifier);
     final isPortable = PortableStorage.isPortableWindows();
+    final selfUpdateEnabled = ref.watch(
+      updateProvider.select((s) => s.selfUpdateEnabled),
+    );
     final isDesktop =
         !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
@@ -187,14 +191,18 @@ class _PyureSettingsSheet extends ConsumerWidget {
               subtitle: Text(
                 isPortable
                     ? 'Данные и настройки хранятся в pyure_data рядом с exe • Проверка SHA-256'
-                    : 'True Gapless • CUE • ReplayGain • M3U8 • SHA-256 обновления',
+                    : selfUpdateEnabled
+                    ? 'True Gapless • CUE • ReplayGain • M3U8 • SHA-256 обновления'
+                    : 'True Gapless • CUE • ReplayGain • M3U8 • F-Droid',
                 style: TextStyle(color: pyure.subtleText),
               ),
-              trailing: const Text('Обновления'),
-              onTap: () {
-                Navigator.of(context).pop();
-                showUpdateDialog(context);
-              },
+              trailing: selfUpdateEnabled ? const Text('Обновления') : null,
+              onTap: selfUpdateEnabled
+                  ? () {
+                      Navigator.of(context).pop();
+                      showUpdateDialog(context);
+                    }
+                  : null,
             ),
           ],
         ),

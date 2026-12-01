@@ -30,9 +30,10 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
     Future.microtask(() {
       if (!mounted) return;
       final state = ref.read(updateProvider);
-      if (state.phase == AppUpdatePhase.idle ||
-          (state.phase == AppUpdatePhase.error &&
-              state.availableRelease == null)) {
+      if (state.selfUpdateEnabled &&
+          (state.phase == AppUpdatePhase.idle ||
+              (state.phase == AppUpdatePhase.error &&
+                  state.availableRelease == null))) {
         ref.read(updateProvider.notifier).checkForUpdates(silent: false);
       }
     });

@@ -11,7 +11,10 @@ import 'package:path_provider/path_provider.dart';
 import '../platform/portable_storage.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '0.2.0';
+const String kCurrentAppVersion = '0.2.1';
+
+/// True, если приложение собрано для F-Droid (без самообновления из GitHub Releases).
+const bool kIsFdroidBuild = bool.fromEnvironment('FDROID');
 
 /// Эндпоинт последнего стабильного релиза Pyure на GitHub.
 const String kGitHubLatestReleaseApi =
@@ -235,7 +238,15 @@ AppReleaseAsset? selectReleaseAsset(
 
   switch (platform) {
     case AppUpdateTargetPlatform.android:
-      return findSuffix('-android.apk') ?? findSuffix('.apk');
+      final exact = findSuffix('-android.apk');
+      if (exact != null) return exact;
+      for (final a in assets) {
+        final lower = a.name.toLowerCase();
+        if (lower.endsWith('.apk') && !lower.contains('fdroid')) {
+          return a;
+        }
+      }
+      return null;
     case AppUpdateTargetPlatform.windows:
       if (isPortableWindows) {
         return findSuffix('-windows-x64-portable.zip') ??
@@ -302,11 +313,16 @@ class AppUpdaterService {
 
   final MethodChannel _channel;
   final HttpClient Function() _httpClientFactory;
+  bool _platformSelfUpdateSupported = !kIsFdroidBuild;
 
   static HttpClient _defaultHttpClient() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 15);
 
   bool get isPortableWindows => PortableStorage.isPortableWindows();
+
+  /// Разрешено ли встроенное самообновление для текущей сборки.
+  bool get isSelfUpdateSupported =>
+      !kIsFdroidBuild && _platformSelfUpdateSupported;
 
   AppUpdateTargetPlatform get platform {
     if (kIsWeb) return AppUpdateTargetPlatform.other;
@@ -322,14 +338,20 @@ class AppUpdaterService {
         final info = await _channel.invokeMapMethod<String, dynamic>('getAppInfo');
         final ver = (info?['versionName'] as String?)?.trim() ?? '';
         final cacheDir = (info?['cacheDir'] as String?)?.trim();
+        final platformSupportsUpdate =
+            info?['selfUpdateSupported'] as bool? ?? true;
+        _platformSelfUpdateSupported =
+            !kIsFdroidBuild && platformSupportsUpdate;
         return (
           version: ver.isNotEmpty ? ver : kCurrentAppVersion,
           androidCacheDir: cacheDir,
         );
       } catch (_) {
+        _platformSelfUpdateSupported = !kIsFdroidBuild;
         return (version: kCurrentAppVersion, androidCacheDir: null);
       }
     }
+    _platformSelfUpdateSupported = !kIsFdroidBuild;
     return (version: kCurrentAppVersion, androidCacheDir: null);
   }
 

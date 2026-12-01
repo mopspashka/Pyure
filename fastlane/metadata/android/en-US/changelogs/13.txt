@@ -1,0 +1,6 @@
+• ReplayGain loudness normalization (Off / Track / Album)
+• Sleep timer with presets and "After current track" mode
+• Folder browser tab for navigating directory hierarchies
+• True Gapless playback in libmpv (next-track prefetch append)
+• CUE sheet support (UTF-8 and Windows-1251) for virtual tracks
+• Local SQLite playlists with M3U / M3U8 import and export

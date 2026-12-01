@@ -1,0 +1,1 @@
+Офлайн Hi-Res аудиоплеер на libmpv: FLAC, DSD, CUE, Gapless и ReplayGain

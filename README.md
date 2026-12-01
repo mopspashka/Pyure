@@ -64,6 +64,7 @@ Prebuilt binaries are available on the [Releases](https://github.com/mopspashka/
 #### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch.
 Updates are also supported directly inside the app or via **Obtainium** tracking `https://github.com/mopspashka/Pyure`.
+Dedicated **F-Droid-compatible** builds without self-updater (`Pyure-<version>-android-fdroid*.apk`), Fastlane metadata, and the F-Droid recipe are documented in [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 and Windows 11 (x64)
 - **Installer**: Download `Pyure-<version>-windows-x64-setup.exe` and run the setup.
@@ -145,6 +146,7 @@ Licensed under the [MIT License](LICENSE).
 #### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 Скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`).
 Также обновления можно получать прямо внутри приложения или отслеживать репозиторий `https://github.com/mopspashka/Pyure` через **Obtainium**.
+Отдельные сборки без самообновления (`Pyure-<версия>-android-fdroid*.apk`), метаданные Fastlane и рецепт для включения в **F-Droid** описаны в [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 и Windows 11 (x64)
 - **Установщик**: скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установку.
