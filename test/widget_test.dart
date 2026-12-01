@@ -1083,7 +1083,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.2.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.2.1');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -1141,6 +1141,31 @@ void main() {
     expect(
       selectReleaseAsset(release!, AppUpdateTargetPlatform.android)?.name,
       'Pyure-0.1.6-android.apk',
+    );
+    final withFdroid = AppReleaseInfo.fromGitHubJson({
+      'tag_name': 'v0.2.1',
+      'html_url': 'https://github.com/mopspashka/Pyure/releases/tag/v0.2.1',
+      'assets': [
+        {
+          'name': 'Pyure-0.2.1-android-fdroid-arm64-v8a.apk',
+          'browser_download_url': 'https://example.com/fdroid-arm64.apk',
+          'size': 15000000,
+        },
+        {
+          'name': 'Pyure-0.2.1-android-fdroid.apk',
+          'browser_download_url': 'https://example.com/fdroid.apk',
+          'size': 38000000,
+        },
+        {
+          'name': 'Pyure-0.2.1-android.apk',
+          'browser_download_url': 'https://example.com/standard.apk',
+          'size': 39000000,
+        },
+      ],
+    });
+    expect(
+      selectReleaseAsset(withFdroid!, AppUpdateTargetPlatform.android)?.name,
+      'Pyure-0.2.1-android.apk',
     );
     expect(
       selectReleaseAsset(release, AppUpdateTargetPlatform.windows)?.name,

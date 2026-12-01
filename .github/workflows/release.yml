@@ -75,64 +75,91 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - run: flutter build apk --release --flavor standard
+      - run: flutter build apk --release --flavor fdroid --dart-define=FDROID=true
+      - run: flutter build apk --release --flavor fdroid --dart-define=FDROID=true --split-per-abi
 
       - name: Verify APK permissions, ABIs, and resources
         run: |
           AAPT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name aapt2 | sort -V | tail -n1)
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-          if [ -n "$AAPT" ]; then
-            PERMS=$("$AAPT" dump permissions "$APK")
-            echo "$PERMS"
-            if ! echo "$PERMS" | grep -q "android.permission.INTERNET"; then
-              echo "Missing expected INTERNET permission for in-app updates!"
-              exit 1
-            fi
-            if ! echo "$PERMS" | grep -q "android.permission.REQUEST_INSTALL_PACKAGES"; then
-              echo "Missing expected REQUEST_INSTALL_PACKAGES permission for in-app updates!"
-              exit 1
-            fi
-            if [ -f "android/key.properties" ]; then
-              CERT_INFO=$(keytool -printcert -jarfile "$APK")
-              echo "$CERT_INFO"
-              if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
-                echo "APK was unexpectedly signed with Android Debug certificate despite key.properties!"
+          verify_apk() {
+            local APK="$1"
+            local EXPECT_INSTALL="$2"
+            shift 2
+            local EXPECTED_ABIS=("$@")
+
+            echo "=== Verifying $APK ==="
+            if [ -n "$AAPT" ]; then
+              PERMS=$("$AAPT" dump permissions "$APK")
+              echo "$PERMS"
+              if ! echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+                echo "Missing expected INTERNET permission on $APK!"
                 exit 1
               fi
+              if [ "$EXPECT_INSTALL" = "yes" ]; then
+                if ! echo "$PERMS" | grep -q "android.permission.REQUEST_INSTALL_PACKAGES"; then
+                  echo "Missing expected REQUEST_INSTALL_PACKAGES permission on $APK!"
+                  exit 1
+                fi
+              else
+                if echo "$PERMS" | grep -q "REQUEST_INSTALL_PACKAGES"; then
+                  echo "Unexpected REQUEST_INSTALL_PACKAGES permission on F-Droid APK $APK!"
+                  exit 1
+                fi
+              fi
+              if [ -f "android/key.properties" ]; then
+                CERT_INFO=$(keytool -printcert -jarfile "$APK")
+                echo "$CERT_INFO"
+                if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
+                  echo "APK was unexpectedly signed with Android Debug certificate despite key.properties!"
+                  exit 1
+                fi
+              fi
+              RES_LIST=$("$AAPT" dump resources "$APK" | grep -E "drawable/ic_stat_pyure|drawable/splash_icon|drawable/splash_icon_legacy|drawable/audio_service_play_arrow|mipmap/ic_launcher_background|mipmap/ic_launcher_foreground|mipmap/ic_launcher_monochrome" || true)
+              echo "$RES_LIST"
+              for required in \
+                "drawable/ic_stat_pyure" \
+                "drawable/splash_icon" \
+                "drawable/splash_icon_legacy" \
+                "drawable/audio_service_play_arrow" \
+                "mipmap/ic_launcher_background" \
+                "mipmap/ic_launcher_foreground" \
+                "mipmap/ic_launcher_monochrome"; do
+                if ! echo "$RES_LIST" | grep -q "$required"; then
+                  echo "Missing required APK resource on $APK (stripped by R8/shrinkResources?): $required"
+                  exit 1
+                fi
+              done
             fi
-            RES_LIST=$("$AAPT" dump resources "$APK" | grep -E "drawable/ic_stat_pyure|drawable/splash_icon|drawable/splash_icon_legacy|drawable/audio_service_play_arrow|mipmap/ic_launcher_background|mipmap/ic_launcher_foreground|mipmap/ic_launcher_monochrome" || true)
-            echo "$RES_LIST"
-            for required in \
-              "drawable/ic_stat_pyure" \
-              "drawable/splash_icon" \
-              "drawable/splash_icon_legacy" \
-              "drawable/audio_service_play_arrow" \
-              "mipmap/ic_launcher_background" \
-              "mipmap/ic_launcher_foreground" \
-              "mipmap/ic_launcher_monochrome"; do
-              if ! echo "$RES_LIST" | grep -q "$required"; then
-                echo "Missing required APK resource (stripped by R8/shrinkResources?): $required"
+            APK_FILES=$(unzip -l "$APK")
+            for abi in "${EXPECTED_ABIS[@]}"; do
+              if ! echo "$APK_FILES" | grep -q "lib/$abi/libmpv.so"; then
+                echo "Missing libmpv.so for ABI $abi in $APK"
                 exit 1
               fi
             done
-          fi
-          APK_FILES=$(unzip -l "$APK")
-          for abi in "arm64-v8a" "armeabi-v7a" "x86_64"; do
-            if ! echo "$APK_FILES" | grep -q "lib/$abi/libmpv.so"; then
-              echo "Missing libmpv.so for ABI $abi"
-              exit 1
-            fi
-          done
+          }
 
-      - name: Prepare APK artifact
+          verify_apk "build/app/outputs/flutter-apk/app-standard-release.apk" "yes" "arm64-v8a" "armeabi-v7a" "x86_64"
+          verify_apk "build/app/outputs/flutter-apk/app-fdroid-release.apk" "no" "arm64-v8a" "armeabi-v7a" "x86_64"
+          verify_apk "build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk" "no" "arm64-v8a"
+          verify_apk "build/app/outputs/flutter-apk/app-armeabi-v7a-fdroid-release.apk" "no" "armeabi-v7a"
+          verify_apk "build/app/outputs/flutter-apk/app-x86_64-fdroid-release.apk" "no" "x86_64"
+
+      - name: Prepare APK artifacts
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/Pyure-${{ steps.ver.outputs.version }}-android.apk"
+          VER="${{ steps.ver.outputs.version }}"
+          cp build/app/outputs/flutter-apk/app-standard-release.apk "dist/Pyure-${VER}-android.apk"
+          cp build/app/outputs/flutter-apk/app-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid-armeabi-v7a.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid-x86_64.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: pyure-android
-          path: dist/Pyure-*-android.apk
+          path: dist/Pyure-*-android*.apk
 
   build-windows:
     runs-on: windows-latest
@@ -305,6 +332,7 @@ jobs:
 
             ### Файлы
             - `Pyure-*-android.apk` — универсальный APK для Android 7+ (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi; `arm64-v8a`, `armeabi-v7a`, `x86_64`).
+            - `Pyure-*-android-fdroid.apk` и раздельные `Pyure-*-android-fdroid-*.apk` — F-Droid-совместимые APK без самообновления и разрешения на установку пакетов.
             - `Pyure-*-windows-x64-setup.exe` — установщик для Windows 10 и Windows 11 (x64).
             - `Pyure-*-windows-x64-portable.zip` — портативная сборка для Windows 10/11 (x64) с маркер-файлом `portable` (без установки и записи в `%APPDATA%`).
             - `Pyure-*-linux-x64.deb` — пакет для Debian и Ubuntu (`sudo apt install ./Pyure-*.deb`).

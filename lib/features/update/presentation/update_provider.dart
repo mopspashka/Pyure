@@ -24,6 +24,7 @@ class AppUpdateState {
   const AppUpdateState({
     this.phase = AppUpdatePhase.idle,
     this.currentVersion = kCurrentAppVersion,
+    this.selfUpdateEnabled = !kIsFdroidBuild,
     this.availableRelease,
     this.targetAsset,
     this.receivedBytes = 0,
@@ -36,6 +37,7 @@ class AppUpdateState {
 
   final AppUpdatePhase phase;
   final String currentVersion;
+  final bool selfUpdateEnabled;
   final AppReleaseInfo? availableRelease;
   final AppReleaseAsset? targetAsset;
   final int receivedBytes;
@@ -60,6 +62,7 @@ class AppUpdateState {
   AppUpdateState copyWith({
     AppUpdatePhase? phase,
     String? currentVersion,
+    bool? selfUpdateEnabled,
     AppReleaseInfo? availableRelease,
     bool clearAvailableRelease = false,
     AppReleaseAsset? targetAsset,
@@ -76,6 +79,7 @@ class AppUpdateState {
     return AppUpdateState(
       phase: phase ?? this.phase,
       currentVersion: currentVersion ?? this.currentVersion,
+      selfUpdateEnabled: selfUpdateEnabled ?? this.selfUpdateEnabled,
       availableRelease: clearAvailableRelease
           ? null
           : (availableRelease ?? this.availableRelease),
@@ -116,6 +120,9 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
   }
 
   Future<void> checkForUpdates({bool silent = false}) async {
+    if (!state.selfUpdateEnabled) {
+      return;
+    }
     if (state.phase == AppUpdatePhase.checking ||
         state.phase == AppUpdatePhase.downloading ||
         state.phase == AppUpdatePhase.installing) {
@@ -126,6 +133,17 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
     final appInfo = await service.readInstalledAppInfo();
     if (_disposed) return;
     _androidCacheDir = appInfo.androidCacheDir;
+    if (!service.isSelfUpdateSupported) {
+      state = state.copyWith(
+        selfUpdateEnabled: false,
+        phase: AppUpdatePhase.idle,
+        currentVersion: appInfo.version,
+        clearAvailableRelease: true,
+        clearTargetAsset: true,
+        clearError: true,
+      );
+      return;
+    }
 
     if (!silent) {
       state = state.copyWith(
@@ -195,6 +213,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
   }
 
   Future<void> startDownloadAndInstall() async {
+    if (!state.selfUpdateEnabled) return;
     final release = state.availableRelease;
     final asset = state.targetAsset;
     final service = ref.read(appUpdaterServiceProvider);
@@ -282,6 +301,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
   }
 
   Future<void> installDownloaded() async {
+    if (!state.selfUpdateEnabled) return;
     final filePath = state.downloadedFilePath;
     if (filePath == null || !await File(filePath).exists()) {
       state = state.copyWith(
@@ -337,6 +357,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
   }
 
   Future<void> openUnknownSourcesSettings() async {
+    if (!state.selfUpdateEnabled) return;
     await ref.read(appUpdaterServiceProvider).openAndroidUnknownSourcesSettings();
   }
 

@@ -4,9 +4,9 @@
     <!-- Фоновое воспроизведение, уведомление в шторке и медиа-сессия.
          Доступ к музыке идёт исключительно через системный Storage Access Framework (SAF),
          поэтому приложению не нужны широкие разрешения на память устройства.
-         INTERNET и REQUEST_INSTALL_PACKAGES нужны для встроенного обновления из GitHub Releases. -->
+         INTERNET используется только для опционального онлайн-поиска музыки
+         (и встроенных обновлений в стандартной сборке). -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -65,16 +65,6 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
         <meta-data
             android:name="flutterEmbedding"

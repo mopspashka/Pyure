@@ -44,3 +44,46 @@ jobs:
 
       - run: flutter pub get
       - run: flutter build linux --release
+
+  verify-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter build apk --release --flavor standard
+      - run: flutter build apk --release --flavor fdroid --dart-define=FDROID=true
+      - run: flutter build apk --release --flavor fdroid --dart-define=FDROID=true --split-per-abi
+
+      - name: Verify standard and F-Droid APK manifests and sizes
+        run: |
+          AAPT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name aapt2 | sort -V | tail -n1)
+          STD_APK="build/app/outputs/flutter-apk/app-standard-release.apk"
+          FDROID_APK="build/app/outputs/flutter-apk/app-fdroid-release.apk"
+          if [ -n "$AAPT" ]; then
+            STD_PERMS=$("$AAPT" dump permissions "$STD_APK")
+            echo "=== Standard permissions ==="
+            echo "$STD_PERMS"
+            echo "$STD_PERMS" | grep -q "android.permission.REQUEST_INSTALL_PACKAGES"
+
+            FDROID_PERMS=$("$AAPT" dump permissions "$FDROID_APK")
+            echo "=== F-Droid permissions ==="
+            echo "$FDROID_PERMS"
+            if echo "$FDROID_PERMS" | grep -q "REQUEST_INSTALL_PACKAGES"; then
+              echo "F-Droid APK must NOT declare REQUEST_INSTALL_PACKAGES!"
+              exit 1
+            fi
+          fi
+          ls -lh build/app/outputs/flutter-apk/*.apk

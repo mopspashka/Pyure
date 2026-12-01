@@ -1,0 +1,17 @@
+Pyure is an ultra-minimalist offline audio player powered by libmpv, focused on high-resolution local music playback with clean Material You dark aesthetics.
+
+Key features:
+• Hi-Res audio formats via libmpv: FLAC, ALAC, DSD (.dsf / .dff), WAV, APE, WavPack, Opus, Ogg Vorbis, MP3, M4A, AAC
+• True Gapless playback for seamless transitions across live albums and concept records
+• CUE sheet parser (UTF-8 and Windows-1251) splitting single-file album rips into virtual tracks
+• ReplayGain volume normalization (Off / Track / Album)
+• Folder browser for large multi-genre directory trees
+• Local playlists with M3U / M3U8 import and export
+• Built-in sleep timer ("After current track" or timed countdown)
+• Adaptive artwork ambient glow, lock-screen media controls and headset actions
+• Optional online search across open catalogs and radio streams (Archive.org, Audius, Openverse, ccMixter, Funkwhale, Wikimedia Commons, SomaFM, Radio Browser, HearThis.at, iTunes 30s previews)
+
+Privacy & permissions:
+• Zero ads, zero analytics, zero telemetry
+• Uses Android Storage Access Framework (SAF) — only reads the music folder you explicitly choose, without broad storage permissions
+• F-Droid build includes no built-in binary self-updater or APK install permissions

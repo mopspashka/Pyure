@@ -1,0 +1,3 @@
+• Dedicated F-Droid build flavor without built-in self-updater or install permissions
+• Complete Fastlane metadata and build recipe for F-Droid
+• All v0.2.0 Hi-Res audio features: True Gapless, CUE sheets, ReplayGain, Sleep Timer, Folder browser, and M3U8 playlists
