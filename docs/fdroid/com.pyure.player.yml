@@ -14,7 +14,7 @@ Repo: https://github.com/mopspashka/Pyure.git
 Builds:
   - versionName: 0.2.1
     versionCode: 14
-    commit: v0.2.1
+    commit: 6d9cfb22c1432b28f36956082946ef4705988a4d
     sudo:
       - apt-get update
       - apt-get install -y gcc-multilib libc-dev make automake autoconf pkg-config
