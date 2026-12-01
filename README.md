@@ -63,7 +63,7 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 Prebuilt binaries are available on the [Releases](https://github.com/mopspashka/Pyure/releases) page:
 
 #### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-- **GitHub Releases / Obtainium**: Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch. Updates are supported directly inside the app (with SHA-256 check) or via **Obtainium** tracking `https://github.com/mopspashka/Pyure`.
+- **GitHub Releases**: Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch. Updates are supported directly inside the app with SHA-256 verification.
 - **F-Droid & IzzyOnDroid** *(without self-updater)*: Inclusion requests for **F-Droid** and **IzzyOnDroid** are currently under review (direct store links will be added once published). Meanwhile, clean `fdroid` builds (`Pyure-<version>-android-fdroid.apk` and split-per-ABI `Pyure-<version>-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk`) are attached to Releases, and packaging details live in [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 and Windows 11 (x64)
@@ -147,7 +147,7 @@ Licensed under the [MIT License](LICENSE).
 Готовые сборки лежат на странице [Releases](https://github.com/mopspashka/Pyure/releases):
 
 #### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-- **GitHub Releases / Obtainium**: скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`). Обновления можно получать прямо внутри приложения (с проверкой SHA-256) или отслеживая репозиторий `https://github.com/mopspashka/Pyure` через **Obtainium**.
+- **GitHub Releases**: скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`). Обновления можно получать прямо внутри приложения с проверкой SHA-256.
 - **F-Droid и IzzyOnDroid** *(без самообновления)*: заявки на добавление в **F-Droid** и **IzzyOnDroid** уже отправлены и ожидают проверки (прямые ссылки на каталоги появятся после публикации). До этого чистые F-Droid-сборки (`Pyure-<версия>-android-fdroid.apk` и облегчённые по ABI `Pyure-<версия>-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk`) доступны в Releases; рецепт и инструкции — в [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 и Windows 11 (x64)
