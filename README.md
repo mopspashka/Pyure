@@ -5,240 +5,168 @@
 # Pyure
 
 [![Release](https://img.shields.io/github/v/release/mopspashka/Pyure?label=release)](https://github.com/mopspashka/Pyure/releases)
-[![CI](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml/badge.svg)](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/mopspashka/Pyure/ci.yml?label=CI)](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/mopspashka/Pyure)](LICENSE)
 
-[English](#en) · [Русский](#ru) · [Norsk](#nb)
+[Русский](#ru) · [English](#en) · [Norsk](#nb)
 
 </div>
 
 ---
-<a id="en"></a>
-A primarily local offline audio player with no ads, accounts, or intrusive permissions — supporting popular & hardware DAP audio formats alongside optional online search for free, open-licensed music.
-
-### Screenshots
-
-![Pyure main menu](docs/screenshots/albums-en.jpg)
-
-| Album view | Now Playing view |
-| :---: | :---: |
-| ![Pyure album view](docs/screenshots/album-en.jpg) | ![Pyure track view](docs/screenshots/player-en.jpg) |
-
-![Pyure all tracks](docs/screenshots/tracks-en.png)
-
-### Supported platforms
-
-- **Android (Android 7+)** — **Google Pixel (including GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)**, and other Android devices (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-- **Windows** — **Windows 10** and **Windows 11** (`x64`, installer with bundled VC++ runtime libraries, plus standalone **Portable ZIP**).
-- **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux**, and **Fedora**.
-
-### Supported audio formats & codecs
-
-- **Lossy & standard**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
-- **Lossless & uncompressed**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
-- **Hi-Res / hardware DAP formats**: `DSD (.dsf / .dff)` (including `.dsf` duration and embedded ID3/artwork reading)
-
-### Features
-
-- Scans your selected music folders and subfolders (multiple root folders supported), parses **`.cue` sheets** (`UTF-8`, `UTF-16`, `Windows-1251`) to split single-file images into virtual tracks, and caches your library in SQLite.
-- Reads tags and album art (`ID3`, `Vorbis`, `MP4`, `FLAC`, `RIFF`, `APEv2`, `DSF`, or adjacent `cover.jpg` / `folder.jpg`). Falls back to parsing filenames (`Artist - Track`) and parent folder names for albums when tags are missing.
-- **Folders** tab for hierarchical directory browsing (on Android SAF and desktop), plus sorting albums by artist/title (`A–Z` before Cyrillic `А–Я`) and tracks by title, album, or date added.
-- **Playlists + M3U/M3U8**: local SQLite playlists with drag reordering, album/folder quick-add, and `.m3u`/`.m3u8` import & export.
-- **True Gapless Playback**, **ReplayGain** (`Album` / `Track` / `Off`), **audio output device selection** (`libmpv` WASAPI/Pulse/PipeWire), and a **Sleep Timer** (`10–90 min` or end of current track).
-- Split **Offline / Online** search in the **Search** tab with dedicated **By artist** and **By title** filters (case-insensitive across lowercase, uppercase, accented letters, and album artist/title): instant filtering across local SQLite plus search across 10 public catalogs (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, live **Radio Browser** streams, **SomaFM**, and official 30s **iTunes** previews).
-- Dedicated **Online** tab where you can save favorite tracks found online, stream them with artwork, and remove them anytime.
-- Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
-- On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.
-- **Interface languages**: instant switching between **Russian**, **English**, and **Norwegian (Bokmål)** with system locale auto-detection.
-- Built-in in-app updates with **SHA-256 checksum verification** (`SHA256SUMS.txt`) on Android (APK), Windows (silent setup or **Portable** ZIP via `portable` marker / `pyure_data`), and Linux.
-
-### Installation
-
-Prebuilt binaries are available on the [Releases](https://github.com/mopspashka/Pyure/releases) page:
-
-#### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-- **GitHub Releases**: Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch. Updates are supported directly inside the app with SHA-256 verification.
-
-#### Windows 10 and Windows 11 (x64)
-- **Installer**: Download `Pyure-<version>-windows-x64-setup.exe` and run the setup.
-- **Portable**: Download `Pyure-<version>-windows-x64-portable.zip` and extract anywhere — includes the `portable` marker file so settings, database, and cache stay in `pyure_data` next to `pyure.exe`.
-
-#### Linux (`x64`)
-Requires system `libmpv` / `mpv` for audio output (and a desktop portal / folder picker dialog):
-
-- **Debian / Ubuntu**:
-  ```bash
-  sudo apt update && sudo apt install ./Pyure-<version>-linux-x64.deb
-  ```
-- **Fedora** *(enable RPM Fusion Free first for `mpv`/`mpv-libs`)*:
-  ```bash
-  sudo dnf install ./Pyure-<version>-linux-x64.rpm
-  ```
-- **Arch Linux**:
-  ```bash
-  sudo pacman -U ./Pyure-<version>-linux-x64.pkg.tar.zst
-  ```
-- **Portable archive (any of the distros above)**:
-  Extract `Pyure-<version>-linux-x64.tar.gz` and run:
-  ```bash
-  sudo bash install.sh
-  ```
-  *(or `bash install.sh --user` to install into `~/.local` without `sudo`)*.
-
-### License
-
-Licensed under the [MIT License](LICENSE).
-
----
 <a id="ru"></a>
-Преимущественно локальный офлайн-плеер без рекламы, аккаунтов и лишних разрешений — с поддержкой множества аудиоформатов (включая форматы аппаратных Hi-Fi плееров) и встроенным поиском бесплатной открытой музыки онлайн.
+
+Локальный офлайн-плеер для Android, Windows и Linux. Без рекламы, аккаунтов и лишних разрешений. Поддерживает популярные и lossless/Hi-Res форматы, CUE-листы и поиск открытой музыки онлайн.
 
 ### Скриншоты
 
 ![Главное меню Pyure](docs/screenshots/albums-ru.jpg)
 
-| Экран альбома | Экран трека |
+| Альбом | Плеер |
 | :---: | :---: |
-| ![Окно альбома Pyure](docs/screenshots/album-ru.jpg) | ![Окно трека Pyure](docs/screenshots/player-ru.jpg) |
+| ![Альбом Pyure](docs/screenshots/album-ru.jpg) | ![Плеер Pyure](docs/screenshots/player-ru.jpg) |
 
 ![Все треки Pyure](docs/screenshots/tracks-ru.png)
 
-### Поддерживаемые платформы
+### Платформы
 
-- **Android (Android 7+)** — **Google Pixel (включая GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** и другие Android-смартфоны (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-- **Windows** — **Windows 10** и **Windows 11** (`x64`, установщик с необходимыми библиотеками VC++, а также автономная **Portable ZIP**-версия).
-- **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** и **Fedora**.
+- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi и другие устройства.
+- **Windows 10 / 11** (`x64`) — установщик и Portable ZIP.
+- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
 
-### Поддерживаемые аудиоформаты и кодеки
+### Форматы
 
-- **Популярные и с потерями**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
-- **Lossless и нежатые**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
-- **Hi-Res / физические плееры (DAP)**: `DSD (.dsf / .dff)` (с чтением длительности и встроенных ID3/обложек для `.dsf`)
+- **Стандартные:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
+- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
+- **Hi-Res:** `DSD (.dsf / .dff)` (с чтением длительности, тегов и обложек для `.dsf`)
 
-### Что умеет
+### Возможности
 
-- Сканирует выбранные папки с музыкой и подпапки (поддерживается сразу несколько корневых папок), разбирает **`.cue`-листы** (`UTF-8`, `UTF-16`, `Windows-1251`) для разбивки цельных альбомов-образов на виртуальные треки и сохраняет локальную библиотеку в SQLite.
-- Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
-- **Вкладка «Папки»** для древовидной навигации по реальным папкам и подпапкам коллекции (через Android SAF и на ПК), плюс сортировка альбомов по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треков по названию, альбому или дате добавления.
-- **Локальные плейлисты + M3U/M3U8**: хранение в SQLite с изменением порядка перетаскиванием, быстрым добавлением треков, альбомов и папок, а также импортом и экспортом `.m3u` / `.m3u8`.
-- **True Gapless Playback**, **ReplayGain** (`По альбому` / `По треку` / `Выкл`), **выбор устройства аудиовывода** (`libmpv` WASAPI / PulseAudio / PipeWire / AudioTrack) и **таймер сна** (`10–90 мин` или остановка после текущего трека).
-- Раздельный поиск (**Оффлайн** и **Онлайн**) во вкладке **«Поиск»** с двумя фильтрами **«По исполнителю»** и **«По названию»** (поиск по исполнителю и названию альбома или трека без разницы между строчными/заглавными буквами и `ё`/`е`): мгновенный локальный поиск и поиск по 10 открытым площадкам (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, **Radio Browser**, **SomaFM** и 30-секундные превью **iTunes**).
-- Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
-- Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
-- На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
-- **Переключение языка интерфейса**: мгновенная смена языка (**Русский**, **English**, **Norsk Bokmål**) с автоопределением по системе.
-- Поддерживает обновление прямо внутри приложения с проверкой **SHA-256** (`SHA256SUMS.txt`) на Android (APK), Windows (тихий установщик или **Portable** ZIP с маркером `portable` и локальной папкой `pyure_data`) и подбор пакета на Linux.
+- **Библиотека:** несколько корневых папок, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), чтение тегов и обложек (`cover.jpg` / `folder.jpg` или встроенные), разбор имён файлов при пустых тегах.
+- **Навигация:** Альбомы, Треки и раздел «Ещё» (Папки, Плейлисты, Онлайн, Поиск, управление папками), экран исполнителя по клику на имя артиста, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек.
+- **Плейлисты:** локальные списки с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
+- **Звук:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства вывода (`libmpv`), таймер сна, автопауза при отключении наушников и Bluetooth.
+- **Поиск и онлайн:** мгновенный офлайн-поиск с фильтрами по исполнителю и названию + поиск по 10 открытым каталогам (Archive.org, Audius, Openverse, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio Browser, SomaFM, iTunes 30с) с сохранением треков во вкладку «Онлайн».
+- **Языки и обновления:** Русский, English, Norsk (Bokmål); встроенные обновления из GitHub Releases с проверкой `SHA-256`.
+- **Приватность на Android:** доступ к музыке только через системный Storage Access Framework (SAF) без доступа ко всей памяти.
 
 ### Установка
 
-Готовые сборки лежат на странице [Releases](https://github.com/mopspashka/Pyure/releases):
+Сборки лежат на странице [Releases](https://github.com/mopspashka/Pyure/releases):
 
-#### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-- **GitHub Releases**: скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`). Обновления можно получать прямо внутри приложения с проверкой SHA-256.
-
-#### Windows 10 и Windows 11 (x64)
-- **Установщик**: скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установку.
-- **Portable-версия**: скачайте `Pyure-<версия>-windows-x64-portable.zip` и распакуйте в любую папку (файл-маркер `portable` уже внутри, все настройки и БД хранятся в локальной папке `pyure_data`).
-
-#### Linux (`x64`)
-Для системного вывода звука требуется установленный `libmpv` / `mpv` (и портал/диалог выбора папки):
-
-- **Debian / Ubuntu**:
-  ```bash
-  sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb
-  ```
-- **Fedora** *(предварительно подключите RPM Fusion Free для пакета `mpv`/`mpv-libs`)*:
-  ```bash
-  sudo dnf install ./Pyure-<версия>-linux-x64.rpm
-  ```
-- **Arch Linux**:
-  ```bash
-  sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst
-  ```
-- **Портативный архив (любой из перечисленных дистрибутивов)**:
-  Распакуйте `Pyure-<версия>-linux-x64.tar.gz` и запустите:
-  ```bash
-  sudo bash install.sh
-  ```
-  *(или `bash install.sh --user` для установки в `~/.local` без `sudo`)*.
+- **Android:** скачайте `Pyure-<версия>-android.apk`, установите и добавьте папку с музыкой.
+- **Windows:** установщик `Pyure-<версия>-windows-x64-setup.exe` или портативный архив `Pyure-<версия>-windows-x64-portable.zip` (настройки и база хранятся в `pyure_data` рядом с `pyure.exe`).
+- **Linux** *(требуется `libmpv` / `mpv`)*:
+  - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb`
+  - Fedora *(с RPM Fusion Free)*: `sudo dnf install ./Pyure-<версия>-linux-x64.rpm`
+  - Arch Linux: `sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst`
+  - Архив `.tar.gz`: распакуйте и выполните `sudo bash install.sh` (или `bash install.sh --user`).
 
 ### Лицензия
 
-Проект распространяется под лицензией [MIT](LICENSE).
+[MIT](LICENSE)
+
+---
+<a id="en"></a>
+
+Local offline audio player for Android, Windows, and Linux. No ads, accounts, or broad storage permissions. Supports common and lossless/Hi-Res formats, CUE sheets, and optional online search across open music catalogs.
+
+### Screenshots
+
+![Pyure main menu](docs/screenshots/albums-en.jpg)
+
+| Album | Player |
+| :---: | :---: |
+| ![Pyure album](docs/screenshots/album-en.jpg) | ![Pyure player](docs/screenshots/player-en.jpg) |
+
+![Pyure tracks](docs/screenshots/tracks-en.png)
+
+### Platforms
+
+- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, and other devices.
+- **Windows 10 / 11** (`x64`) — installer and Portable ZIP.
+- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
+
+### Formats
+
+- **Standard:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
+- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
+- **Hi-Res:** `DSD (.dsf / .dff)` (duration, embedded tags, and cover art for `.dsf`)
+
+### Features
+
+- **Library:** multiple root folders, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing.
+- **Navigation:** Albums, Tracks, and More (Folders, Playlists, Online, Search, folder management), artist screen on artist name tap, fast `A–Z / А–Я` alphabet scrollbar, full-resolution artwork viewer.
+- **Playlists:** local playlists with drag reordering and `.m3u` / `.m3u8` import & export.
+- **Audio:** True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), output device selection (`libmpv`), sleep timer, auto-pause when headphones or Bluetooth disconnect.
+- **Search & online:** instant offline search with artist/title filters plus search across 10 public catalogs (Archive.org, Audius, Openverse, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio Browser, SomaFM, iTunes 30s) with an Online saved list.
+- **Languages & updates:** Russian, English, Norwegian (Bokmål); in-app updates from GitHub Releases with `SHA-256` verification.
+- **Android privacy:** uses system Storage Access Framework (SAF) only, with no broad storage permission.
+
+### Installation
+
+Prebuilt binaries are on [Releases](https://github.com/mopspashka/Pyure/releases):
+
+- **Android:** download `Pyure-<version>-android.apk`, install, and add your music folder.
+- **Windows:** run `Pyure-<version>-windows-x64-setup.exe` or extract `Pyure-<version>-windows-x64-portable.zip` (keeps data in `pyure_data` next to `pyure.exe`).
+- **Linux** *(requires `libmpv` / `mpv`)*:
+  - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<version>-linux-x64.deb`
+  - Fedora *(with RPM Fusion Free)*: `sudo dnf install ./Pyure-<version>-linux-x64.rpm`
+  - Arch Linux: `sudo pacman -U ./Pyure-<version>-linux-x64.pkg.tar.zst`
+  - Portable `.tar.gz`: extract and run `sudo bash install.sh` (or `bash install.sh --user`).
+
+### License
+
+[MIT](LICENSE)
 
 ---
 <a id="nb"></a>
-En hovedsakelig lokal, frakoblet musikkspiller uten reklame, kontoer eller unødvendige tillatelser — med støtte for vanlige og Hi-Fi/DAP-lydformater, samt valgfritt nettsøk etter gratis, åpent lisensiert musikk.
+
+Lokal, frakoblet musikkspiller for Android, Windows og Linux. Uten reklame, kontoer eller unødvendige tillatelser. Støtter vanlige og lossless/Hi-Res-formater, CUE-ark og søk i åpne musikkataloger på nett.
 
 ### Skjermbilder
 
 ![Pyure hovedmeny](docs/screenshots/albums-nb.jpg)
 
-| Albumvisning | Spiller nå |
+| Album | Spiller |
 | :---: | :---: |
-| ![Pyure albumvisning](docs/screenshots/album-nb.jpg) | ![Pyure sporvisning](docs/screenshots/player-nb.jpg) |
+| ![Pyure album](docs/screenshots/album-nb.jpg) | ![Pyure spiller](docs/screenshots/player-nb.jpg) |
 
-![Pyure alle spor](docs/screenshots/tracks-nb.png)
+![Pyure spor](docs/screenshots/tracks-nb.png)
 
-### Støttede plattformer
+### Plattformer
 
-- **Android (Android 7+)** — **Google Pixel (inkludert GrapheneOS)**, **Samsung (One UI)**, **Honor (MagicOS)**, **Xiaomi / Redmi (HyperOS / MIUI)** og andre Android-enheter (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-- **Windows** — **Windows 10** og **Windows 11** (`x64`, installasjonsprogram med inkluderte VC++-biblioteker, samt frittstående **Portable ZIP**).
-- **Linux (`x64`)** — **Debian**, **Ubuntu**, **Arch Linux** og **Fedora**.
+- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (inkludert GrapheneOS), Samsung, Honor, Xiaomi og andre enheter.
+- **Windows 10 / 11** (`x64`) — installasjonsprogram og Portable ZIP.
+- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
 
-### Støttede lydformater og kodeker
+### Formater
 
-- **Vanlige og komprimerte**: `MP3`, `AAC`, `M4A`, `M4B`, `OGG (Vorbis)`, `Opus`, `WMA`, `Musepack (.mpc)`
-- **Lossless og ukomprimerte**: `FLAC`, `ALAC`, `WAV`, `AIFF (.aif/.aiff/.aifc)`, `Monkey's Audio (.ape)`, `WavPack (.wv)`, `True Audio (.tta)`, `MKA`/`WebA`
-- **Hi-Res / maskinvare-DAP-formater**: `DSD (.dsf / .dff)` (inkludert lesing av varighet og innebygde ID3-tagger/omslag for `.dsf`)
+- **Vanlige:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
+- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
+- **Hi-Res:** `DSD (.dsf / .dff)` (varighet, tagger og omslag for `.dsf`)
 
 ### Funksjoner
 
-- Skanner valgte musikkmapper og undermapper (støtter flere rotmapper samtidig), tolker **`.cue`-ark** (`UTF-8`, `UTF-16`, `Windows-1251`) for å dele enkeltfil-album i virtuelle spor, og lagrer biblioteket lokalt i SQLite.
-- Leser tagger og albumomslag (`ID3`, `Vorbis`, `MP4`, `FLAC`, `RIFF`, `APEv2`, `DSF`, eller `cover.jpg` / `folder.jpg` i samme mappe). Hvis tagger mangler, brukes filnavnet (`Artist - Spor`) og mappenavnet som album.
-- **Mapper-fanen** for hierarkisk navigering i mappestrukturen (via Android SAF og på PC), samt sortering av album etter artist/tittel (`A–Z` før kyrillisk `А–Я`) og spor etter tittel, album eller dato lagt til.
-- **Spillelister + M3U/M3U8**: lokale SQLite-spillelister med dra-og-slipp-sortering, rask tillegging av spor/album/mapper, samt import og eksport av `.m3u` / `.m3u8`.
-- **True Gapless Playback**, **ReplayGain** (`Album` / `Spor` / `Av`), **valg av lydenhet for utgang** (`libmpv` WASAPI / PulseAudio / PipeWire / AudioTrack) og **søvntimer** (`10–90 min` eller stopp etter gjeldende spor).
-- Delt **Frakoblet / På nett**-søk i **Søk**-fanen med filtrene **Etter artist** og **Etter tittel** (uavhengig av store/små bokstaver og diakritiske tegn): lynraskt lokalt søk pluss søk i 10 åpne kataloger (**Archive.org**, **Audius**, **Openverse / Creative Commons**, **ccMixter**, **Funkwhale**, **HearThis.at**, **Wikimedia Commons**, direkte **Radio Browser**-strømmer, **SomaFM** og 30-sekunders forhåndsvisninger fra **iTunes**).
-- Egen **På nett**-fane der du kan lagre favorittspor fra nettsøk, strømme dem med omslag og fjerne dem når som helst.
-- Pålitelig bakgrunnsavspilling på Android med varslingskontroller, låseskjerm og hodetelefonknapper; maskinvaremedietaster og SMTC-støtte på Windows.
-- På Android brukes utelukkende systemets Storage Access Framework (SAF) uten brede lagringstillatelser; nettverk brukes kun til åpent nettsøk/strømming og oppdateringer fra GitHub Releases.
-- **Språkvalg i grensesnittet**: umiddelbar veksling mellom **Russisk**, **Engelsk** og **Norsk (Bokmål)** med automatisk gjenkjenning av systemspråk.
-- Innebygde oppdateringer med **SHA-256-kontroll** (`SHA256SUMS.txt`) på Android (APK), Windows (stille installasjon eller **Portable** ZIP med `portable`-markør / `pyure_data`) og Linux.
+- **Bibliotek:** flere rotmapper, lokal SQLite-database, `.cue`-ark (`UTF-8`, `UTF-16`, `Windows-1251`), innebygde og lokale omslag (`cover.jpg` / `folder.jpg`), lesing fra filnavn når tagger mangler.
+- **Navigasjon:** Album, Spor og Mer (Mapper, Spillelister, På nett, Søk, mappeinnstillinger), artistvisning ved trykk på artistnavn, rask alfabetisk rulling `A–Z / А–Я`, fullskjermsvisning av omslag.
+- **Spillelister:** lokale lister med dra-og-slipp-sortering samt import og eksport av `.m3u` / `.m3u8`.
+- **Lyd:** True Gapless Playback, ReplayGain (`Album` / `Spor` / `Av`), valg av lydenhet (`libmpv`), søvntimer, automatisk pause når hodetelefoner eller Bluetooth kobles fra.
+- **Søk og nett:** raskt lokalt søk med artist-/tittelfilter pluss søk i 10 åpne kataloger (Archive.org, Audius, Openverse, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio Browser, SomaFM, iTunes 30s) med lagring i «På nett».
+- **Språk og oppdateringer:** Russisk, Engelsk, Norsk (Bokmål); innebygde oppdateringer fra GitHub Releases med `SHA-256`-kontroll.
+- **Personvern på Android:** bruker kun systemets Storage Access Framework (SAF), uten bred lagringstilgang.
 
 ### Installasjon
 
-Ferdige bygg finnes på [Releases](https://github.com/mopspashka/Pyure/releases)-siden:
+Ferdige bygg ligger på [Releases](https://github.com/mopspashka/Pyure/releases):
 
-#### Android (Google Pixel (inkludert GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
-- **GitHub Releases**: Last ned `Pyure-<versjon>-android.apk`, installer APK-en og velg musikkmappe (for eksempel `Music`) ved første oppstart. Oppdateringer støttes direkte i appen med SHA-256-verifisering.
-
-#### Windows 10 og Windows 11 (x64)
-- **Installasjonsprogram**: Last ned `Pyure-<versjon>-windows-x64-setup.exe` og kjør installasjonen.
-- **Portable**: Last ned `Pyure-<versjon>-windows-x64-portable.zip` og pakk ut hvor som helst — inkluderer `portable`-markørfilen slik at innstillinger, database og hurtigbuffer lagres i `pyure_data` ved siden av `pyure.exe`.
-
-#### Linux (`x64`)
-Krever systemets `libmpv` / `mpv` for lydutgang (og en skrivebordsportal / mappevelger):
-
-- **Debian / Ubuntu**:
-  ```bash
-  sudo apt update && sudo apt install ./Pyure-<versjon>-linux-x64.deb
-  ```
-- **Fedora** *(aktiver RPM Fusion Free først for `mpv`/`mpv-libs`)*:
-  ```bash
-  sudo dnf install ./Pyure-<versjon>-linux-x64.rpm
-  ```
-- **Arch Linux**:
-  ```bash
-  sudo pacman -U ./Pyure-<versjon>-linux-x64.pkg.tar.zst
-  ```
-- **Portabelt arkiv (alle distribusjonene ovenfor)**:
-  Pakk ut `Pyure-<versjon>-linux-x64.tar.gz` og kjør:
-  ```bash
-  sudo bash install.sh
-  ```
-  *(eller `bash install.sh --user` for å installere i `~/.local` uten `sudo`)*.
+- **Android:** last ned `Pyure-<versjon>-android.apk`, installer og legg til musikkmappe.
+- **Windows:** kjør `Pyure-<versjon>-windows-x64-setup.exe` eller pakk ut `Pyure-<versjon>-windows-x64-portable.zip` (lagrer data i `pyure_data` ved siden av `pyure.exe`).
+- **Linux** *(krever `libmpv` / `mpv`)*:
+  - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<versjon>-linux-x64.deb`
+  - Fedora *(med RPM Fusion Free)*: `sudo dnf install ./Pyure-<versjon>-linux-x64.rpm`
+  - Arch Linux: `sudo pacman -U ./Pyure-<versjon>-linux-x64.pkg.tar.zst`
+  - Portabel `.tar.gz`: pakk ut og kjør `sudo bash install.sh` (eller `bash install.sh --user`).
 
 ### Lisens
 
-Prosjektet er lisensiert under [MIT-lisensen](LICENSE).
+[MIT](LICENSE)
