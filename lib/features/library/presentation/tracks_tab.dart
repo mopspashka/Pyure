@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/track_sort_order.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
@@ -18,6 +18,7 @@ class TracksTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final lib = ref.watch(
       libraryProvider.select(
         (s) => (
@@ -48,7 +49,7 @@ class TracksTab extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Треки',
+                    s.tracksTitle,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -58,7 +59,7 @@ class TracksTab extends ConsumerWidget {
                   if (lib.tracks.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      formatTrackCount(lib.tracks.length),
+                      s.trackCount(lib.tracks.length),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: pyure.subtleText,
                       ),
@@ -73,7 +74,7 @@ class TracksTab extends ConsumerWidget {
                       children: [
                         for (final order in TrackSortOrder.values) ...[
                           ChoiceChip(
-                            label: Text(order.labelRu),
+                            label: Text(s.trackSortLabel(order)),
                             selected: lib.sortOrder == order,
                             onSelected: (_) => ref
                                 .read(libraryProvider.notifier)
@@ -108,14 +109,14 @@ class TracksTab extends ConsumerWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Нет проиндексированных треков',
+                              s.noIndexedTracks,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Выберите папку с музыкой и обновите библиотеку',
+                              s.pickFolderAndRescanHint,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: pyure.subtleText,
                               ),

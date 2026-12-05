@@ -84,23 +84,47 @@ class LibraryScannerService {
     MusicFolderRef folder, {
     required void Function(ScanProgress progress) onProgress,
   }) async {
+    await scanFolders([folder], onProgress: onProgress);
+  }
+
+  Future<void> scanFolders(
+    List<MusicFolderRef> folders, {
+    required void Function(ScanProgress progress) onProgress,
+  }) async {
     onProgress(
       const ScanProgress(totalFound: 0, processed: 0, currentFileName: ''),
     );
 
-    final entries = await storageSource.listMp3Entries(folder);
+    if (folders.isEmpty) {
+      await database.deleteAllTracks();
+      return;
+    }
+
+    final scannedItems =
+        <({MusicFolderRef folder, ScannedAudioEntry entry})>[];
+    final seenEntryUris = <String>{};
+    for (final folder in folders) {
+      final folderEntries = await storageSource.listMp3Entries(folder);
+      for (final entry in folderEntries) {
+        if (seenEntryUris.add(entry.sourceUri)) {
+          scannedItems.add((folder: folder, entry: entry));
+        }
+      }
+    }
+
     final existingByUri = await database.getExistingTrackIndex();
     final artworkDir = await _ensureArtworkDir();
     final knownArtworkFiles = await _listExistingArtworkNames(artworkDir);
     final siblingCoverFutures = <String, Future<String?>>{};
 
     // Разбираем .cue листы (по одному разу на каждый .cue URI) и сопоставляем
-    // с аудиофайлами в той же папке.
+    // с аудиофайлами в той же папке внутри соответствующей корневой директории.
     final entriesByFolder = <String, List<ScannedAudioEntry>>{};
-    for (final entry in entries) {
+    for (final item in scannedItems) {
+      final groupKey = '${item.folder.uri}::${item.entry.relativeFolderPath}';
       entriesByFolder
-          .putIfAbsent(entry.relativeFolderPath, () => <ScannedAudioEntry>[])
-          .add(entry);
+          .putIfAbsent(groupKey, () => <ScannedAudioEntry>[])
+          .add(item.entry);
     }
 
     final parsedCueCache = <String, Future<CueSheet?>>{};
@@ -157,6 +181,7 @@ class LibraryScannerService {
         <
           ({
             int index,
+            MusicFolderRef folder,
             ScannedAudioEntry entry,
             ExistingTrackRecord? existing,
             ({ScannedCueRef cue, List<CueTrackEntry> cueTracks})? cueInfo,
@@ -172,8 +197,9 @@ class LibraryScannerService {
           knownArtworkFiles.contains(p.basename(art));
     }
 
-    for (var i = 0; i < entries.length; i++) {
-      final entry = entries[i];
+    for (var i = 0; i < scannedItems.length; i++) {
+      final folder = scannedItems[i].folder;
+      final entry = scannedItems[i].entry;
       final cueInfo = cueTracksByAudioUri[entry.sourceUri];
 
       if (cueInfo != null) {
@@ -200,6 +226,7 @@ class LibraryScannerService {
         }
         toParse.add((
           index: i,
+          folder: folder,
           entry: entry,
           existing: null,
           cueInfo: cueInfo,
@@ -223,6 +250,7 @@ class LibraryScannerService {
       }
       toParse.add((
         index: i,
+        folder: folder,
         entry: entry,
         existing: existing,
         cueInfo: null,
@@ -231,9 +259,11 @@ class LibraryScannerService {
 
     onProgress(
       ScanProgress(
-        totalFound: entries.length,
+        totalFound: scannedItems.length,
         processed: processedCount,
-        currentFileName: entries.isNotEmpty ? entries.first.fileName : '',
+        currentFileName: scannedItems.isNotEmpty
+            ? scannedItems.first.entry.fileName
+            : '',
       ),
     );
 
@@ -247,6 +277,7 @@ class LibraryScannerService {
       Future<void> runWorkerLoop() async {
         while (queue.isNotEmpty) {
           final task = queue.removeFirst();
+          final folder = task.folder;
           final entry = task.entry;
           final existing = task.existing;
           final cueInfo = task.cueInfo;
@@ -369,11 +400,11 @@ class LibraryScannerService {
           processedCount++;
           final nowMs = DateTime.now().millisecondsSinceEpoch;
           if (nowMs - lastProgressEmitMs >= 75 ||
-              processedCount == entries.length) {
+              processedCount == scannedItems.length) {
             lastProgressEmitMs = nowMs;
             onProgress(
               ScanProgress(
-                totalFound: entries.length,
+                totalFound: scannedItems.length,
                 processed: processedCount,
                 currentFileName: entry.fileName,
               ),
@@ -391,8 +422,8 @@ class LibraryScannerService {
       }
     }
 
-    await database.syncFolderTracks(
-      folderUri: folder.uri,
+    await database.syncFoldersTracks(
+      folderUris: <String>{for (final f in folders) f.uri},
       updatedOrNewTracks: updatedOrNewTracks,
       activeSourceUris: activeSourceUris,
     );

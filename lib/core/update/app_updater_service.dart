@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../platform/portable_storage.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '0.2.1';
+const String kCurrentAppVersion = '0.2.2';
 
 /// True, если приложение собрано для F-Droid (без самообновления из GitHub Releases).
 const bool kIsFdroidBuild = bool.fromEnvironment('FDROID');

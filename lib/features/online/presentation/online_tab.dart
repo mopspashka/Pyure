@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/track.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
@@ -32,11 +33,12 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
   Future<void> _removeTrack(Track track) async {
     await ref.read(onlineLibraryProvider.notifier).removeTrack(track.sourceUri);
     if (!mounted) return;
+    final s = AppStrings.of(context);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Удалено из «Онлайн»: ${track.title}'),
+          content: Text(s.removedFromOnlineSnack(track.title)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -46,6 +48,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final onlineState = ref.watch(onlineLibraryProvider);
     final playback = ref.watch(
       playerProvider.select(
@@ -85,7 +88,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Онлайн',
+                              s.onlineTitle,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -93,8 +96,8 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                             const SizedBox(height: 2),
                             Text(
                               onlineState.tracks.isEmpty
-                                  ? 'Добавленные онлайн-треки'
-                                  : formatTrackCount(onlineState.tracks.length),
+                                  ? s.onlineSubtitleEmpty
+                                  : s.trackCount(onlineState.tracks.length),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: pyure.subtleText,
                               ),
@@ -108,7 +111,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                               .read(playerProvider.notifier)
                               .playQueue(tracks, initialIndex: 0),
                           icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                          label: const Text('Слушать'),
+                          label: Text(s.play),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -117,7 +120,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                             .read(navigationProvider.notifier)
                             .openOnlineSearch(),
                         icon: const Icon(Icons.search_rounded, size: 18),
-                        label: const Text('Найти треки'),
+                        label: Text(s.findTracks),
                       ),
                     ],
                   ),
@@ -127,11 +130,11 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                       controller: _filterController,
                       onChanged: (v) => setState(() => _filter = v),
                       decoration: InputDecoration(
-                        hintText: 'Фильтр по добавленным трекам...',
+                        hintText: s.filterSavedTracksHint,
                         prefixIcon: const Icon(Icons.filter_list_rounded),
                         suffixIcon: _filter.isNotEmpty
                             ? IconButton(
-                                tooltip: 'Очистить',
+                                tooltip: s.clear,
                                 icon: const Icon(Icons.close_rounded),
                                 onPressed: () {
                                   _filterController.clear();
@@ -165,7 +168,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                               ),
                               const SizedBox(height: 14),
                               Text(
-                                'Онлайн-библиотека пока пуста',
+                                s.onlineEmptyTitle,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -173,7 +176,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'Ищите музыку на 10 открытых площадках (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Радио, SomaFM, iTunes) — добавленные треки появятся здесь.',
+                                s.onlineEmptySubtitle,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: pyure.subtleText,
                                 ),
@@ -185,7 +188,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                                     .read(navigationProvider.notifier)
                                     .openOnlineSearch(),
                                 icon: const Icon(Icons.search_rounded),
-                                label: const Text('Перейти к онлайн-поиску'),
+                                label: Text(s.goToOnlineSearch),
                               ),
                             ],
                           ),
@@ -195,7 +198,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                   : tracks.isEmpty
                   ? Center(
                       child: Text(
-                        'Ничего не найдено в «Онлайн» по запросу «$_filter»',
+                        s.onlineFilterEmpty(_filter),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: pyure.subtleText,
                         ),
@@ -238,7 +241,7 @@ class _OnlineTabState extends ConsumerState<OnlineTab> {
                                         .read(playerProvider.notifier)
                                         .playQueue(tracks, initialIndex: index),
                                     trailing: IconButton(
-                                      tooltip: 'Удалить из «Онлайн»',
+                                      tooltip: s.removeFromOnline,
                                       icon: const Icon(
                                         Icons.delete_outline_rounded,
                                         size: 20,

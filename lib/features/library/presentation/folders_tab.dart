@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/track.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../navigation/presentation/navigation_provider.dart';
 import '../../player/presentation/player_provider.dart';
@@ -27,25 +27,32 @@ class FoldersTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final lib = ref.watch(
       libraryProvider.select(
-        (s) => (
-          tracks: s.tracks,
-          folderName: s.selectedFolder?.displayName ?? 'Корневая папка',
-          isScanning: s.isScanning,
+        (st) => (
+          tracks: st.tracks,
+          rootFolders: st.selectedFolders,
+          isScanning: st.isScanning,
         ),
       ),
     );
     final currentPath = ref.watch(folderBrowserPathProvider);
     final playback = ref.watch(
       playerProvider.select(
-        (s) => (uri: s.currentTrack?.sourceUri, isPlaying: s.isPlaying),
+        (st) => (uri: st.currentTrack?.sourceUri, isPlaying: st.isPlaying),
       ),
     );
 
+    final rootName = lib.rootFolders.length == 1
+        ? lib.rootFolders.first.displayName
+        : (lib.rootFolders.length > 1
+              ? s.libraryRootName
+              : s.rootFolderFallback);
     final rootNode = LibraryFolderTreeBuilder.build(
       tracks: lib.tracks,
-      rootName: lib.folderName,
+      rootName: rootName,
+      rootFolders: lib.rootFolders,
     );
     final node = LibraryFolderTreeBuilder.resolveNode(rootNode, currentPath);
     if (node.relativePath != currentPath) {
@@ -79,7 +86,7 @@ class FoldersTab extends ConsumerWidget {
                     children: [
                       if (node.relativePath.isNotEmpty) ...[
                         IconButton(
-                          tooltip: 'На уровень вверх',
+                          tooltip: s.upOneLevel,
                           onPressed: () {
                             final parent = _parentPath(node.relativePath);
                             if (parent != null) {
@@ -97,7 +104,9 @@ class FoldersTab extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              node.relativePath.isEmpty ? 'Папки' : node.name,
+                              node.relativePath.isEmpty
+                                  ? s.foldersTitle
+                                  : node.name,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -107,7 +116,7 @@ class FoldersTab extends ConsumerWidget {
                             if (lib.tracks.isNotEmpty) ...[
                               const SizedBox(height: 2),
                               Text(
-                                '${node.subfolders.length} папок • ${formatTrackCount(node.totalTrackCount)}',
+                                '${s.folderCount(node.subfolders.length)} • ${s.trackCount(node.totalTrackCount)}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: pyure.subtleText,
                                 ),
@@ -120,7 +129,7 @@ class FoldersTab extends ConsumerWidget {
                       ),
                       if (recursiveTracks.isNotEmpty) ...[
                         IconButton(
-                          tooltip: 'Добавить папку в плейлист',
+                          tooltip: s.addFolderToPlaylist,
                           onPressed: () => showAddToPlaylistSheet(
                             context,
                             tracks: recursiveTracks,
@@ -133,7 +142,7 @@ class FoldersTab extends ConsumerWidget {
                               .read(playerProvider.notifier)
                               .playQueue(recursiveTracks, initialIndex: 0),
                           icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                          label: const Text('Слушать'),
+                          label: Text(s.play),
                         ),
                       ],
                     ],
@@ -195,7 +204,7 @@ class FoldersTab extends ConsumerWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Папки появятся после сканирования',
+                              s.foldersEmptyTitle,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -203,7 +212,7 @@ class FoldersTab extends ConsumerWidget {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Выберите корневую папку с музыкой — здесь появится точная структура подпапок.',
+                              s.foldersEmptySubtitle,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: pyure.subtleText,
                               ),
@@ -295,6 +304,7 @@ class _FolderRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -359,8 +369,8 @@ class _FolderRowTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     folder.subfolders.isEmpty
-                        ? formatTrackCount(folder.totalTrackCount)
-                        : '${folder.subfolders.length} подп. • ${formatTrackCount(folder.totalTrackCount)}',
+                        ? s.trackCount(folder.totalTrackCount)
+                        : '${s.subfolderCountShort(folder.subfolders.length)} • ${s.trackCount(folder.totalTrackCount)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: pyure.subtleText,
                     ),
@@ -371,7 +381,7 @@ class _FolderRowTile extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Слушать папку',
+              tooltip: s.playFolder,
               icon: const Icon(Icons.play_arrow_rounded),
               onPressed: onPlayAll,
             ),

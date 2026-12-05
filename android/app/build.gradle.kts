@@ -36,9 +36,6 @@ android {
         create("standard") {
             dimension = "distribution"
         }
-        create("fdroid") {
-            dimension = "distribution"
-        }
     }
 
     signingConfigs {

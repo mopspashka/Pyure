@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/mini_player.dart';
@@ -24,6 +24,7 @@ class AlbumDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final tracksAsync = ref.watch(albumTracksProvider(album.key));
     final playback = ref.watch(
       playerProvider.select(
@@ -68,7 +69,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                               child: CircularProgressIndicator(),
                             ),
                             error: (error, _) => Center(
-                              child: Text('Ошибка загрузки треков: $error'),
+                              child: Text(s.tracksLoadError(error)),
                             ),
                             data: (tracks) {
                               return SmoothScrollArea(
@@ -175,7 +176,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                                       hasScrollBody: false,
                                       child: Center(
                                         child: Text(
-                                          'В этом альбоме нет треков',
+                                          s.albumEmpty,
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
                                                 color: pyure.subtleText,
@@ -279,6 +280,7 @@ class _AlbumHeaderMeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
 
     return Column(
       crossAxisAlignment: centered
@@ -296,7 +298,7 @@ class _AlbumHeaderMeta extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '${album.artist} • ${formatTrackCount(trackCount)}',
+          '${album.artist} • ${s.trackCount(trackCount)}',
           style: theme.textTheme.bodyMedium?.copyWith(color: pyure.subtleText),
           textAlign: centered ? TextAlign.center : TextAlign.start,
         ),
@@ -309,11 +311,11 @@ class _AlbumHeaderMeta extends StatelessWidget {
             FilledButton.icon(
               onPressed: onPlayAll,
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Слушать'),
+              label: Text(s.play),
             ),
             if (onAddToPlaylist != null)
               IconButton.outlined(
-                tooltip: 'Добавить альбом в плейлист',
+                tooltip: s.addAlbumToPlaylist,
                 onPressed: onAddToPlaylist,
                 icon: const Icon(Icons.playlist_add_rounded),
               ),

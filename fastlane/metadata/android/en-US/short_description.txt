@@ -1,1 +1,0 @@
-Offline Hi-Res music player (FLAC, ALAC, DSD, CUE) on libmpv with Gapless

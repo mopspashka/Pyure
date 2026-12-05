@@ -46,7 +46,7 @@ final libraryScannerProvider = Provider<LibraryScannerService>((ref) {
 @immutable
 class LibraryState {
   const LibraryState({
-    this.selectedFolder,
+    this.selectedFolders = const [],
     this.tracks = const [],
     this.albums = const [],
     this.sortOrder = TrackSortOrder.title,
@@ -59,7 +59,9 @@ class LibraryState {
     this.errorMessage,
   });
 
-  final MusicFolderRef? selectedFolder;
+  final List<MusicFolderRef> selectedFolders;
+  MusicFolderRef? get selectedFolder =>
+      selectedFolders.isEmpty ? null : selectedFolders.first;
   final List<Track> tracks;
   final List<Album> albums;
   final TrackSortOrder sortOrder;
@@ -74,8 +76,8 @@ class LibraryState {
   double? get scanFraction => scanTotal > 0 ? scanProcessed / scanTotal : null;
 
   LibraryState copyWith({
-    MusicFolderRef? selectedFolder,
-    bool clearFolder = false,
+    List<MusicFolderRef>? selectedFolders,
+    bool clearFolders = false,
     List<Track>? tracks,
     List<Album>? albums,
     TrackSortOrder? sortOrder,
@@ -89,9 +91,9 @@ class LibraryState {
     bool clearError = false,
   }) {
     return LibraryState(
-      selectedFolder: clearFolder
-          ? null
-          : (selectedFolder ?? this.selectedFolder),
+      selectedFolders: clearFolders
+          ? const []
+          : (selectedFolders ?? this.selectedFolders),
       tracks: tracks ?? this.tracks,
       albums: albums ?? this.albums,
       sortOrder: sortOrder ?? this.sortOrder,
@@ -110,14 +112,14 @@ class LibraryNotifier extends Notifier<LibraryState> {
   @override
   LibraryState build() {
     final prefs = ref.watch(appPreferencesProvider);
-    final initialFolder = prefs.getSelectedFolder();
+    final initialFolders = prefs.getSelectedFolders();
     final initialSort = prefs.getTrackSortOrder();
     final initialAlbumSort = prefs.getAlbumSortOrder();
 
     Future.microtask(_loadCachedLibrary);
 
     return LibraryState(
-      selectedFolder: initialFolder,
+      selectedFolders: initialFolders,
       sortOrder: initialSort,
       albumSortOrder: initialAlbumSort,
     );
@@ -146,7 +148,11 @@ class LibraryNotifier extends Notifier<LibraryState> {
     }
   }
 
-  Future<void> pickFolderAndScan() async {
+  /// Добавляет корневую папку с музыкой (или заменяет, если список был пуст)
+  /// и запускает сканирование всей библиотеки.
+  Future<void> pickFolderAndScan() => addFolderAndScan();
+
+  Future<void> addFolderAndScan() async {
     if (state.isScanning) return;
     final storage = ref.read(musicStorageSourceProvider);
 
@@ -154,11 +160,13 @@ class LibraryNotifier extends Notifier<LibraryState> {
       final folder = await storage.pickMusicFolder();
       if (folder == null || !ref.mounted) return;
 
-      await ref.read(appPreferencesProvider).setSelectedFolder(folder);
+      final updatedFolders = await ref
+          .read(appPreferencesProvider)
+          .addSelectedFolder(folder);
       if (!ref.mounted) return;
 
-      state = state.copyWith(selectedFolder: folder, clearError: true);
-      await _runScan(folder);
+      state = state.copyWith(selectedFolders: updatedFolders, clearError: true);
+      await _runScan(updatedFolders);
     } catch (e) {
       if (!ref.mounted) return;
       final hint = defaultTargetPlatform == TargetPlatform.android
@@ -170,29 +178,72 @@ class LibraryNotifier extends Notifier<LibraryState> {
     }
   }
 
+  /// Удаляет одну из корневых папок и очищает её треки из локальной БД.
+  Future<void> removeFolder(String folderUri) async {
+    if (state.isScanning) return;
+    final updatedFolders = await ref
+        .read(appPreferencesProvider)
+        .removeSelectedFolder(folderUri);
+    final db = ref.read(appDatabaseProvider);
+    if (updatedFolders.isEmpty) {
+      await db.deleteAllTracks();
+    } else {
+      await db.deleteTracksForFolder(folderUri);
+    }
+    final tracks = await db.getAllTracks(sortOrder: state.sortOrder);
+    if (!ref.mounted) return;
+
+    state = state.copyWith(
+      selectedFolders: updatedFolders,
+      tracks: tracks,
+      albums: MetadataFallbackResolver.aggregateAlbums(
+        tracks,
+        sortOrder: state.albumSortOrder,
+      ),
+      clearError: true,
+    );
+  }
+
   Future<void> rescanLibrary() async {
     if (state.isScanning) return;
-    final folder = state.selectedFolder;
-    if (folder == null) {
-      await pickFolderAndScan();
+    final folders = state.selectedFolders;
+    if (folders.isEmpty) {
+      await addFolderAndScan();
       return;
     }
 
     final storage = ref.read(musicStorageSourceProvider);
-    final hasAccess = await storage.hasPersistedAccess(folder);
-    if (!ref.mounted) return;
+    final accessible = <MusicFolderRef>[];
+    final inaccessibleNames = <String>[];
+    for (final folder in folders) {
+      final hasAccess = await storage.hasPersistedAccess(folder);
+      if (!ref.mounted) return;
+      if (hasAccess) {
+        accessible.add(folder);
+      } else {
+        inaccessibleNames.add(folder.displayName);
+      }
+    }
 
-    if (!hasAccess) {
+    if (accessible.isEmpty) {
       state = state.copyWith(
-        errorMessage: 'Доступ к папке утрачен. Выберите папку заново.',
+        errorMessage:
+            'Доступ к папке утрачен (${inaccessibleNames.join(', ')}). Выберите папку заново.',
       );
       return;
     }
 
-    await _runScan(folder);
+    await _runScan(accessible);
+    if (!ref.mounted) return;
+    if (inaccessibleNames.isNotEmpty) {
+      state = state.copyWith(
+        errorMessage:
+            'Нет доступа к папкам: ${inaccessibleNames.join(', ')}. Выберите их заново.',
+      );
+    }
   }
 
-  Future<void> _runScan(MusicFolderRef folder) async {
+  Future<void> _runScan(List<MusicFolderRef> folders) async {
     state = state.copyWith(
       isScanning: true,
       scanProcessed: 0,
@@ -202,14 +253,17 @@ class LibraryNotifier extends Notifier<LibraryState> {
     );
 
     final scanGuard = ref.read(backgroundScanGuardProvider);
-    await scanGuard.startScan(folderName: folder.displayName);
+    final guardLabel = folders.length == 1
+        ? folders.first.displayName
+        : '${folders.first.displayName} (+${folders.length - 1})';
+    await scanGuard.startScan(folderName: guardLabel);
     var lastGuardNotifyMs = 0;
     var lastKnownTotal = 0;
 
     try {
       final scanner = ref.read(libraryScannerProvider);
-      await scanner.scanFolder(
-        folder,
+      await scanner.scanFolders(
+        folders,
         onProgress: (progress) {
           if (!ref.mounted) return;
           state = state.copyWith(

@@ -46,7 +46,7 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 
 ### Features
 
-- Scans your selected folder and subfolders, parses **`.cue` sheets** (`UTF-8`, `UTF-16`, `Windows-1251`) to split single-file images into virtual tracks, and caches your library in SQLite.
+- Scans your selected music folders and subfolders (multiple root folders supported), parses **`.cue` sheets** (`UTF-8`, `UTF-16`, `Windows-1251`) to split single-file images into virtual tracks, and caches your library in SQLite.
 - Reads tags and album art (`ID3`, `Vorbis`, `MP4`, `FLAC`, `RIFF`, `APEv2`, `DSF`, or adjacent `cover.jpg` / `folder.jpg`). Falls back to parsing filenames (`Artist - Track`) and parent folder names for albums when tags are missing.
 - **Folders** tab for hierarchical directory browsing (on Android SAF and desktop), plus sorting albums by artist/title (`A–Z` before Cyrillic `А–Я`) and tracks by title, album, or date added.
 - **Playlists + M3U/M3U8**: local SQLite playlists with drag reordering, album/folder quick-add, and `.m3u`/`.m3u8` import & export.
@@ -55,6 +55,7 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 - Dedicated **Online** tab where you can save favorite tracks found online, stream them with artwork, and remove them anytime.
 - Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
 - On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.
+- **Interface languages**: instant switching between **Russian**, **English**, and **Norwegian (Bokmål)** with system locale auto-detection.
 - Built-in in-app updates with **SHA-256 checksum verification** (`SHA256SUMS.txt`) on Android (APK), Windows (silent setup or **Portable** ZIP via `portable` marker / `pyure_data`), and Linux.
 
 ### Installation
@@ -128,7 +129,7 @@ Licensed under the [MIT License](LICENSE).
 
 ### Что умеет
 
-- Сканирует выбранную папку и подпапки, разбирает **`.cue`-листы** (`UTF-8`, `UTF-16`, `Windows-1251`) для разбивки цельных альбомов-образов на виртуальные треки и сохраняет локальную библиотеку в SQLite.
+- Сканирует выбранные папки с музыкой и подпапки (поддерживается сразу несколько корневых папок), разбирает **`.cue`-листы** (`UTF-8`, `UTF-16`, `Windows-1251`) для разбивки цельных альбомов-образов на виртуальные треки и сохраняет локальную библиотеку в SQLite.
 - Читает метаданные и обложки (встроенные ID3/Vorbis/MP4/FLAC/RIFF/APEv2/DSF или `cover.jpg` / `folder.jpg` рядом). Если теги пустые, берёт исполнителя и название из имени файла (`Исполнитель - Трек`), а альбом — из имени папки.
 - **Вкладка «Папки»** для древовидной навигации по реальным папкам и подпапкам коллекции (через Android SAF и на ПК), плюс сортировка альбомов по исполнителю и названию (сначала латиница A–Z, затем кириллица А–Я) и треков по названию, альбому или дате добавления.
 - **Локальные плейлисты + M3U/M3U8**: хранение в SQLite с изменением порядка перетаскиванием, быстрым добавлением треков, альбомов и папок, а также импортом и экспортом `.m3u` / `.m3u8`.
@@ -137,6 +138,7 @@ Licensed under the [MIT License](LICENSE).
 - Отдельная вкладка **«Онлайн»**, куда можно добавлять понравившиеся треки из онлайн-поиска, слушать их потоково с обложками и при необходимости удалять.
 - Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
 - На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
+- **Переключение языка интерфейса**: мгновенная смена языка (**Русский**, **English**, **Norsk Bokmål**) с автоопределением по системе.
 - Поддерживает обновление прямо внутри приложения с проверкой **SHA-256** (`SHA256SUMS.txt`) на Android (APK), Windows (тихий установщик или **Portable** ZIP с маркером `portable` и локальной папкой `pyure_data`) и подбор пакета на Linux.
 
 ### Установка

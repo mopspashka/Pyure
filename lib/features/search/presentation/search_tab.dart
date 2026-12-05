@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/search_by_mode.dart';
 import '../../../core/models/track.dart';
@@ -33,8 +34,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   late final TextEditingController _onlineController;
   Timer? _onlineDebounce;
 
-  static const List<({String label, String query})> _quickTags = [
-    (label: 'Популярное', query: ''),
+  static const List<({String? label, String query})> _quickTags = [
+    (label: null, query: ''),
     (label: 'Metal', query: 'metal'),
     (label: 'Rock', query: 'rock'),
     (label: 'Punk', query: 'punk'),
@@ -95,14 +96,15 @@ class _SearchTabState extends ConsumerState<SearchTab> {
         .read(onlineLibraryProvider.notifier)
         .toggleOnlineResult(item);
     if (!mounted) return;
+    final s = AppStrings.of(context);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
             added
-                ? 'Добавлено во вкладку «Онлайн»: ${item.title}'
-                : 'Удалено из «Онлайн»: ${item.title}',
+                ? s.addedToOnlineSnack(item.title)
+                : s.removedFromOnlineSnack(item.title),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -121,6 +123,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final scope = ref.watch(searchScopeProvider);
     final searchBy = ref.watch(searchByModeProvider);
     final playback = ref.watch(
@@ -145,7 +148,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                   Row(
                     children: [
                       Text(
-                        'Поиск',
+                        s.searchTitle,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -153,16 +156,18 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       const Spacer(),
                       SegmentedButton<SearchScope>(
                         showSelectedIcon: false,
-                        segments: const [
+                        segments: [
                           ButtonSegment<SearchScope>(
                             value: SearchScope.offline,
-                            label: Text('Оффлайн'),
-                            icon: Icon(Icons.folder_outlined, size: 17),
+                            label: Text(
+                              s.searchScopeLabel(SearchScope.offline),
+                            ),
+                            icon: const Icon(Icons.folder_outlined, size: 17),
                           ),
                           ButtonSegment<SearchScope>(
                             value: SearchScope.online,
-                            label: Text('Онлайн'),
-                            icon: Icon(Icons.public_rounded, size: 17),
+                            label: Text(s.searchScopeLabel(SearchScope.online)),
+                            icon: const Icon(Icons.public_rounded, size: 17),
                           ),
                         ],
                         selected: <SearchScope>{scope},
@@ -205,7 +210,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           Icons.person_outline_rounded,
                           size: 16,
                         ),
-                        label: const Text('По исполнителю'),
+                        label: Text(s.searchByArtist),
                         selected: searchBy == SearchByMode.artist,
                         onSelected: (_) {
                           ref
@@ -219,7 +224,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       ),
                       FilterChip(
                         avatar: const Icon(Icons.title_rounded, size: 16),
-                        label: const Text('По названию'),
+                        label: Text(s.searchByTitle),
                         selected: searchBy == SearchByMode.title,
                         onSelected: (_) {
                           ref.read(searchByModeProvider.notifier).toggleTitle();
@@ -296,6 +301,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     required SearchByMode searchBy,
     required ({String? uri, bool isPlaying}) playback,
   }) {
+    final s = AppStrings.of(context);
     final query = ref.watch(searchQueryProvider);
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
@@ -311,7 +317,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Мгновенный оффлайн-поиск',
+              s.offlineSearchEmptyTitle,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -319,7 +325,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Ищите треки и альбомы по исполнителю или названию в любом регистре',
+              s.offlineSearchEmptySubtitle,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: pyure.subtleText,
               ),
@@ -356,7 +362,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
     return searchTracksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(child: Text('Ошибка поиска: $err')),
+      error: (err, _) => Center(child: Text(s.searchError(err))),
       data: (tracks) {
         if (matchingAlbums.isEmpty && tracks.isEmpty) {
           return _centeredScrollableBody(
@@ -371,7 +377,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Ничего не найдено по запросу «$trimmed»',
+                  s.nothingFoundForQuery(trimmed),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -397,7 +403,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       children: [
                         if (matchingAlbums.isNotEmpty) ...[
                           Text(
-                            'Альбомы (${matchingAlbums.length})',
+                            s.albumsCountHeader(matchingAlbums.length),
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: pyure.subtleText,
                               fontWeight: FontWeight.w600,
@@ -442,9 +448,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                             Text(
-                                              formatTrackCount(
-                                                album.trackCount,
-                                              ),
+                                              s.trackCount(album.trackCount),
                                               style: theme.textTheme.labelSmall
                                                   ?.copyWith(
                                                     color: pyure.subtleText,
@@ -464,7 +468,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         ],
                         if (tracks.isNotEmpty) ...[
                           Text(
-                            'Треки (${tracks.length})',
+                            s.tracksCountHeader(tracks.length),
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: pyure.subtleText,
                               fontWeight: FontWeight.w600,
@@ -516,6 +520,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     required double hPad,
     required ({String? uri, bool isPlaying}) playback,
   }) {
+    final s = AppStrings.of(context);
     final onlineSearch = ref.watch(onlineSearchProvider);
     final savedUrls = ref.watch(
       onlineLibraryProvider.select((s) => s.savedUrls),
@@ -536,7 +541,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Поиск по 10 открытым музыкальным площадкам',
+                s.onlineSearchHeroTitle,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -544,7 +549,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, SomaFM и iTunes (30с).',
+                s.onlineSearchHeroSubtitle,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: pyure.subtleText,
                   height: 1.4,
@@ -559,7 +564,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 children: [
                   for (final tag in _quickTags)
                     ActionChip(
-                      label: Text(tag.label),
+                      label: Text(tag.label ?? s.quickTagPopular),
                       onPressed: () => _submitOnlineSearch(tag.query),
                     ),
                 ],
@@ -573,12 +578,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     if (onlineSearch.isSearching) {
       return _centeredScrollableBody(
         hPad: hPad,
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Ищем на бесплатных площадках...'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 12),
+            Text(s.searchingOnline),
           ],
         ),
       );
@@ -604,7 +609,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             const SizedBox(height: 14),
             FilledButton.tonal(
               onPressed: () => _submitOnlineSearch(),
-              child: const Text('Повторить'),
+              child: Text(s.retry),
             ),
           ],
         ),
@@ -616,7 +621,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       return _centeredScrollableBody(
         hPad: hPad,
         child: Text(
-          'Ничего не найдено на выбранных площадках',
+          s.nothingFoundOnline,
           style: theme.textTheme.titleMedium?.copyWith(
             color: pyure.subtleText,
           ),
@@ -657,9 +662,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         .read(playerProvider.notifier)
                         .playQueue(queueTracks, initialIndex: i),
                     trailing: IconButton(
-                      tooltip: isSaved
-                          ? 'Удалить из «Онлайн»'
-                          : 'Добавить в «Онлайн»',
+                      tooltip: isSaved ? s.removeFromOnline : s.addToOnline,
                       icon: Icon(
                         isSaved
                             ? Icons.check_circle_rounded
@@ -697,10 +700,11 @@ class _OfflineSearchInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final hint = switch (searchBy) {
-      SearchByMode.artist => 'Исполнитель альбома или трека...',
-      SearchByMode.title => 'Название альбома или трека...',
-      SearchByMode.all => 'Трек, исполнителя или альбом...',
+      SearchByMode.artist => s.offlineHintArtist,
+      SearchByMode.title => s.offlineHintTitle,
+      SearchByMode.all => s.offlineHintAll,
     };
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
@@ -714,7 +718,7 @@ class _OfflineSearchInput extends StatelessWidget {
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: value.text.isNotEmpty
                 ? IconButton(
-                    tooltip: 'Очистить',
+                    tooltip: s.clear,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: onClear,
                   )
@@ -743,10 +747,11 @@ class _OnlineSearchInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final hint = switch (searchBy) {
-      SearchByMode.artist => 'Исполнитель на 10 открытых площадках...',
-      SearchByMode.title => 'Название трека или альбома онлайн...',
-      SearchByMode.all => 'Трек, группа или радио (10 площадок)...',
+      SearchByMode.artist => s.onlineHintArtist,
+      SearchByMode.title => s.onlineHintTitle,
+      SearchByMode.all => s.onlineHintAll,
     };
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
@@ -764,12 +769,12 @@ class _OnlineSearchInput extends StatelessWidget {
               children: [
                 if (value.text.isNotEmpty)
                   IconButton(
-                    tooltip: 'Очистить',
+                    tooltip: s.clear,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: onClear,
                   ),
                 IconButton(
-                  tooltip: 'Найти онлайн',
+                  tooltip: s.searchOnlineTooltip,
                   icon: const Icon(Icons.search_rounded),
                   onPressed: onSubmitted,
                 ),
@@ -787,8 +792,9 @@ class _PlatformChipsBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
     final selectedPlatform = ref.watch(
-      onlineSearchProvider.select((s) => s.selectedPlatform),
+      onlineSearchProvider.select((st) => st.selectedPlatform),
     );
 
     return SingleChildScrollView(
@@ -797,7 +803,7 @@ class _PlatformChipsBar extends ConsumerWidget {
         children: [
           for (final platform in OnlineMusicPlatform.values) ...[
             ChoiceChip(
-              label: Text(platform.labelRu),
+              label: Text(s.onlinePlatformLabel(platform)),
               selected: selectedPlatform == platform,
               onSelected: (_) =>
                   ref.read(onlineSearchProvider.notifier).setPlatform(platform),

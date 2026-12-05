@@ -285,7 +285,7 @@ FILE "AlbumImage.wav" WAVE
 
   group('ReplayGain, Аудиовыход, Gapless, CUE-воспроизведение и Таймер сна', () {
     test('PlayerNotifier управляет ReplayGain, устройством вывода, gapless и таймером сна', () async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
       final sp = await SharedPreferences.getInstance();
       final backend = _FakePlaybackBackend();
 
@@ -382,7 +382,7 @@ FILE "AlbumImage.wav" WAVE
     });
 
     test('PlayerNotifier бесшовно переключает смежные CUE-треки внутри одного файла', () async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
       final sp = await SharedPreferences.getInstance();
       final backend = _FakePlaybackBackend();
 
@@ -634,7 +634,7 @@ FILE "AlbumImage.wav" WAVE
     testWidgets('UI вкладок Папки, Плейлисты и Настройки работают корректно', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
       final sp = await SharedPreferences.getInstance();
       const tracks = [
         Track(
@@ -755,7 +755,7 @@ FILE "AlbumImage.wav" WAVE
       expect(updateState.phase, AppUpdatePhase.idle);
       expect(spyService.fetchCalled, isFalse);
 
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
       final sp = await SharedPreferences.getInstance();
       final db = _FakeAppDatabase(const []);
       final backend = _FakePlaybackBackend();
@@ -790,7 +790,8 @@ FILE "AlbumImage.wav" WAVE
       await tester.tap(find.byTooltip('Настройки'));
       await tester.pumpAndSettle();
       expect(find.text('Обновления'), findsNothing);
-      expect(find.textContaining('F-Droid'), findsOneWidget);
+      expect(find.textContaining('SHA-256'), findsNothing);
+      expect(find.textContaining('M3U8'), findsOneWidget);
     });
   });
 }
@@ -834,6 +835,23 @@ class _FakeAppDatabase implements AppDatabase {
 
   @override
   Future<void> close() async {}
+
+  @override
+  Future<void> syncFoldersTracks({
+    required Set<String> folderUris,
+    required List<Track> updatedOrNewTracks,
+    required Set<String> activeSourceUris,
+  }) async {}
+
+  @override
+  Future<void> deleteTracksForFolder(String folderUri) async {
+    tracks.removeWhere((t) => t.folderUri == folderUri);
+  }
+
+  @override
+  Future<void> deleteAllTracks() async {
+    tracks.clear();
+  }
 
   @override
   Future<Track?> findTrackByIdOrUri({int? id, String? sourceUri}) async {

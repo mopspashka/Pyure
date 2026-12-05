@@ -1,0 +1,219 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pyure/core/l10n/app_strings.dart';
+import 'package:pyure/core/models/track.dart';
+import 'package:pyure/core/platform/music_source.dart';
+import 'package:pyure/core/platform/portable_storage.dart';
+import 'package:pyure/core/preferences/app_preferences.dart';
+import 'package:pyure/features/library/data/folder_tree.dart';
+import 'package:pyure/features/navigation/presentation/navigation_provider.dart';
+
+class _InMemoryStore implements KeyValueStore {
+  final Map<String, Object> _data = {};
+
+  @override
+  bool? getBool(String key) => _data[key] as bool?;
+
+  @override
+  double? getDouble(String key) => _data[key] as double?;
+
+  @override
+  int? getInt(String key) => _data[key] as int?;
+
+  @override
+  String? getString(String key) => _data[key] as String?;
+
+  @override
+  Future<bool> remove(String key) async {
+    _data.remove(key);
+    return true;
+  }
+
+  @override
+  Future<bool> setBool(String key, bool value) async {
+    _data[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setDouble(String key, double value) async {
+    _data[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setInt(String key, int value) async {
+    _data[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    _data[key] = value;
+    return true;
+  }
+}
+
+Track _track({
+  required int id,
+  required String title,
+  required String folderUri,
+  required String relativeFolderPath,
+}) {
+  return Track(
+    id: id,
+    title: title,
+    artist: 'Artist',
+    album: 'Album',
+    albumKey: 'album:album',
+    sourceUri: '$folderUri/$relativeFolderPath/$title.flac',
+    folderUri: folderUri,
+    parentFolderName: relativeFolderPath.isEmpty
+        ? 'Root'
+        : relativeFolderPath.split('/').last,
+    relativeFolderPath: relativeFolderPath,
+    durationMs: 180000,
+    addedAtEpochMs: id * 1000,
+    fileSizeBytes: 1024,
+    lastModifiedMs: 1000,
+  );
+}
+
+void main() {
+  group('v0.2.2 Multi-folder preferences', () {
+    test('migrates legacy single folder keys cleanly', () async {
+      final store = _InMemoryStore();
+      await store.setString('selected_folder_uri', 'C:/Music');
+      await store.setString('selected_folder_name', 'Music');
+      await store.setBool('selected_folder_is_saf', false);
+
+      final prefs = AppPreferences.fromStore(store);
+      final folders = prefs.getSelectedFolders();
+
+      expect(folders.length, 1);
+      expect(folders.first.uri, 'C:/Music');
+      expect(folders.first.displayName, 'Music');
+      expect(prefs.getSelectedFolder()?.uri, 'C:/Music');
+    });
+
+    test('adds, deduplicates, and removes multiple root folders', () async {
+      final prefs = AppPreferences.fromStore(_InMemoryStore());
+
+      const f1 = MusicFolderRef(
+        uri: 'C:/Music',
+        displayName: 'Music',
+        isSafTree: false,
+      );
+      const f2 = MusicFolderRef(
+        uri: 'D:/Lossless',
+        displayName: 'Lossless',
+        isSafTree: false,
+      );
+
+      await prefs.addSelectedFolder(f1);
+      await prefs.addSelectedFolder(f2);
+      await prefs.addSelectedFolder(f1); // duplicate ignored
+
+      expect(prefs.getSelectedFolders().map((f) => f.uri).toList(), [
+        'C:/Music',
+        'D:/Lossless',
+      ]);
+
+      await prefs.removeSelectedFolder('C:/Music');
+      expect(prefs.getSelectedFolders().map((f) => f.uri).toList(), [
+        'D:/Lossless',
+      ]);
+      expect(prefs.getSelectedFolder()?.uri, 'D:/Lossless');
+
+      await prefs.removeSelectedFolder('D:/Lossless');
+      expect(prefs.getSelectedFolders(), isEmpty);
+      expect(prefs.getSelectedFolder(), isNull);
+    });
+  });
+
+  group('v0.2.2 Multi-folder tree builder', () {
+    test('groups tracks under each root folder when multiple roots exist', () {
+      const root1 = MusicFolderRef(
+        uri: 'C:/Music',
+        displayName: 'Music',
+        isSafTree: false,
+      );
+      const root2 = MusicFolderRef(
+        uri: 'D:/Music',
+        displayName: 'Music',
+        isSafTree: false,
+      );
+
+      final tracks = [
+        _track(
+          id: 1,
+          title: 'Song A',
+          folderUri: root1.uri,
+          relativeFolderPath: 'Rock/Album1',
+        ),
+        _track(
+          id: 2,
+          title: 'Song B',
+          folderUri: root2.uri,
+          relativeFolderPath: 'Jazz',
+        ),
+      ];
+
+      final tree = LibraryFolderTreeBuilder.build(
+        tracks: tracks,
+        rootName: 'Library',
+        rootFolders: const [root1, root2],
+      );
+
+      expect(tree.subfolders.map((n) => n.name).toList(), [
+        'Music',
+        'Music (2)',
+      ]);
+      expect(tree.subfolders[0].totalTrackCount, 1);
+      expect(tree.subfolders[1].totalTrackCount, 1);
+
+      final resolved = LibraryFolderTreeBuilder.resolveNode(
+        tree,
+        'Music/Rock/Album1',
+      );
+      expect(resolved.directTracks.map((t) => t.title).toList(), ['Song A']);
+    });
+  });
+
+  group('v0.2.2 Localization (RU / EN / Norsk Bokmål)', () {
+    test('resolves system locales and persists language preference', () async {
+      expect(AppLanguage.resolveSystem(const Locale('ru')), AppLanguage.ru);
+      expect(AppLanguage.resolveSystem(const Locale('nb')), AppLanguage.nb);
+      expect(AppLanguage.resolveSystem(const Locale('no')), AppLanguage.nb);
+      expect(AppLanguage.resolveSystem(const Locale('nn')), AppLanguage.nb);
+      expect(AppLanguage.resolveSystem(const Locale('en')), AppLanguage.en);
+      expect(AppLanguage.resolveSystem(const Locale('de')), AppLanguage.en);
+
+      final prefs = AppPreferences.fromStore(_InMemoryStore());
+      expect(prefs.getAppLanguageCode(), isNull);
+      await prefs.setAppLanguageCode(AppLanguage.nb.code);
+      expect(AppLanguage.fromCode(prefs.getAppLanguageCode()), AppLanguage.nb);
+    });
+
+    test('provides distinct labels and pluralization for RU, EN, NB', () {
+      const ru = AppStrings(AppLanguage.ru);
+      const en = AppStrings(AppLanguage.en);
+      const nb = AppStrings(AppLanguage.nb);
+
+      expect(ru.tabLabel(AppTab.playlists), 'Плейлисты');
+      expect(en.tabLabel(AppTab.playlists), 'Playlists');
+      expect(nb.tabLabel(AppTab.playlists), 'Spillelister');
+
+      expect(ru.trackCount(1), '1 трек');
+      expect(ru.trackCount(3), '3 трека');
+      expect(ru.trackCount(5), '5 треков');
+      expect(en.trackCount(1), '1 track');
+      expect(en.trackCount(5), '5 tracks');
+      expect(nb.trackCount(1), '1 spor');
+      expect(nb.trackCount(5), '5 spor');
+
+      expect(nb.settings, 'Innstillinger');
+      expect(nb.musicFoldersSection, 'Musikkmapper');
+    });
+  });
+}

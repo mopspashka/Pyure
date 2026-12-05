@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/track.dart';
-import '../../../core/utils/formatters.dart';
 import 'name_prompt_dialog.dart';
 import 'playlists_provider.dart';
 
@@ -28,10 +28,11 @@ class _PlaylistPickerSheet extends ConsumerWidget {
   final List<Track> tracks;
 
   Future<void> _createAndAdd(BuildContext context, WidgetRef ref) async {
+    final s = AppStrings.of(context);
     final name = await showPlaylistNameDialog(
       context,
-      title: 'Новый плейлист',
-      confirmLabel: 'Создать',
+      title: s.newPlaylist,
+      confirmLabel: s.create,
     );
     if (name == null || name.trim().isEmpty || !context.mounted) return;
 
@@ -44,9 +45,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Создан плейлист «${created.name}» (${formatTrackCount(tracks.length)})',
-          ),
+          content: Text(s.createdPlaylistSnack(created.name, tracks.length)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -56,6 +55,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final state = ref.watch(playlistsProvider);
 
     return ConstrainedBox(
@@ -73,7 +73,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Добавить в плейлист',
+                        s.addToPlaylist,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -82,7 +82,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
                       Text(
                         tracks.length == 1
                             ? tracks.first.title
-                            : formatTrackCount(tracks.length),
+                            : s.trackCount(tracks.length),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: pyure.subtleText,
                         ),
@@ -95,7 +95,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
                 FilledButton.tonalIcon(
                   onPressed: () => _createAndAdd(context, ref),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Новый'),
+                  label: Text(s.newShort),
                 ),
               ],
             ),
@@ -110,7 +110,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 28),
                 child: Text(
-                  'Пока нет плейлистов — создайте первый кнопкой «Новый».',
+                  s.noPlaylistsPickerHint,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: pyure.subtleText,
                   ),
@@ -132,7 +132,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        formatTrackCount(pl.trackCount),
+                        s.trackCount(pl.trackCount),
                         style: TextStyle(color: pyure.subtleText),
                       ),
                       onTap: () async {
@@ -146,7 +146,7 @@ class _PlaylistPickerSheet extends ConsumerWidget {
                           ..showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Добавлено в «${pl.name}»: ${formatTrackCount(tracks.length)}',
+                                s.addedToPlaylistSnack(pl.name, tracks.length),
                               ),
                               duration: const Duration(seconds: 2),
                             ),
