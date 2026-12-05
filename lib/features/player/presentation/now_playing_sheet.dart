@@ -306,19 +306,10 @@ class NowPlayingSheet extends ConsumerWidget {
                               const SizedBox(height: 20),
                               const _SeekSliderSection(),
                               const SizedBox(height: 16),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xCC0C0C0D),
-                                  border: Border.all(color: pyure.cardBorder),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceEvenly,
-                                  children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                children: [
                                   if (isRemoteHttpSource(track.sourceUri))
                                     Consumer(
                                       builder: (context, ref, _) {
@@ -350,10 +341,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                             isSaved
                                                 ? Icons.cloud_done_rounded
                                                 : Icons.cloud_download_outlined,
-                                            color: isSaved
-                                                ? theme.colorScheme.primary
-                                                : theme.colorScheme.primary
-                                                      .withValues(alpha: 0.72),
+                                            color: Colors.white,
                                           ),
                                         );
                                       },
@@ -394,15 +382,15 @@ class NowPlayingSheet extends ConsumerWidget {
                                         );
                                       },
                                       iconSize: 26,
-                                      icon: Icon(
+                                      icon: const Icon(
                                         Icons.album_rounded,
-                                        color: theme.colorScheme.primary
-                                            .withValues(alpha: 0.88),
+                                        color: Colors.white,
                                       ),
                                     ),
                                   IconButton(
                                     tooltip: s.previousTrack,
                                     iconSize: 34,
+                                    color: Colors.white,
                                     onPressed: () => ref
                                         .read(playerProvider.notifier)
                                         .previous(),
@@ -413,34 +401,36 @@ class NowPlayingSheet extends ConsumerWidget {
                                   SizedBox(
                                     width: 68,
                                     height: 68,
-                                    child: IconButton.filled(
+                                    child: IconButton(
                                       tooltip: snap.isPlaying
                                           ? s.pauseTooltip
                                           : s.playTooltip,
-                                      iconSize: 36,
+                                      iconSize: 44,
+                                      color: Colors.white,
                                       onPressed: () => ref
                                           .read(playerProvider.notifier)
                                           .togglePlayPause(),
                                       icon: snap.isLoading
-                                          ? SizedBox(
-                                              width: 26,
-                                              height: 26,
+                                          ? const SizedBox(
+                                              width: 28,
+                                              height: 28,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2.5,
-                                                color:
-                                                    theme.colorScheme.onPrimary,
+                                                color: Colors.white,
                                               ),
                                             )
                                           : Icon(
                                               snap.isPlaying
                                                   ? Icons.pause_rounded
                                                   : Icons.play_arrow_rounded,
+                                              color: Colors.white,
                                             ),
                                     ),
                                   ),
                                   IconButton(
                                     tooltip: s.nextTrack,
                                     iconSize: 34,
+                                    color: Colors.white,
                                     onPressed: () => ref
                                         .read(playerProvider.notifier)
                                         .next(),
@@ -458,12 +448,13 @@ class NowPlayingSheet extends ConsumerWidget {
                                       color:
                                           snap.repeatMode !=
                                               PlaybackRepeatMode.off
-                                          ? theme.colorScheme.primary
-                                          : pyure.subtleText,
+                                          ? Colors.white
+                                          : Colors.white.withValues(
+                                              alpha: 0.72,
+                                            ),
                                     ),
                                   ),
-                                  ],
-                                ),
+                                ],
                               ),
                               const SizedBox(height: 18),
                               Row(
