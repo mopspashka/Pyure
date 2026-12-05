@@ -248,10 +248,10 @@ void main() {
       expect(prefs.getScrollOffset('albums'), 420.5);
     });
 
-    test('SemVer treats 2.3 as newer than 0.2.2 and detects same-version hotfixes', () {
-      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.3.0');
+    test('SemVer treats 2.4 as newer than 2.3 and detects same-version hotfixes', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.4.0');
+      expect(SemVer.isNewer('v2.4', '2.3'), isTrue);
       expect(SemVer.isNewer('v2.3', '0.2.2'), isTrue);
-      expect(SemVer.isNewer('v2.3', '2.2'), isTrue);
 
       final hotfixRelease = AppReleaseInfo.fromGitHubJson({
         'tag_name': 'v2.3',
