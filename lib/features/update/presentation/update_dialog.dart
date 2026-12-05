@@ -94,7 +94,6 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: pyure.cardBorder),
                 ),
                 child: Row(
@@ -113,7 +112,6 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: pyure.cardBorder),
                 ),
                 child: Column(
@@ -193,10 +191,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  color: theme.colorScheme.primaryContainer,
                   child: Text(s.androidInstallPermissionGuide),
                 ),
               ] else if (state.phase == AppUpdatePhase.downloaded &&

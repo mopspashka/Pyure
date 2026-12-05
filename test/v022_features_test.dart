@@ -5,6 +5,8 @@ import 'package:pyure/core/models/track.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/platform/portable_storage.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
+import 'package:pyure/core/update/app_updater_service.dart';
+import 'package:pyure/core/widgets/alphabet_scrollbar.dart';
 import 'package:pyure/features/library/data/folder_tree.dart';
 import 'package:pyure/features/navigation/presentation/navigation_provider.dart';
 
@@ -200,9 +202,9 @@ void main() {
       const en = AppStrings(AppLanguage.en);
       const nb = AppStrings(AppLanguage.nb);
 
-      expect(ru.tabLabel(AppTab.playlists), 'Плейлисты');
-      expect(en.tabLabel(AppTab.playlists), 'Playlists');
-      expect(nb.tabLabel(AppTab.playlists), 'Spillelister');
+      expect(ru.tabLabel(AppTab.more), 'Ещё');
+      expect(en.tabLabel(AppTab.more), 'More');
+      expect(nb.tabLabel(AppTab.more), 'Mer');
 
       expect(ru.trackCount(1), '1 трек');
       expect(ru.trackCount(3), '3 трека');
@@ -214,6 +216,42 @@ void main() {
 
       expect(nb.settings, 'Innstillinger');
       expect(nb.musicFoldersSection, 'Musikkmapper');
+    });
+  });
+
+  group('v2.3 Alphabet scrollbar, state persistence & SemVer', () {
+    test('builds A-Z / А-Я / # index buckets correctly', () {
+      final entries = buildAlphabetIndex([
+        '1914',
+        'Bathory',
+        'Burzum',
+        'Darkthrone',
+        'Ария',
+        'Ёжик',
+        'Кино',
+      ]);
+      expect(entries.map((e) => e.letter).toList(), ['#', 'B', 'D', 'А', 'Е', 'К']);
+      expect(entries[1].itemIndex, 1);
+      expect(entries[2].itemIndex, 3);
+      expect(entries[3].itemIndex, 4);
+    });
+
+    test('persists last tab and scroll offsets in AppPreferences', () async {
+      final prefs = AppPreferences.fromStore(_InMemoryStore());
+      expect(prefs.getLastTabName(), isNull);
+      expect(prefs.getScrollOffset('albums'), 0.0);
+
+      await prefs.setLastTabName('tracks');
+      await prefs.setScrollOffset('albums', 420.5);
+
+      expect(prefs.getLastTabName(), 'tracks');
+      expect(prefs.getScrollOffset('albums'), 420.5);
+    });
+
+    test('SemVer treats 2.3 as newer than 0.2.2', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.3.0');
+      expect(SemVer.isNewer('v2.3', '0.2.2'), isTrue);
+      expect(SemVer.isNewer('v2.3', '2.2'), isTrue);
     });
   });
 }

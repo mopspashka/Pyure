@@ -92,12 +92,25 @@ class AppStrings {
     return switch (tab) {
       AppTab.albums => _pick('Альбомы', 'Albums', 'Album'),
       AppTab.tracks => _pick('Треки', 'Tracks', 'Spor'),
-      AppTab.folders => _pick('Папки', 'Folders', 'Mapper'),
-      AppTab.playlists => _pick('Плейлисты', 'Playlists', 'Spillelister'),
-      AppTab.online => _pick('Онлайн', 'Online', 'På nett'),
-      AppTab.search => _pick('Поиск', 'Search', 'Søk'),
+      AppTab.more => _pick('Ещё', 'More', 'Mer'),
     };
   }
+
+  String get moreTitle => _pick('Ещё', 'More', 'Mer');
+  String get moreSectionsHeader => _pick('Разделы', 'Sections', 'Seksjoner');
+  String get artistTitle => _pick('Исполнитель', 'Artist', 'Artist');
+  String get viewArtworkFullscreen => _pick(
+    'Открыть обложку во весь экран',
+    'View artwork fullscreen',
+    'Vis omslag i fullskjerm',
+  );
+  String get openArtistTooltip =>
+      _pick('Перейти к исполнителю', 'Go to artist', 'Gå til artist');
+  String get artistNoTracks => _pick(
+    'У этого исполнителя нет треков в библиотеке',
+    'No tracks by this artist in your library',
+    'Ingen spor av denne artisten i biblioteket',
+  );
 
   String searchScopeLabel(SearchScope scope) {
     return switch (scope) {

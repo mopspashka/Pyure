@@ -39,17 +39,17 @@ class TrackTile extends StatelessWidget {
         subtitleOverride ??
         (showAlbum ? '${track.artist} • ${track.album}' : track.artist);
 
-    return InkWell(
+    return RepaintBoundary(
+      child: InkWell(
       onTap: onTap,
       onLongPress: onAddToPlaylist,
       onSecondaryTap: onAddToPlaylist,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.zero,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: isActive
             ? BoxDecoration(
                 color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: theme.colorScheme.primary.withValues(alpha: 0.28),
                 ),
@@ -93,10 +93,7 @@ class TrackTile extends StatelessWidget {
                     Container(
                       width: 46,
                       height: 46,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
+                      color: Colors.black.withValues(alpha: 0.45),
                       child: Icon(
                         isPlaying
                             ? Icons.graphic_eq_rounded
@@ -164,6 +161,7 @@ class TrackTile extends StatelessWidget {
             ],
           ],
         ),
+      ),
       ),
     );
   }

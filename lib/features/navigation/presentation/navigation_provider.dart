@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/models/search_by_mode.dart';
+import '../../library/presentation/library_provider.dart';
 
 /// Режим вкладки поиска: по локальной оффлайн-библиотеке или по онлайн-площадкам.
 enum SearchScope {
@@ -13,7 +16,7 @@ enum SearchScope {
   final String labelRu;
 }
 
-/// Вкладки верхнего уровня в приложении Pyure.
+/// Вкладки верхнего уровня в приложении Pyure (ПК и телефоны).
 enum AppTab {
   albums(
     labelRu: 'Альбомы',
@@ -25,25 +28,10 @@ enum AppTab {
     icon: Icons.music_note_outlined,
     selectedIcon: Icons.music_note_rounded,
   ),
-  folders(
-    labelRu: 'Папки',
-    icon: Icons.folder_outlined,
-    selectedIcon: Icons.folder_rounded,
-  ),
-  playlists(
-    labelRu: 'Плейлисты',
-    icon: Icons.queue_music_outlined,
-    selectedIcon: Icons.queue_music_rounded,
-  ),
-  online(
-    labelRu: 'Онлайн',
-    icon: Icons.cloud_outlined,
-    selectedIcon: Icons.cloud_done_rounded,
-  ),
-  search(
-    labelRu: 'Поиск',
-    icon: Icons.search_rounded,
-    selectedIcon: Icons.search_rounded,
+  more(
+    labelRu: 'Ещё',
+    icon: Icons.grid_view_outlined,
+    selectedIcon: Icons.grid_view_rounded,
   );
 
   const AppTab({
@@ -57,23 +45,73 @@ enum AppTab {
   final IconData selectedIcon;
 }
 
+/// Подразделы внутри вкладки «Ещё».
+enum MoreSection {
+  folders(icon: Icons.folder_outlined),
+  playlists(icon: Icons.queue_music_outlined),
+  online(icon: Icons.cloud_outlined),
+  search(icon: Icons.search_rounded);
+
+  const MoreSection({required this.icon});
+
+  final IconData icon;
+}
+
+class MoreSectionNotifier extends Notifier<MoreSection?> {
+  @override
+  MoreSection? build() => null;
+
+  void open(MoreSection? section) {
+    state = section;
+  }
+
+  void close() {
+    state = null;
+  }
+}
+
+final moreSectionProvider =
+    NotifierProvider<MoreSectionNotifier, MoreSection?>(
+      MoreSectionNotifier.new,
+    );
+
 class NavigationNotifier extends Notifier<AppTab> {
   @override
-  AppTab build() => AppTab.albums;
+  AppTab build() {
+    final saved = ref.read(appPreferencesProvider).getLastTabName();
+    for (final tab in AppTab.values) {
+      if (tab.name == saved) return tab;
+    }
+    return AppTab.albums;
+  }
 
   void selectTab(AppTab tab) {
+    if (tab == AppTab.more && state == AppTab.more) {
+      // Повторное нажатие на «Ещё» возвращает в корень раздела «Ещё».
+      ref.read(moreSectionProvider.notifier).close();
+      return;
+    }
     state = tab;
+    unawaited(ref.read(appPreferencesProvider).setLastTabName(tab.name));
   }
 
   void selectIndex(int index) {
     if (index >= 0 && index < AppTab.values.length) {
-      state = AppTab.values[index];
+      selectTab(AppTab.values[index]);
     }
+  }
+
+  void openMoreSection(MoreSection section) {
+    ref.read(moreSectionProvider.notifier).open(section);
+    state = AppTab.more;
+    unawaited(
+      ref.read(appPreferencesProvider).setLastTabName(AppTab.more.name),
+    );
   }
 
   void openOnlineSearch() {
     ref.read(searchScopeProvider.notifier).setScope(SearchScope.online);
-    state = AppTab.search;
+    openMoreSection(MoreSection.search);
   }
 }
 

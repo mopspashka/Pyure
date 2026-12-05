@@ -53,6 +53,8 @@ class AppPreferences {
   static const _kFolderIsSaf = 'selected_folder_is_saf';
   static const _kSelectedFoldersJson = 'selected_folders_json';
   static const _kAppLanguage = 'app_language';
+  static const _kLastTab = 'last_selected_tab';
+  static const _kScrollPrefix = 'scroll_offset_';
   static const _kLastTrackId = 'last_track_id';
   static const _kLastTrackUri = 'last_track_uri';
   static const _kLastPositionMs = 'last_position_ms';
@@ -176,6 +178,24 @@ class AppPreferences {
     } else {
       await _store.setString(_kAppLanguage, normalized);
     }
+  }
+
+  String? getLastTabName() => _store.getString(_kLastTab);
+
+  Future<void> setLastTabName(String tabName) async {
+    await _store.setString(_kLastTab, tabName);
+  }
+
+  double getScrollOffset(String key) {
+    final v = _store.getDouble('$_kScrollPrefix$key');
+    return (v == null || v < 0) ? 0.0 : v;
+  }
+
+  Future<void> setScrollOffset(String key, double offset) async {
+    await _store.setDouble(
+      '$_kScrollPrefix$key',
+      offset < 0 ? 0.0 : offset,
+    );
   }
 
   int? getLastTrackId() => _store.getInt(_kLastTrackId);

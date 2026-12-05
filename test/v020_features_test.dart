@@ -678,7 +678,9 @@ FILE "AlbumImage.wav" WAVE
       );
       await tester.pumpAndSettle();
 
-      // 1. Открываем вкладку «Папки» и углубляемся по папкам Black -> Mayhem.
+      // 1. Открываем вкладку «Ещё» -> «Папки» и углубляемся по папкам Black -> Mayhem.
+      await tester.tap(find.text('Ещё'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Папки'));
       await tester.pumpAndSettle();
       expect(find.byType(FoldersTab), findsOneWidget);
@@ -689,7 +691,9 @@ FILE "AlbumImage.wav" WAVE
       await tester.pumpAndSettle();
       expect(find.text('Freezing Moon'), findsOneWidget);
 
-      // 2. Открываем «Плейлисты», создаём плейлист.
+      // 2. Возвращаемся в «Ещё» -> «Плейлисты», создаём плейлист.
+      await tester.tap(find.text('Ещё').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Плейлисты'));
       await tester.pumpAndSettle();
       expect(find.byType(PlaylistsTab), findsOneWidget);

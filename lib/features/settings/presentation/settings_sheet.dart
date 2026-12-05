@@ -122,7 +122,6 @@ class _PyureSettingsSheet extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: pyure.cardBorder),
                   ),
                   child: Row(

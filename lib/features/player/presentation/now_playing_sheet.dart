@@ -10,6 +10,7 @@ import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../library/presentation/album_detail_screen.dart';
+import '../../library/presentation/artist_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import '../../online/presentation/online_provider.dart';
@@ -66,11 +67,9 @@ class NowPlayingSheet extends ConsumerWidget {
       },
       child: Focus(
         autofocus: true,
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
-            child: Stack(
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
+          child: Stack(
               fit: StackFit.expand,
               children: [
                 const BackdropPhotoBackground(
@@ -100,16 +99,13 @@ class NowPlayingSheet extends ConsumerWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                width: 40,
-                                height: 4,
-                                decoration: BoxDecoration(
+                                Container(
+                                  width: 40,
+                                  height: 3,
                                   color: pyure.subtleText.withValues(
                                     alpha: 0.45,
                                   ),
-                                  borderRadius: BorderRadius.circular(2),
                                 ),
-                              ),
                               const SizedBox(height: 12),
                               Row(
                                 children: [
@@ -169,22 +165,18 @@ class NowPlayingSheet extends ConsumerWidget {
                                   ),
                                 ],
                               ),
-                              if (snap.hasSleepTimer) ...[
-                                const SizedBox(height: 6),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: () => showSleepTimerSheet(context),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
+                                if (snap.hasSleepTimer) ...[
+                                  const SizedBox(height: 6),
+                                  InkWell(
+                                    onTap: () => showSleepTimerSheet(context),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
                                       color: theme.colorScheme.primary
                                           .withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Row(
+                                      child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
@@ -209,25 +201,40 @@ class NowPlayingSheet extends ConsumerWidget {
                                 ),
                               ],
                               const SizedBox(height: 20),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(22),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.65,
-                                      ),
-                                      blurRadius: 32,
-                                      spreadRadius: 2,
-                                      offset: const Offset(0, 12),
+                              Tooltip(
+                                message: s.viewArtworkFullscreen,
+                                child: GestureDetector(
+                                  onTap:
+                                      (track.artworkPath != null &&
+                                          track.artworkPath!.isNotEmpty)
+                                      ? () => _showFullscreenArtwork(
+                                          context,
+                                          artworkPath: track.artworkPath!,
+                                          title: track.album.isNotEmpty
+                                              ? track.album
+                                              : track.title,
+                                        )
+                                      : null,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.65,
+                                          ),
+                                          blurRadius: 32,
+                                          spreadRadius: 2,
+                                          offset: const Offset(0, 12),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                                child: ArtworkBox(
-                                  artworkPath: track.artworkPath,
-                                  size: artSize,
-                                  borderRadius: 22,
-                                  iconSize: 72,
+                                    child: ArtworkBox(
+                                      artworkPath: track.artworkPath,
+                                      size: artSize,
+                                      borderRadius: 0,
+                                      iconSize: 72,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 26),
@@ -241,14 +248,48 @@ class NowPlayingSheet extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
-                              Text(
-                                track.artist,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: pyure.subtleText,
+                              InkWell(
+                                onTap:
+                                    (!isRemoteHttpSource(track.sourceUri) &&
+                                        track.artist.trim().isNotEmpty)
+                                    ? () {
+                                        final navigator = Navigator.of(context);
+                                        navigator.popUntil(
+                                          (route) => route.isFirst,
+                                        );
+                                        navigator.push<void>(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => ArtistDetailScreen(
+                                              artistName: track.artist,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    track.artist,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          color: pyure.subtleText,
+                                          decoration:
+                                              !isRemoteHttpSource(
+                                                track.sourceUri,
+                                              )
+                                              ? TextDecoration.underline
+                                              : null,
+                                          decorationColor: pyure.subtleText
+                                              .withValues(alpha: 0.45),
+                                        ),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
                               if (snap.errorMessage != null) ...[
                                 const SizedBox(height: 10),
@@ -457,9 +498,88 @@ class NowPlayingSheet extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
+}
+
+Future<void> _showFullscreenArtwork(
+  BuildContext context, {
+  required String artworkPath,
+  required String title,
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.94),
+    builder: (ctx) {
+      final s = AppStrings.of(ctx);
+      return Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                Navigator.of(ctx).pop(),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: InteractiveViewer(
+                    minScale: 1.0,
+                    maxScale: 4.0,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: 720,
+                            maxHeight: 720,
+                          ),
+                          child: ArtworkBox(
+                            artworkPath: artworkPath,
+                            borderRadius: 0,
+                            iconSize: 96,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: MediaQuery.viewPaddingOf(ctx).top + 8,
+                  left: 16,
+                  right: 12,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: s.close,
+                        color: Colors.white,
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _SeekSliderSection extends ConsumerStatefulWidget {

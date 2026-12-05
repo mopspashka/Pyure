@@ -90,22 +90,51 @@ class SmoothScrollArea extends StatefulWidget {
   const SmoothScrollArea({
     required this.builder,
     this.thumbVisibility = false,
+    this.initialScrollOffset = 0.0,
+    this.onScrollOffsetChanged,
     super.key,
   });
 
   final Widget Function(BuildContext context, ScrollController controller)
   builder;
   final bool thumbVisibility;
+  final double initialScrollOffset;
+  final ValueChanged<double>? onScrollOffsetChanged;
 
   @override
   State<SmoothScrollArea> createState() => _SmoothScrollAreaState();
 }
 
 class _SmoothScrollAreaState extends State<SmoothScrollArea> {
-  late final SmoothScrollController _controller = SmoothScrollController();
+  late final SmoothScrollController _controller;
+  Timer? _saveDebounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = SmoothScrollController(
+      initialScrollOffset: widget.initialScrollOffset,
+    );
+    if (widget.onScrollOffsetChanged != null) {
+      _controller.addListener(_onScroll);
+    }
+  }
+
+  void _onScroll() {
+    if (!_controller.hasClients) return;
+    final offset = _controller.offset;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 250), () {
+      widget.onScrollOffsetChanged?.call(offset);
+    });
+  }
 
   @override
   void dispose() {
+    _saveDebounce?.cancel();
+    if (widget.onScrollOffsetChanged != null && _controller.hasClients) {
+      widget.onScrollOffsetChanged!.call(_controller.offset);
+    }
     _controller.dispose();
     super.dispose();
   }

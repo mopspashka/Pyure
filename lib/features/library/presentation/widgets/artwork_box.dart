@@ -98,11 +98,9 @@ class ArtworkBox extends StatelessWidget {
     final box = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(color: pyure.cardBorder),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
+      child: ClipRect(
         child: ColoredBox(
           color: theme.colorScheme.surfaceContainerHigh,
           child: SizedBox.expand(child: content),

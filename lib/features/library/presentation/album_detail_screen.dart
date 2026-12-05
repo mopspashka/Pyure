@@ -10,6 +10,7 @@ import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
+import 'artist_detail_screen.dart';
 import 'library_provider.dart';
 import 'widgets/artwork_box.dart';
 import 'widgets/track_tile.dart';
@@ -297,10 +298,42 @@ class _AlbumHeaderMeta extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 6),
-        Text(
-          '${album.artist} • ${s.trackCount(trackCount)}',
-          style: theme.textTheme.bodyMedium?.copyWith(color: pyure.subtleText),
-          textAlign: centered ? TextAlign.center : TextAlign.start,
+        Wrap(
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            InkWell(
+              onTap: album.artist.trim().isEmpty
+                  ? null
+                  : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ArtistDetailScreen(artistName: album.artist),
+                      ),
+                    ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  album.artist,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.underline,
+                    decorationColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.4,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              '• ${s.trackCount(trackCount)}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: pyure.subtleText,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Wrap(

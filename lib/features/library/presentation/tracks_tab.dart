@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/track_sort_order.dart';
+import '../../../core/widgets/alphabet_scrollbar.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
@@ -128,35 +129,80 @@ class TracksTab extends ConsumerWidget {
                     )
                   : SmoothScrollArea(
                       thumbVisibility: isWide,
+                      initialScrollOffset: ref
+                          .read(appPreferencesProvider)
+                          .getScrollOffset('tracks'),
+                      onScrollOffsetChanged: (offset) => ref
+                          .read(appPreferencesProvider)
+                          .setScrollOffset('tracks', offset),
                       builder: (context, controller) {
-                        return ListView.builder(
-                          key: const PageStorageKey<String>('tracks_scroll'),
-                          controller: controller,
-                          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-                          padding: EdgeInsets.fromLTRB(
-                            hPad - 4,
-                            8,
-                            hPad - 4,
-                            20,
-                          ),
-                          itemExtent: 68,
-                          itemCount: lib.tracks.length,
-                          itemBuilder: (context, index) {
-                            final track = lib.tracks[index];
-                            final isActive = playback.uri == track.sourceUri;
-                            return TrackTile(
-                              track: track,
-                              isActive: isActive,
-                              isPlaying: isActive && playback.isPlaying,
-                              onAddToPlaylist: () => showAddToPlaylistSheet(
-                                context,
-                                tracks: [track],
+                        final showAlpha =
+                            lib.tracks.length >= 12 &&
+                            lib.sortOrder != TrackSortOrder.addedAt;
+                        final alphaEntries = showAlpha
+                            ? buildAlphabetIndex([
+                                for (final t in lib.tracks)
+                                  lib.sortOrder == TrackSortOrder.album
+                                      ? t.album
+                                      : t.title,
+                              ])
+                            : const <({String letter, int itemIndex})>[];
+                        final rightPad = alphaEntries.length >= 3
+                            ? hPad + 22
+                            : hPad - 4;
+
+                        return Stack(
+                          children: [
+                            ListView.builder(
+                              key: const PageStorageKey<String>(
+                                'tracks_scroll',
                               ),
-                              onTap: () => ref
-                                  .read(playerProvider.notifier)
-                                  .playQueue(lib.tracks, initialIndex: index),
-                            );
-                          },
+                              controller: controller,
+                              scrollCacheExtent: const ScrollCacheExtent.pixels(
+                                600,
+                              ),
+                              padding: EdgeInsets.fromLTRB(
+                                hPad - 4,
+                                8,
+                                rightPad,
+                                20,
+                              ),
+                              itemExtent: 68,
+                              itemCount: lib.tracks.length,
+                              itemBuilder: (context, index) {
+                                final track = lib.tracks[index];
+                                final isActive =
+                                    playback.uri == track.sourceUri;
+                                return TrackTile(
+                                  track: track,
+                                  isActive: isActive,
+                                  isPlaying: isActive && playback.isPlaying,
+                                  onAddToPlaylist: () => showAddToPlaylistSheet(
+                                    context,
+                                    tracks: [track],
+                                  ),
+                                  onTap: () => ref
+                                      .read(playerProvider.notifier)
+                                      .playQueue(
+                                        lib.tracks,
+                                        initialIndex: index,
+                                      ),
+                                );
+                              },
+                            ),
+                            if (alphaEntries.length >= 3)
+                              AlphabetScrollbar(
+                                entries: alphaEntries,
+                                onJumpToIndex: (idx) {
+                                  if (!controller.hasClients) return;
+                                  final target = (idx * 68.0).clamp(
+                                    0.0,
+                                    controller.position.maxScrollExtent,
+                                  );
+                                  controller.jumpTo(target);
+                                },
+                              ),
+                          ],
                         );
                       },
                     ),

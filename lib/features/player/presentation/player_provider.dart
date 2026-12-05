@@ -46,6 +46,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _pauseRequestedDuringLoad = false;
   bool _pausedByInterruption = false;
   bool _isCueBoundaryHandling = false;
+  Set<String> _knownAudioDeviceIds = const {};
   String? _openedPhysicalPlayable;
   Duration _lastRawDuration = Duration.zero;
   String _queueMode = 'library';
@@ -121,7 +122,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
           await seek(Duration.zero);
         },
         onBecomingNoisy: () async {
+          _pausedByInterruption = false;
           if (state.isPlaying) {
+            state = state.copyWith(isPlaying: false);
             await _backend.pause();
           }
         },
@@ -242,7 +245,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _subscriptions.add(
       _backend.audioDevicesStream.listen((devices) {
         if (!ref.mounted) return;
+        final nextIds = <String>{
+          for (final d in devices)
+            if (d.id != 'auto') d.id,
+        };
+        final removedAny =
+            _knownAudioDeviceIds.isNotEmpty &&
+            _knownAudioDeviceIds.any((id) => !nextIds.contains(id));
+        _knownAudioDeviceIds = nextIds;
         state = state.copyWith(audioDevices: devices);
+
+        if (removedAny && state.isPlaying) {
+          _pausedByInterruption = false;
+          state = state.copyWith(isPlaying: false);
+          unawaited(_backend.pause());
+        }
       }),
     );
   }

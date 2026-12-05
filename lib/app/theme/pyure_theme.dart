@@ -105,6 +105,8 @@ abstract final class PyureTheme {
       accentSilver: _secondaryGrey,
     );
 
+    const sharpShape = RoundedRectangleBorder(borderRadius: BorderRadius.zero);
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -118,13 +120,51 @@ abstract final class PyureTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
-      cardTheme: CardThemeData(
+      cardTheme: const CardThemeData(
         color: _surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: _outline),
+          borderRadius: BorderRadius.zero,
+          side: BorderSide(color: _outline),
+        ),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: _surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero,
+          side: BorderSide(color: _outline),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: _surface,
+        shape: sharpShape,
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: _surfaceHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero,
+          side: BorderSide(color: _outline),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: sharpShape),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: sharpShape),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: sharpShape),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(shape: sharpShape),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(shape: sharpShape),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStateProperty.all(sharpShape),
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -141,7 +181,7 @@ abstract final class PyureTheme {
           }
           return 7.0;
         }),
-        radius: const Radius.circular(8),
+        radius: Radius.zero,
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.dragged)) {
             return _primarySilver.withValues(alpha: 0.75);
@@ -162,8 +202,9 @@ abstract final class PyureTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: _surfaceLow,
         indicatorColor: _primarySilver.withValues(alpha: 0.14),
+        indicatorShape: sharpShape,
         elevation: 0,
-        height: 68,
+        height: 66,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return IconThemeData(
@@ -175,7 +216,7 @@ abstract final class PyureTheme {
           final isSelected = states.contains(WidgetState.selected);
           return TextStyle(
             color: isSelected ? _primarySilver : _mutedGrey,
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
           );
         }),
@@ -183,6 +224,7 @@ abstract final class PyureTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: _surfaceLow,
         indicatorColor: _primarySilver.withValues(alpha: 0.14),
+        indicatorShape: sharpShape,
         selectedIconTheme: const IconThemeData(color: _primarySilver, size: 22),
         unselectedIconTheme: const IconThemeData(color: _mutedGrey, size: 22),
         selectedLabelTextStyle: const TextStyle(
@@ -196,34 +238,34 @@ abstract final class PyureTheme {
           fontWeight: FontWeight.w400,
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
+      inputDecorationTheme: const InputDecorationTheme(
         filled: true,
         fillColor: _surface,
-        hintStyle: const TextStyle(color: _mutedGrey),
+        hintStyle: TextStyle(color: _mutedGrey),
         prefixIconColor: _mutedGrey,
         suffixIconColor: _mutedGrey,
-        contentPadding: const EdgeInsets.symmetric(
+        contentPadding: EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _outline),
+          borderRadius: BorderRadius.zero,
+          borderSide: BorderSide(color: _outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _outline),
+          borderRadius: BorderRadius.zero,
+          borderSide: BorderSide(color: _outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _primarySilver, width: 1.4),
+          borderRadius: BorderRadius.zero,
+          borderSide: BorderSide(color: _primarySilver, width: 1.4),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: _surface,
         selectedColor: _primarySilver.withValues(alpha: 0.16),
         side: const BorderSide(color: _outline),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: sharpShape,
         labelStyle: TextStyle(
           color: _textLight,
           fontSize: 13,
@@ -232,13 +274,13 @@ abstract final class PyureTheme {
               : null,
         ),
       ),
-      snackBarTheme: SnackBarThemeData(
+      snackBarTheme: const SnackBarThemeData(
         backgroundColor: _surfaceHigh,
-        contentTextStyle: const TextStyle(color: _textLight),
+        contentTextStyle: TextStyle(color: _textLight),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: _outline),
+          borderRadius: BorderRadius.zero,
+          side: BorderSide(color: _outline),
         ),
       ),
     );

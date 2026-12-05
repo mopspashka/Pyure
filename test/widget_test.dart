@@ -1101,7 +1101,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.2.2');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.3.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -1605,8 +1605,10 @@ void main() {
           home: Scaffold(
             body: Consumer(
               builder: (context, ref, _) {
-                final tab = ref.watch(navigationProvider);
-                return tab == AppTab.online ? const OnlineTab() : const SearchTab();
+                final section = ref.watch(moreSectionProvider);
+                return section == MoreSection.online
+                    ? const OnlineTab()
+                    : const SearchTab();
               },
             ),
           ),
@@ -1617,7 +1619,7 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(SearchTab)),
     );
-    container.read(navigationProvider.notifier).selectTab(AppTab.search);
+    container.read(moreSectionProvider.notifier).open(MoreSection.search);
     await tester.pumpAndSettle();
 
     // Переключаемся на Онлайн-поиск и запускаем поиск.
@@ -1643,7 +1645,7 @@ void main() {
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
     // Переключаемся во вкладку Онлайн и проверяем сохранённый трек и удаление.
-    container.read(navigationProvider.notifier).selectTab(AppTab.online);
+    container.read(moreSectionProvider.notifier).open(MoreSection.online);
     await tester.pumpAndSettle();
     expect(find.text('Midnight CC'), findsOneWidget);
 

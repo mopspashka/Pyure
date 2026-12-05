@@ -5,22 +5,19 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/update/app_updater_service.dart';
 import '../../library/presentation/albums_tab.dart';
-import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
-import '../../online/presentation/online_tab.dart';
 import '../../player/presentation/mini_player.dart';
-import '../../playlists/presentation/playlists_tab.dart';
-import '../../search/presentation/search_tab.dart';
 import '../../settings/presentation/settings_sheet.dart';
 import '../../update/presentation/update_dialog.dart';
 import '../../update/presentation/update_provider.dart';
+import 'more_tab.dart';
 import 'navigation_provider.dart';
 
 /// Порог ширины экрана для переключения между мобильным и десктопным каркасом.
 const double kDesktopBreakpoint = 720;
 
-/// Адаптивный каркас приложения «Пюре».
+/// Адаптивный каркас приложения Pyure (3 пункта: Альбомы, Треки, Ещё).
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -45,25 +42,18 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final currentTab = ref.watch(navigationProvider);
-    final libSummary = ref.watch(
-      libraryProvider.select(
-        (st) => (
-          folderCount: st.selectedFolders.length,
-          firstFolderName: st.selectedFolder?.displayName ?? '',
-          isScanning: st.isScanning,
-        ),
-      ),
-    );
+    final moreSection = ref.watch(moreSectionProvider);
+    final isScanning = ref.watch(libraryProvider.select((st) => st.isScanning));
     final updateSummary = ref.watch(
       updateProvider.select(
-        (s) => (
-          currentVersion: s.currentVersion,
-          selfUpdateEnabled: s.selfUpdateEnabled,
-          hasUpdate: s.hasUpdate,
-          availableVersion: s.availableRelease?.version,
-          phase: s.phase,
-          progress: s.progress,
-          bannerDismissed: s.bannerDismissed,
+        (st) => (
+          currentVersion: st.currentVersion,
+          selfUpdateEnabled: st.selfUpdateEnabled,
+          hasUpdate: st.hasUpdate,
+          availableVersion: st.availableRelease?.version,
+          phase: st.phase,
+          progress: st.progress,
+          bannerDismissed: st.bannerDismissed,
         ),
       ),
     );
@@ -77,10 +67,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final activePage = switch (currentTab) {
       AppTab.albums => const AlbumsTab(),
       AppTab.tracks => const TracksTab(),
-      AppTab.folders => const FoldersTab(),
-      AppTab.playlists => const PlaylistsTab(),
-      AppTab.online => const OnlineTab(),
-      AppTab.search => const SearchTab(),
+      AppTab.more => const MoreTab(),
     };
     final folderPath = ref.watch(folderBrowserPathProvider);
 
@@ -97,9 +84,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     children: [
                       _DesktopSidebar(
                         currentTab: currentTab,
-                        folderCount: libSummary.folderCount,
-                        firstFolderName: libSummary.firstFolderName,
-                        isScanning: libSummary.isScanning,
+                        isScanning: isScanning,
                         currentVersion: updateSummary.currentVersion,
                         selfUpdateEnabled: updateSummary.selfUpdateEnabled,
                         availableVersion: updateSummary.availableVersion,
@@ -108,9 +93,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                         onSelectTab: (index) => ref
                             .read(navigationProvider.notifier)
                             .selectIndex(index),
-                        onPickFolder: () => ref
-                            .read(libraryProvider.notifier)
-                            .pickFolderAndScan(),
                         onRescan: () => ref
                             .read(libraryProvider.notifier)
                             .rescanLibrary(),
@@ -146,110 +128,100 @@ class _AppShellState extends ConsumerState<AppShell> {
           );
         }
 
+        final canPop = currentTab == AppTab.albums;
         return PopScope(
-          canPop:
-              currentTab == AppTab.albums &&
-              !(currentTab == AppTab.folders && folderPath.isNotEmpty),
+          canPop: canPop,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
-            if (currentTab == AppTab.folders && folderPath.isNotEmpty) {
+            if (currentTab == AppTab.more &&
+                moreSection == MoreSection.folders &&
+                folderPath.isNotEmpty) {
               ref.read(folderBrowserPathProvider.notifier).stepUp();
+            } else if (currentTab == AppTab.more && moreSection != null) {
+              ref.read(moreSectionProvider.notifier).close();
             } else if (currentTab != AppTab.albums) {
               ref.read(navigationProvider.notifier).selectTab(AppTab.albums);
             }
           },
           child: Scaffold(
-          appBar: AppBar(
-            title: const _BrandTitle(),
-            actions: [
-              IconButton(
-                tooltip: s.settings,
-                onPressed: () => showPyureSettingsSheet(context),
-                icon: const Icon(Icons.tune_rounded),
-              ),
-              if (updateSummary.selfUpdateEnabled)
+            appBar: AppBar(
+              title: const _BrandTitle(),
+              actions: [
                 IconButton(
-                  tooltip: updateSummary.hasUpdate
-                      ? s.updateAvailableTooltip(
-                          updateSummary.availableVersion ?? '',
-                        )
-                      : s.checkUpdates,
-                  onPressed: () => showUpdateDialog(context),
-                  icon: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const Icon(Icons.system_update_rounded),
-                      if (updateSummary.hasUpdate)
-                        Positioned(
-                          right: -2,
-                          top: -2,
-                          child: Container(
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
+                  tooltip: s.settings,
+                  onPressed: () => showPyureSettingsSheet(context),
+                  icon: const Icon(Icons.tune_rounded),
+                ),
+                if (updateSummary.selfUpdateEnabled)
+                  IconButton(
+                    tooltip: updateSummary.hasUpdate
+                        ? s.updateAvailableTooltip(
+                            updateSummary.availableVersion ?? '',
+                          )
+                        : s.checkUpdates,
+                    onPressed: () => showUpdateDialog(context),
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(Icons.system_update_rounded),
+                        if (updateSummary.hasUpdate)
+                          Positioned(
+                            right: -2,
+                            top: -2,
+                            child: Container(
+                              width: 8,
+                              height: 8,
                               color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
+                IconButton(
+                  tooltip: s.refreshLibrary,
+                  onPressed: isScanning
+                      ? null
+                      : () =>
+                            ref.read(libraryProvider.notifier).rescanLibrary(),
+                  icon: isScanning
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded),
                 ),
-              IconButton(
-                tooltip: libSummary.folderCount == 0
-                    ? s.pickMusicFolder
-                    : s.addMusicFolder,
-                icon: const Icon(Icons.create_new_folder_outlined),
-                onPressed: libSummary.isScanning
-                    ? null
-                    : () => ref
-                          .read(libraryProvider.notifier)
-                          .addFolderAndScan(),
-              ),
-              IconButton(
-                tooltip: s.refreshLibrary,
-                onPressed: libSummary.isScanning
-                    ? null
-                    : () => ref.read(libraryProvider.notifier).rescanLibrary(),
-                icon: libSummary.isScanning
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded),
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (showUpdateBanner)
-                _UpdateBanner(
-                  availableVersion: updateSummary.availableVersion ?? '',
-                  phase: updateSummary.phase,
-                  progress: updateSummary.progress,
-                  onAction: () => showUpdateDialog(context),
-                  onDismiss: () =>
-                      ref.read(updateProvider.notifier).dismissBanner(),
-                ),
-              Expanded(child: activePage),
-              const Divider(height: 1),
-              const MiniPlayerBar(isWide: false),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: currentTab.index,
-            onDestinationSelected: (index) =>
-                ref.read(navigationProvider.notifier).selectIndex(index),
-            destinations: [
-              for (final tab in AppTab.values)
-                NavigationDestination(
-                  icon: Icon(tab.icon),
-                  selectedIcon: Icon(tab.selectedIcon),
-                  label: s.tabLabel(tab),
-                ),
-            ],
-          ),
+              ],
+            ),
+            body: Column(
+              children: [
+                if (showUpdateBanner)
+                  _UpdateBanner(
+                    availableVersion: updateSummary.availableVersion ?? '',
+                    phase: updateSummary.phase,
+                    progress: updateSummary.progress,
+                    onAction: () => showUpdateDialog(context),
+                    onDismiss: () =>
+                        ref.read(updateProvider.notifier).dismissBanner(),
+                  ),
+                Expanded(child: activePage),
+                const Divider(height: 1),
+                const MiniPlayerBar(isWide: false),
+              ],
+            ),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: currentTab.index,
+              onDestinationSelected: (index) =>
+                  ref.read(navigationProvider.notifier).selectIndex(index),
+              destinations: [
+                for (final tab in AppTab.values)
+                  NavigationDestination(
+                    icon: Icon(tab.icon),
+                    selectedIcon: Icon(tab.selectedIcon),
+                    label: s.tabLabel(tab),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -276,8 +248,6 @@ class _BrandTitle extends StatelessWidget {
 class _DesktopSidebar extends StatelessWidget {
   const _DesktopSidebar({
     required this.currentTab,
-    required this.folderCount,
-    required this.firstFolderName,
     required this.isScanning,
     required this.currentVersion,
     required this.selfUpdateEnabled,
@@ -285,15 +255,12 @@ class _DesktopSidebar extends StatelessWidget {
     required this.updatePhase,
     required this.updateProgress,
     required this.onSelectTab,
-    required this.onPickFolder,
     required this.onRescan,
     required this.onOpenSettings,
     required this.onOpenUpdates,
   });
 
   final AppTab currentTab;
-  final int folderCount;
-  final String firstFolderName;
   final bool isScanning;
   final String currentVersion;
   final bool selfUpdateEnabled;
@@ -301,7 +268,6 @@ class _DesktopSidebar extends StatelessWidget {
   final AppUpdatePhase updatePhase;
   final double? updateProgress;
   final ValueChanged<int> onSelectTab;
-  final VoidCallback onPickFolder;
   final VoidCallback onRescan;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenUpdates;
@@ -313,7 +279,7 @@ class _DesktopSidebar extends StatelessWidget {
     final s = AppStrings.of(context);
 
     return Container(
-      width: 232,
+      width: 224,
       color: theme.colorScheme.surfaceContainerLow,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -325,7 +291,7 @@ class _DesktopSidebar extends StatelessWidget {
           Expanded(
             child: NavigationRail(
               extended: true,
-              minExtendedWidth: 232,
+              minExtendedWidth: 224,
               selectedIndex: currentTab.index,
               onDestinationSelected: onSelectTab,
               destinations: [
@@ -339,48 +305,38 @@ class _DesktopSidebar extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: OutlinedButton.icon(
+              onPressed: onOpenSettings,
+              icon: const Icon(Icons.tune_rounded, size: 17),
+              label: Text(s.settings),
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainer,
+              border: Border.all(color: pyure.cardBorder),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  s.sidebarFoldersSummary(folderCount, firstFolderName),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: pyure.subtleText,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: isScanning ? null : onPickFolder,
-                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                  label: Text(
-                    folderCount == 0 ? s.addFolderShort : s.addFolderShort,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 FilledButton.tonalIcon(
                   onPressed: isScanning ? null : onRescan,
                   icon: isScanning
                       ? const SizedBox(
-                          width: 16,
-                          height: 16,
+                          width: 15,
+                          height: 15,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.refresh_rounded, size: 18),
+                      : const Icon(Icons.refresh_rounded, size: 17),
                   label: Text(isScanning ? s.scanning : s.refreshShort),
                 ),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: onOpenSettings,
-                  icon: const Icon(Icons.tune_rounded, size: 16),
-                  label: Text(s.settings),
-                ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 6),
                 if (!selfUpdateEnabled)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
                       'Pyure $currentVersion',
                       textAlign: TextAlign.center,
@@ -392,7 +348,7 @@ class _DesktopSidebar extends StatelessWidget {
                 else if (availableVersion != null)
                   FilledButton.icon(
                     onPressed: onOpenUpdates,
-                    icon: const Icon(Icons.system_update_rounded, size: 18),
+                    icon: const Icon(Icons.system_update_rounded, size: 17),
                     label: Text(
                       updatePhase == AppUpdatePhase.downloading &&
                               updateProgress != null
@@ -409,7 +365,7 @@ class _DesktopSidebar extends StatelessWidget {
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.system_update_rounded, size: 16),
+                        : const Icon(Icons.system_update_rounded, size: 15),
                     label: Text('Pyure $currentVersion'),
                   ),
               ],

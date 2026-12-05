@@ -125,6 +125,21 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
     );
 
     _subscriptions.add(
+      session.devicesChangedEventStream.listen((event) {
+        final removedHeadphones = event.devicesRemoved.any((d) {
+          if (!d.isOutput) return false;
+          final typeName = d.type.name.toLowerCase();
+          return typeName.contains('head') ||
+              typeName.contains('bluetooth') ||
+              typeName.contains('usb');
+        });
+        if (removedHeadphones) {
+          unawaited(_callbacks?.onBecomingNoisy());
+        }
+      }),
+    );
+
+    _subscriptions.add(
       session.interruptionEventStream.listen((event) {
         final cb = _callbacks;
         if (cb == null) return;

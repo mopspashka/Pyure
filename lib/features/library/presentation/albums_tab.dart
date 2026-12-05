@@ -5,6 +5,7 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/album_sort_order.dart';
+import '../../../core/widgets/alphabet_scrollbar.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import 'album_detail_screen.dart';
 import 'library_provider.dart';
@@ -48,15 +49,52 @@ class AlbumsTab extends ConsumerWidget {
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 600;
         final hPad = isWide ? 28.0 : 16.0;
+        final alphaEntries = lib.albums.length >= 12
+            ? buildAlphabetIndex([
+                for (final a in lib.albums)
+                  lib.albumSortOrder == AlbumSortOrder.artist
+                      ? a.artist
+                      : a.title,
+              ])
+            : const <({String letter, int itemIndex})>[];
+        final showAlpha = alphaEntries.length >= 3;
 
         return SmoothScrollArea(
           thumbVisibility: isWide,
+          initialScrollOffset: ref
+              .read(appPreferencesProvider)
+              .getScrollOffset('albums'),
+          onScrollOffsetChanged: (offset) => ref
+              .read(appPreferencesProvider)
+              .setScrollOffset('albums', offset),
           builder: (context, controller) {
-            return CustomScrollView(
-              key: const PageStorageKey<String>('albums_scroll'),
-              controller: controller,
-              scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-              slivers: [
+            final gridRightPad = showAlpha
+                ? (isWide ? hPad + 24 : 30.0)
+                : (isWide ? hPad : 14.0);
+            final gridLeftPad = isWide ? hPad : 14.0;
+            final gridAvailWidth =
+                (constraints.maxWidth - gridLeftPad - gridRightPad).clamp(
+                  120.0,
+                  double.infinity,
+                );
+            final crossAxisCount = isWide
+                ? (gridAvailWidth / 210).ceil().clamp(2, 12)
+                : 3;
+            final crossSpacing = isWide ? 16.0 : 10.0;
+            final mainSpacing = isWide ? 16.0 : 12.0;
+            final aspect = isWide ? 0.76 : 0.68;
+            final cellWidth =
+                (gridAvailWidth - crossSpacing * (crossAxisCount - 1)) /
+                crossAxisCount;
+            final rowExtent = (cellWidth / aspect) + mainSpacing;
+
+            return Stack(
+              children: [
+                CustomScrollView(
+                  key: const PageStorageKey<String>('albums_scroll'),
+                  controller: controller,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                  slivers: [
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(hPad, isWide ? 24 : 16, hPad, 14),
                   sliver: SliverToBoxAdapter(
@@ -142,7 +180,6 @@ class AlbumsTab extends ConsumerWidget {
                                   color: theme.colorScheme.primary.withValues(
                                     alpha: 0.14,
                                   ),
-                                  borderRadius: BorderRadius.circular(18),
                                 ),
                                 child: Icon(
                                   Icons.album_rounded,
@@ -197,9 +234,9 @@ class AlbumsTab extends ConsumerWidget {
             else
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
-                  isWide ? hPad : 14.0,
+                  gridLeftPad,
                   0,
-                  isWide ? hPad : 14.0,
+                  gridRightPad,
                   24,
                 ),
                 sliver: SliverGrid(
@@ -230,7 +267,22 @@ class AlbumsTab extends ConsumerWidget {
                 ),
               ),
           ],
-        );
+        ),
+        if (showAlpha)
+          AlphabetScrollbar(
+            entries: alphaEntries,
+            onJumpToIndex: (idx) {
+              if (!controller.hasClients) return;
+              final row = idx ~/ crossAxisCount;
+              final target = (120.0 + row * rowExtent).clamp(
+                0.0,
+                controller.position.maxScrollExtent,
+              );
+              controller.jumpTo(target);
+            },
+          ),
+      ],
+    );
       },
     );
       },
@@ -258,7 +310,7 @@ class _AlbumTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: compact
           ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.zero,
               side: BorderSide(color: pyure.cardBorder),
             )
           : null,
@@ -368,10 +420,7 @@ class _ScanProgressCard extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: scan.fraction),
-            ),
+            LinearProgressIndicator(value: scan.fraction),
           ],
         ),
       ),
@@ -391,7 +440,6 @@ class _ErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.error.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: theme.colorScheme.error.withValues(alpha: 0.4),
         ),

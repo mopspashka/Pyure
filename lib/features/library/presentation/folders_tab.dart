@@ -308,7 +308,7 @@ class _FolderRowTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.zero,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
@@ -328,7 +328,6 @@ class _FolderRowTile extends StatelessWidget {
                         height: 46,
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(9),
                           border: Border.all(color: pyure.cardBorder),
                         ),
                         child: Icon(
@@ -342,7 +341,6 @@ class _FolderRowTile extends StatelessWidget {
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(5),
                     ),
                     child: Icon(
                       Icons.folder_rounded,

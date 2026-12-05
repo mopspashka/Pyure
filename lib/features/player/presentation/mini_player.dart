@@ -98,7 +98,7 @@ class MiniPlayerBar extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.zero,
                       onTap: () => showSleepTimerSheet(context),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -109,7 +109,6 @@ class MiniPlayerBar extends ConsumerWidget {
                           color: theme.colorScheme.primary.withValues(
                             alpha: 0.14,
                           ),
-                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
