@@ -56,7 +56,6 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 - Reliable background playback on Android with notification shade, lock screen, and headset controls; hardware media keys and SMTC support on Windows.
 - On Android, accesses local music strictly through the system Storage Access Framework (SAF) with no broad storage permission; network access is used only for open online music search/streaming and GitHub Releases updates.
 - Built-in in-app updates with **SHA-256 checksum verification** (`SHA256SUMS.txt`) on Android (APK), Windows (silent setup or **Portable** ZIP via `portable` marker / `pyure_data`), and Linux.
-- Dedicated **`fdroid` build flavor** without self-updater, `FileProvider`, or `REQUEST_INSTALL_PACKAGES` (with Android `sqlite3` build hook mapped to system SQLite via `sqflite_android`), lighter split-per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), and bilingual **Fastlane** metadata (`en-US`, `ru-RU`).
 
 ### Installation
 
@@ -64,7 +63,6 @@ Prebuilt binaries are available on the [Releases](https://github.com/mopspashka/
 
 #### Android (Google Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 - **GitHub Releases**: Download `Pyure-<version>-android.apk`, install the APK, and pick your music folder (such as `Music`) on first launch. Updates are supported directly inside the app with SHA-256 verification.
-- **F-Droid & IzzyOnDroid** *(without self-updater)*: Inclusion requests for **F-Droid** and **IzzyOnDroid** are currently under review (direct store links will be added once published). Meanwhile, clean `fdroid` builds (`Pyure-<version>-android-fdroid.apk` and split-per-ABI `Pyure-<version>-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk`) are attached to Releases, and packaging details live in [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 and Windows 11 (x64)
 - **Installer**: Download `Pyure-<version>-windows-x64-setup.exe` and run the setup.
@@ -140,7 +138,6 @@ Licensed under the [MIT License](LICENSE).
 - Надёжно играет в фоне на Android и управляется со шторки уведомлений, экрана блокировки, гарнитуры и аппаратных клавиш / SMTC на Windows.
 - На Android открывает локальную музыку через системный Storage Access Framework (SAF) и не запрашивает доступ ко всей памяти устройства; сеть используется только для онлайн-поиска/стриминга открытой музыки и проверки обновлений с GitHub Releases.
 - Поддерживает обновление прямо внутри приложения с проверкой **SHA-256** (`SHA256SUMS.txt`) на Android (APK), Windows (тихий установщик или **Portable** ZIP с маркером `portable` и локальной папкой `pyure_data`) и подбор пакета на Linux.
-- Отдельный **F-Droid-совместимый флейвор (`fdroid`)**: без встроенного самообновления, `FileProvider` и `REQUEST_INSTALL_PACKAGES`, с отключённой загрузкой бинарного `sqlite3` под Android (используется системный `sqflite_android`), облегчёнными split-per-ABI APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) и двуязычными метаданными **Fastlane** (`en-US`, `ru-RU`).
 
 ### Установка
 
@@ -148,7 +145,6 @@ Licensed under the [MIT License](LICENSE).
 
 #### Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi)
 - **GitHub Releases**: скачайте `Pyure-<версия>-android.apk`, установите APK и при первом запуске выберите папку с музыкой (например `Music`). Обновления можно получать прямо внутри приложения с проверкой SHA-256.
-- **F-Droid и IzzyOnDroid** *(без самообновления)*: заявки на добавление в **F-Droid** и **IzzyOnDroid** уже отправлены и ожидают проверки (прямые ссылки на каталоги появятся после публикации). До этого чистые F-Droid-сборки (`Pyure-<версия>-android-fdroid.apk` и облегчённые по ABI `Pyure-<версия>-android-fdroid-{arm64-v8a,armeabi-v7a,x86_64}.apk`) доступны в Releases; рецепт и инструкции — в [docs/fdroid/README.md](docs/fdroid/README.md).
 
 #### Windows 10 и Windows 11 (x64)
 - **Установщик**: скачайте `Pyure-<версия>-windows-x64-setup.exe` и запустите установку.
