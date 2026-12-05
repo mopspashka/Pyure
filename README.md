@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.png" alt="Pyure" width="112" height="112" />
+<img src="docs/banner.png" alt="Pyure" width="100%" />
 
 # Pyure
 
