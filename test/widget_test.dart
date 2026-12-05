@@ -1521,22 +1521,6 @@ void main() {
     expect(radio.length, 1);
     expect(radio.first.isLiveStream, isTrue);
     expect(radio.first.toLibraryTrack().folderUri, 'online:radio');
-
-    final itunes = OnlineMusicService.parseItunesResponse({
-      'results': [
-        {
-          'trackId': 777,
-          'trackName': 'Nightmare',
-          'artistName': 'Sarcófago',
-          'collectionName': 'I.N.R.I.',
-          'previewUrl': 'https://audio-ssl.itunes.apple.com/preview.m4a',
-          'artworkUrl100': 'https://is1-ssl.mzstatic.com/100x100bb.jpg',
-        },
-      ],
-    });
-    expect(itunes.length, 1);
-    expect(itunes.first.durationMs, 30000);
-    expect(itunes.first.artworkUrl, 'https://is1-ssl.mzstatic.com/600x600bb.jpg');
   });
 
   test('OnlineLibraryNotifier добавляет и удаляет онлайн-треки в БД без дублей', () async {
@@ -1625,7 +1609,8 @@ void main() {
     // Переключаемся на Онлайн-поиск и запускаем поиск.
     await tester.tap(find.text('Онлайн'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Synthwave'));
+    await tester.enterText(find.byType(TextField).first, 'synthwave');
+    await tester.tap(find.byIcon(Icons.search_rounded).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Midnight CC'), findsOneWidget);
@@ -1900,7 +1885,8 @@ void main() {
       // В Онлайн-поиске кнопка передаёт SearchByMode в сервис.
       await tester.tap(find.text('Онлайн'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Synthwave'));
+      await tester.enterText(find.byType(TextField).first, 'synthwave');
+      await tester.tap(find.byIcon(Icons.search_rounded).first);
       await tester.pumpAndSettle();
       expect(fakeOnline.lastSearchBy, SearchByMode.all);
 

@@ -186,11 +186,6 @@ class AppStrings {
         'Radio (LIVE)',
       ),
       OnlineMusicPlatform.somafm => 'SomaFM (LIVE)',
-      OnlineMusicPlatform.itunes => _pick(
-        'iTunes (30с)',
-        'iTunes (30s)',
-        'iTunes (30s)',
-      ),
     };
   }
 
@@ -481,9 +476,9 @@ class AppStrings {
     'Nettbiblioteket er tomt',
   );
   String get onlineEmptySubtitle => _pick(
-    'Ищите музыку на 10 открытых площадках (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Радио, SomaFM, iTunes) — добавленные треки появятся здесь.',
-    'Search music across 10 open catalogs (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio, SomaFM, iTunes) — saved tracks will appear here.',
-    'Søk etter musikk på 10 åpne kataloger (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio, SomaFM, iTunes) – lagrede spor vises her.',
+    'Ищите музыку на 9 открытых площадках (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Радио, SomaFM) — добавленные треки появятся здесь.',
+    'Search music across 9 open catalogs (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio, SomaFM) — saved tracks will appear here.',
+    'Søk etter musikk på 9 åpne kataloger (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio, SomaFM) – lagrede spor vises her.',
   );
   String get goToOnlineSearch => _pick(
     'Перейти к онлайн-поиску',
@@ -659,14 +654,14 @@ class AppStrings {
     'Spor ($count)',
   );
   String get onlineSearchHeroTitle => _pick(
-    'Поиск по 10 открытым музыкальным площадкам',
-    'Search 10 open music catalogs',
-    'Søk i 10 åpne musikkataloger',
+    'Поиск по открытым музыкальным площадкам',
+    'Search open music catalogs',
+    'Søk i åpne musikkataloger',
   );
   String get onlineSearchHeroSubtitle => _pick(
-    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, SomaFM и iTunes (30с).',
-    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, SomaFM, and iTunes (30s).',
-    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, SomaFM og iTunes (30s).',
+    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser и SomaFM.',
+    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, and SomaFM.',
+    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser og SomaFM.',
   );
   String get searchingOnline => _pick(
     'Ищем на бесплатных площадках...',
@@ -694,9 +689,9 @@ class AppStrings {
     'Spor, artist eller album...',
   );
   String get onlineHintArtist => _pick(
-    'Исполнитель на 10 открытых площадках...',
-    'Artist across 10 open catalogs...',
-    'Artist i 10 åpne kataloger...',
+    'Исполнитель онлайн...',
+    'Artist online...',
+    'Artist på nett...',
   );
   String get onlineHintTitle => _pick(
     'Название трека или альбома онлайн...',
@@ -704,9 +699,9 @@ class AppStrings {
     'Sportittel eller album på nett...',
   );
   String get onlineHintAll => _pick(
-    'Трек, группа или радио (10 площадок)...',
-    'Track, artist, or radio (10 catalogs)...',
-    'Spor, band eller radio (10 kataloger)...',
+    'Трек, группа или радио...',
+    'Track, artist, or radio...',
+    'Spor, band eller radio...',
   );
   String get searchOnlineTooltip =>
       _pick('Найти онлайн', 'Search online', 'Søk på nett');

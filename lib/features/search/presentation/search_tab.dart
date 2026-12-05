@@ -34,18 +34,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   late final TextEditingController _onlineController;
   Timer? _onlineDebounce;
 
-  static const List<({String? label, String query})> _quickTags = [
-    (label: null, query: ''),
-    (label: 'Metal', query: 'metal'),
-    (label: 'Rock', query: 'rock'),
-    (label: 'Punk', query: 'punk'),
-    (label: 'Synthwave', query: 'synthwave'),
-    (label: 'Lo-Fi', query: 'lofi'),
-    (label: 'Ambient', query: 'ambient'),
-    (label: 'Jazz', query: 'jazz'),
-    (label: 'Classical', query: 'classical'),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -236,10 +224,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                       ),
                     ],
                   ),
-                  if (scope == SearchScope.online) ...[
-                    const SizedBox(height: 8),
-                    const _PlatformChipsBar(),
-                  ],
                 ],
               ),
             ),
@@ -556,19 +540,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final tag in _quickTags)
-                    ActionChip(
-                      label: Text(tag.label ?? s.quickTagPopular),
-                      onPressed: () => _submitOnlineSearch(tag.query),
-                    ),
-                ],
-              ),
             ],
           ),
         ),
@@ -783,36 +754,6 @@ class _OnlineSearchInput extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _PlatformChipsBar extends ConsumerWidget {
-  const _PlatformChipsBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppStrings.of(context);
-    final selectedPlatform = ref.watch(
-      onlineSearchProvider.select((st) => st.selectedPlatform),
-    );
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final platform in OnlineMusicPlatform.values) ...[
-            ChoiceChip(
-              label: Text(s.onlinePlatformLabel(platform)),
-              selected: selectedPlatform == platform,
-              onSelected: (_) =>
-                  ref.read(onlineSearchProvider.notifier).setPlatform(platform),
-            ),
-            if (platform != OnlineMusicPlatform.values.last)
-              const SizedBox(width: 8),
-          ],
-        ],
-      ),
     );
   }
 }

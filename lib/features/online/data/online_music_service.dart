@@ -19,8 +19,7 @@ enum OnlineMusicPlatform {
   hearthis(labelRu: 'HearThis.at', badge: 'HearThis.at'),
   wikimedia(labelRu: 'Wikimedia', badge: 'Wikimedia'),
   radio(labelRu: 'Радио (LIVE)', badge: 'LIVE'),
-  somafm(labelRu: 'SomaFM (LIVE)', badge: 'SomaFM'),
-  itunes(labelRu: 'iTunes (30с)', badge: 'Превью 30с');
+  somafm(labelRu: 'SomaFM (LIVE)', badge: 'SomaFM');
 
   const OnlineMusicPlatform({required this.labelRu, required this.badge});
 
@@ -113,9 +112,9 @@ int parseFlexibleDurationMs(Object? raw) {
   return (seconds * 1000).round();
 }
 
-/// Клиент поиска музыки по 10 открытым и публичным каталогам без API-ключей:
+/// Клиент поиска музыки по 9 открытым и публичным каталогам без API-ключей:
 /// Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at,
-/// Wikimedia Commons, Radio Browser, SomaFM и iTunes (превью 30с).
+/// Wikimedia Commons, Radio Browser и SomaFM.
 class OnlineMusicService {
   OnlineMusicService({HttpClient Function()? httpClientFactory})
     : _httpClientFactory = httpClientFactory ?? _defaultClient;
@@ -150,7 +149,6 @@ class OnlineMusicService {
         OnlineMusicPlatform.wikimedia,
         OnlineMusicPlatform.radio,
         OnlineMusicPlatform.somafm,
-        OnlineMusicPlatform.itunes,
       ],
       _ => [platform],
     };
@@ -175,10 +173,6 @@ class OnlineMusicService {
               OnlineMusicPlatform.wikimedia => await _searchWikimedia(trimmed),
               OnlineMusicPlatform.radio => await _searchRadio(trimmed),
               OnlineMusicPlatform.somafm => await _searchSomaFm(trimmed),
-              OnlineMusicPlatform.itunes => await _searchItunes(
-                trimmed,
-                searchBy: searchBy,
-              ),
               OnlineMusicPlatform.all => const <OnlineTrackResult>[],
             };
             hadAnySuccess = true;
@@ -265,8 +259,6 @@ class OnlineMusicService {
         await runStep(() => _searchRadio('rock'));
       case OnlineMusicPlatform.somafm:
         await runStep(() => _searchSomaFm(''));
-      case OnlineMusicPlatform.itunes:
-        await runStep(() => _searchItunes('synthwave'));
     }
 
     if (!hadSuccess && lastError != null) {
@@ -1072,69 +1064,6 @@ class OnlineMusicService {
         ),
       );
       if (out.length >= 12) break;
-    }
-    return out;
-  }
-
-  // ---------------------------------------------------------------------------
-  // iTunes Search API (официальные превью 30с)
-  // ---------------------------------------------------------------------------
-
-  Future<List<OnlineTrackResult>> _searchItunes(
-    String query, {
-    SearchByMode searchBy = SearchByMode.all,
-  }) async {
-    final params = <String, String>{
-      'term': query,
-      'media': 'music',
-      'entity': 'song',
-      'limit': '15',
-    };
-    if (searchBy == SearchByMode.artist) {
-      params['attribute'] = 'artistTerm';
-    } else if (searchBy == SearchByMode.title) {
-      params['attribute'] = 'songTerm';
-    }
-    final uri = Uri.https('itunes.apple.com', '/search', params);
-    return parseItunesResponse(await _getJson(uri));
-  }
-
-  static List<OnlineTrackResult> parseItunesResponse(dynamic decoded) {
-    if (decoded is! Map<String, dynamic>) return const [];
-    final results = decoded['results'];
-    if (results is! List) return const [];
-
-    final out = <OnlineTrackResult>[];
-    for (final raw in results) {
-      if (raw is! Map) continue;
-      final title = (raw['trackName'] as String?)?.trim() ?? '';
-      final artist = (raw['artistName'] as String?)?.trim() ?? '';
-      final preview = (raw['previewUrl'] as String?)?.trim() ?? '';
-      if (title.isEmpty ||
-          artist.isEmpty ||
-          !preview.toLowerCase().startsWith('https://')) {
-        continue;
-      }
-
-      final album = (raw['collectionName'] as String?)?.trim() ?? 'iTunes';
-      final rawArt = (raw['artworkUrl100'] as String?)?.trim();
-      final hiResArt = (rawArt != null && rawArt.startsWith('https://'))
-          ? rawArt.replaceFirst('100x100bb', '600x600bb')
-          : null;
-      final trackId = raw['trackId']?.toString() ?? preview;
-
-      out.add(
-        OnlineTrackResult(
-          id: 'itunes:$trackId',
-          platform: OnlineMusicPlatform.itunes,
-          title: title,
-          artist: artist,
-          album: album,
-          streamUrl: preview,
-          artworkUrl: hiResArt,
-          durationMs: 30000,
-        ),
-      );
     }
     return out;
   }
