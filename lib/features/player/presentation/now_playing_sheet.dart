@@ -304,10 +304,19 @@ class NowPlayingSheet extends ConsumerWidget {
                               const SizedBox(height: 20),
                               const _SeekSliderSection(),
                               const SizedBox(height: 16),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xCC0C0C0D),
+                                  border: Border.all(color: pyure.cardBorder),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  children: [
                                   if (isRemoteHttpSource(track.sourceUri))
                                     Consumer(
                                       builder: (context, ref, _) {
@@ -451,7 +460,8 @@ class NowPlayingSheet extends ConsumerWidget {
                                           : pyure.subtleText,
                                     ),
                                   ),
-                                ],
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 18),
                               Row(
