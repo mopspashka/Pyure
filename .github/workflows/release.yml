@@ -2,14 +2,26 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+    paths:
+      - "lib/**"
+      - "android/**"
+      - "windows/**"
+      - "linux/**"
+      - "assets/**"
+      - "installer/**"
+      - "pubspec.yaml"
   workflow_dispatch:
     inputs:
       tag:
         description: "Тег релиза (если пусто — v<версия из pubspec.yaml>)"
         required: false
         default: ""
+
+concurrency:
+  group: pyure-release
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -75,7 +87,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release --flavor standard
+      - run: flutter build apk --release --flavor standard --dart-define=APP_COMMIT_SHA=${{ github.sha }}
 
       - name: Verify APK permissions, ABIs, and resources
         run: |
@@ -175,7 +187,7 @@ jobs:
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - run: flutter pub get
-      - run: flutter build windows --release
+      - run: flutter build windows --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
 
       - name: Verify bundled MSVC runtime libraries
         shell: pwsh
@@ -249,7 +261,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - run: flutter pub get
-      - run: flutter build linux --release
+      - run: flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
 
       - name: Package Linux releases (.deb, .rpm, .pkg.tar.zst, .tar.gz)
         run: |
@@ -290,7 +302,8 @@ jobs:
           elif [ "${{ github.ref_type }}" = "tag" ]; then
             echo "name=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=v${VERSION}" >> "$GITHUB_OUTPUT"
+            SHORT_VER=$(echo "$VERSION" | sed -E 's/\.0$//')
+            echo "name=v${SHORT_VER}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Generate SHA256SUMS.txt
@@ -335,5 +348,7 @@ jobs:
             - `Pyure-*-linux-x64.pkg.tar.zst` — пакет для Arch Linux (`sudo pacman -U ./Pyure-*.pkg.tar.zst`).
             - `Pyure-*-linux-x64.tar.gz` — портативный архив для Linux (`bash install.sh`).
             - `SHA256SUMS.txt` — контрольные суммы SHA-256 всех файлов релиза.
+
+            <!-- pyure-commit: ${{ github.sha }} -->
           files: |
             release-assets/*

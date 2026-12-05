@@ -159,7 +159,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       final release = await service.fetchLatestRelease();
       if (_disposed) return;
       if (release == null ||
-          !SemVer.isNewer(release.version, appInfo.version)) {
+          !isReleaseUpdateAvailable(release, currentVersion: appInfo.version)) {
         state = state.copyWith(
           phase: silent ? AppUpdatePhase.idle : AppUpdatePhase.upToDate,
           currentVersion: appInfo.version,

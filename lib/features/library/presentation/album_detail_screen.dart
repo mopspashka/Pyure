@@ -8,6 +8,7 @@ import '../../../core/models/album.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/mini_player.dart';
+import '../../player/presentation/now_playing_sheet.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'artist_detail_screen.dart';
@@ -94,12 +95,29 @@ class AlbumDetailScreen extends ConsumerWidget {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.end,
                                               children: [
-                                                ArtworkBox(
-                                                  artworkPath:
-                                                      album.artworkPath,
-                                                  size: 180,
-                                                  borderRadius: 16,
-                                                  iconSize: 64,
+                                                GestureDetector(
+                                                  onTap:
+                                                      (album.artworkPath !=
+                                                              null &&
+                                                          album
+                                                              .artworkPath!
+                                                              .isNotEmpty)
+                                                      ? () =>
+                                                            showFullscreenArtwork(
+                                                              context,
+                                                              artworkPath: album
+                                                                  .artworkPath!,
+                                                              title:
+                                                                  album.title,
+                                                            )
+                                                      : null,
+                                                  child: ArtworkBox(
+                                                    artworkPath:
+                                                        album.artworkPath,
+                                                    size: 180,
+                                                    borderRadius: 0,
+                                                    iconSize: 64,
+                                                  ),
                                                 ),
                                                 const SizedBox(width: 24),
                                                 Expanded(
@@ -132,12 +150,30 @@ class AlbumDetailScreen extends ConsumerWidget {
                                           : Column(
                                               children: [
                                                 Center(
-                                                  child: ArtworkBox(
-                                                    artworkPath:
-                                                        album.artworkPath,
-                                                    size: 200,
-                                                    borderRadius: 18,
-                                                    iconSize: 64,
+                                                  child: GestureDetector(
+                                                    onTap:
+                                                        (album.artworkPath !=
+                                                                null &&
+                                                            album
+                                                                .artworkPath!
+                                                                .isNotEmpty)
+                                                        ? () =>
+                                                              showFullscreenArtwork(
+                                                                context,
+                                                                artworkPath:
+                                                                    album
+                                                                        .artworkPath!,
+                                                                title: album
+                                                                    .title,
+                                                              )
+                                                        : null,
+                                                    child: ArtworkBox(
+                                                      artworkPath:
+                                                          album.artworkPath,
+                                                      size: 200,
+                                                      borderRadius: 0,
+                                                      iconSize: 64,
+                                                    ),
                                                   ),
                                                 ),
                                                 const SizedBox(height: 18),

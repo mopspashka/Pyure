@@ -248,10 +248,35 @@ void main() {
       expect(prefs.getScrollOffset('albums'), 420.5);
     });
 
-    test('SemVer treats 2.3 as newer than 0.2.2', () {
+    test('SemVer treats 2.3 as newer than 0.2.2 and detects same-version hotfixes', () {
       expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.3.0');
       expect(SemVer.isNewer('v2.3', '0.2.2'), isTrue);
       expect(SemVer.isNewer('v2.3', '2.2'), isTrue);
+
+      final hotfixRelease = AppReleaseInfo.fromGitHubJson({
+        'tag_name': 'v2.3',
+        'html_url': 'https://github.com/mopspashka/Pyure/releases/tag/v2.3',
+        'body': 'Notes\n\n<!-- pyure-commit: abcdef1234567890 -->',
+        'assets': const <Object>[],
+      })!;
+      expect(hotfixRelease.buildCommit, 'abcdef1234567890');
+      expect(hotfixRelease.notes, 'Notes');
+      expect(
+        isReleaseUpdateAvailable(
+          hotfixRelease,
+          currentVersion: '2.3',
+          currentBuildCommit: '1111111111111111',
+        ),
+        isTrue,
+      );
+      expect(
+        isReleaseUpdateAvailable(
+          hotfixRelease,
+          currentVersion: '2.3',
+          currentBuildCommit: 'abcdef1234567890',
+        ),
+        isFalse,
+      );
     });
   });
 }

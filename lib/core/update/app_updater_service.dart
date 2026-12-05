@@ -13,6 +13,10 @@ import '../platform/portable_storage.dart';
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
 const String kCurrentAppVersion = '2.3';
 
+/// SHA коммита сборки (передаётся из CI через `--dart-define=APP_COMMIT_SHA=...`)
+/// для обнаружения мелких обновлений (хотфиксов) внутри той же версии.
+const String kCurrentBuildCommit = String.fromEnvironment('APP_COMMIT_SHA');
+
 /// True, если приложение собрано для F-Droid (без самообновления из GitHub Releases).
 const bool kIsFdroidBuild = bool.fromEnvironment('FDROID');
 
@@ -162,6 +166,7 @@ class AppReleaseInfo {
     required this.releaseUrl,
     required this.notes,
     required this.assets,
+    this.buildCommit,
   });
 
   final String tagName;
@@ -169,6 +174,11 @@ class AppReleaseInfo {
   final String releaseUrl;
   final String notes;
   final List<AppReleaseAsset> assets;
+  final String? buildCommit;
+
+  static final RegExp _commitMarkerRe = RegExp(
+    r'<!--\s*pyure-commit:\s*([0-9a-fA-F]{7,40})\s*-->',
+  );
 
   /// Возвращает asset с контрольными суммами `SHA256SUMS.txt`, если он есть в релизе.
   AppReleaseAsset? get sha256SumsAsset {
@@ -191,7 +201,10 @@ class AppReleaseInfo {
     final releaseUrl = (rawUrl != null && rawUrl.isNotEmpty)
         ? rawUrl
         : kGitHubReleasesPageUrl;
-    final notes = ((json['body'] as String?) ?? '').trim();
+    final rawNotes = ((json['body'] as String?) ?? '').trim();
+    final commitMatch = _commitMarkerRe.firstMatch(rawNotes);
+    final buildCommit = commitMatch?.group(1)?.toLowerCase();
+    final notes = rawNotes.replaceAll(_commitMarkerRe, '').trim();
 
     final rawAssets = json['assets'];
     final assets = <AppReleaseAsset>[];
@@ -214,8 +227,32 @@ class AppReleaseInfo {
       releaseUrl: releaseUrl,
       notes: notes,
       assets: List.unmodifiable(assets),
+      buildCommit: buildCommit,
     );
   }
+}
+
+/// Проверяет, новее ли релиз [release] установленной сборки:
+/// учитывает как рост SemVer, так и свежий коммит-хотфикс внутри той же версии.
+bool isReleaseUpdateAvailable(
+  AppReleaseInfo release, {
+  required String currentVersion,
+  String currentBuildCommit = kCurrentBuildCommit,
+}) {
+  if (SemVer.isNewer(release.version, currentVersion)) {
+    return true;
+  }
+  final remoteVer = SemVer.tryParse(release.version);
+  final localVer = SemVer.tryParse(currentVersion);
+  if (remoteVer == null || localVer == null) return false;
+  if (remoteVer.compareTo(localVer) == 0) {
+    final remoteCommit = release.buildCommit?.trim().toLowerCase() ?? '';
+    final localCommit = currentBuildCommit.trim().toLowerCase();
+    if (remoteCommit.isNotEmpty && remoteCommit != localCommit) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Подбирает наиболее подходящий файл релиза для целевой платформы.

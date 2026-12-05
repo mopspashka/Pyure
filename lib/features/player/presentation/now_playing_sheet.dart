@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -207,7 +209,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                   onTap:
                                       (track.artworkPath != null &&
                                           track.artworkPath!.isNotEmpty)
-                                      ? () => _showFullscreenArtwork(
+                                      ? () => showFullscreenArtwork(
                                           context,
                                           artworkPath: track.artworkPath!,
                                           title: track.album.isNotEmpty
@@ -512,16 +514,42 @@ class NowPlayingSheet extends ConsumerWidget {
   }
 }
 
-Future<void> _showFullscreenArtwork(
+/// Открывает обложку в оригинальном качестве во весь экран с зумом (ПК и телефоны).
+Future<void> showFullscreenArtwork(
   BuildContext context, {
   required String artworkPath,
   required String title,
 }) {
   return showDialog<void>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.94),
+    barrierColor: Colors.black.withValues(alpha: 0.96),
     builder: (ctx) {
       final s = AppStrings.of(ctx);
+      final isRemote = isRemoteHttpSource(artworkPath);
+      final Widget fullImage = isRemote
+          ? Image.network(
+              artworkPath,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => ArtworkBox(
+                artworkPath: artworkPath,
+                borderRadius: 0,
+                iconSize: 96,
+              ),
+            )
+          : Image.file(
+              File(artworkPath),
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => ArtworkBox(
+                artworkPath: artworkPath,
+                borderRadius: 0,
+                iconSize: 96,
+              ),
+            );
+
       return Dialog.fullscreen(
         backgroundColor: Colors.black,
         child: CallbackShortcuts(
@@ -531,59 +559,52 @@ Future<void> _showFullscreenArtwork(
           },
           child: Focus(
             autofocus: true,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(ctx).pop(),
-                  child: InteractiveViewer(
-                    minScale: 1.0,
-                    maxScale: 4.0,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: 720,
-                            maxHeight: 720,
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          child: ArtworkBox(
-                            artworkPath: artworkPath,
-                            borderRadius: 0,
-                            iconSize: 96,
+                        ),
+                        IconButton(
+                          tooltip: s.close,
+                          color: Colors.white,
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.of(ctx).pop(),
+                      child: InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 5.0,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: fullImage,
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: MediaQuery.viewPaddingOf(ctx).top + 8,
-                  left: 16,
-                  right: 12,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: s.close,
-                        color: Colors.white,
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
