@@ -148,7 +148,7 @@ class TracksTab extends ConsumerWidget {
                               ])
                             : const <({String letter, int itemIndex})>[];
                         final rightPad = alphaEntries.length >= 3
-                            ? hPad + 22
+                            ? hPad + 36
                             : hPad - 4;
 
                         return Stack(

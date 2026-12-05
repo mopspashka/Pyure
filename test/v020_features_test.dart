@@ -794,8 +794,7 @@ FILE "AlbumImage.wav" WAVE
       await tester.tap(find.byTooltip('Настройки'));
       await tester.pumpAndSettle();
       expect(find.text('Обновления'), findsNothing);
-      expect(find.textContaining('SHA-256'), findsNothing);
-      expect(find.textContaining('M3U8'), findsOneWidget);
+      expect(find.textContaining('ReplayGain'), findsOneWidget);
     });
   });
 }

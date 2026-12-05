@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/pyure_theme.dart';
@@ -38,16 +40,19 @@ List<({String letter, int itemIndex})> buildAlphabetIndex(List<String> keys) {
   ];
 }
 
-/// Быстрая алфавитная полоска `A–Z / А–Я` у правого края списка.
+/// Быстрая алфавитная полоска `A–Z / А–Я`, смещённая левее системного скроллбара,
+/// с крупным плавно исчезающим индикатором выбранной буквы.
 class AlphabetScrollbar extends StatefulWidget {
   const AlphabetScrollbar({
     required this.entries,
     required this.onJumpToIndex,
+    this.rightInset = 14.0,
     super.key,
   });
 
   final List<({String letter, int itemIndex})> entries;
   final ValueChanged<int> onJumpToIndex;
+  final double rightInset;
 
   @override
   State<AlphabetScrollbar> createState() => _AlphabetScrollbarState();
@@ -55,18 +60,32 @@ class AlphabetScrollbar extends StatefulWidget {
 
 class _AlphabetScrollbarState extends State<AlphabetScrollbar> {
   String? _activeLetter;
+  String? _badgeLetter;
+  bool _badgeVisible = false;
   int? _lastJumpedIndex;
+  Timer? _fadeTimer;
 
-  void _handleLocalDy(double dy, double totalHeight) {
+  @override
+  void dispose() {
+    _fadeTimer?.cancel();
+    super.dispose();
+  }
+
+  void _selectAtDy(double dy, double totalHeight) {
     if (widget.entries.isEmpty || totalHeight <= 0) return;
+    _fadeTimer?.cancel();
     final ratio = (dy / totalHeight).clamp(0.0, 0.9999);
     final idx = (ratio * widget.entries.length).floor().clamp(
       0,
       widget.entries.length - 1,
     );
     final entry = widget.entries[idx];
-    if (_activeLetter != entry.letter) {
-      setState(() => _activeLetter = entry.letter);
+    if (_activeLetter != entry.letter || !_badgeVisible) {
+      setState(() {
+        _activeLetter = entry.letter;
+        _badgeLetter = entry.letter;
+        _badgeVisible = true;
+      });
     }
     if (_lastJumpedIndex != entry.itemIndex) {
       _lastJumpedIndex = entry.itemIndex;
@@ -74,13 +93,16 @@ class _AlphabetScrollbarState extends State<AlphabetScrollbar> {
     }
   }
 
-  void _endDrag() {
-    if (_activeLetter != null) {
-      setState(() {
-        _activeLetter = null;
-        _lastJumpedIndex = null;
-      });
-    }
+  void _release() {
+    _fadeTimer?.cancel();
+    setState(() {
+      _activeLetter = null;
+      _lastJumpedIndex = null;
+    });
+    _fadeTimer = Timer(const Duration(milliseconds: 140), () {
+      if (!mounted) return;
+      setState(() => _badgeVisible = false);
+    });
   }
 
   @override
@@ -91,48 +113,64 @@ class _AlphabetScrollbarState extends State<AlphabetScrollbar> {
 
     return RepaintBoundary(
       child: Stack(
-        alignment: Alignment.centerRight,
+        alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          if (_activeLetter != null)
-            Positioned(
-              right: 34,
-              child: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  border: Border.all(color: theme.colorScheme.primary),
-                ),
-                child: Text(
-                  _activeLetter!,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+          IgnorePointer(
+            child: Center(
+              child: AnimatedOpacity(
+                opacity: _badgeVisible ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
+                child: _badgeLetter == null
+                    ? const SizedBox.shrink()
+                    : Container(
+                        width: 78,
+                        height: 78,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xE6141417),
+                          border: Border.all(
+                            color: theme.colorScheme.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                          _badgeLetter!,
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
               ),
             ),
+          ),
           Positioned(
-            right: 2,
-            top: 8,
-            bottom: 8,
+            right: widget.rightInset,
+            top: 10,
+            bottom: 10,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final height = constraints.maxHeight;
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  onTapDown: (d) => _selectAtDy(d.localPosition.dy, height),
+                  onTapUp: (_) => _release(),
+                  onTapCancel: _release,
+                  onLongPressStart: (d) =>
+                      _selectAtDy(d.localPosition.dy, height),
+                  onLongPressMoveUpdate: (d) =>
+                      _selectAtDy(d.localPosition.dy, height),
+                  onLongPressEnd: (_) => _release(),
                   onVerticalDragStart: (d) =>
-                      _handleLocalDy(d.localPosition.dy, height),
+                      _selectAtDy(d.localPosition.dy, height),
                   onVerticalDragUpdate: (d) =>
-                      _handleLocalDy(d.localPosition.dy, height),
-                  onVerticalDragEnd: (_) => _endDrag(),
-                  onVerticalDragCancel: _endDrag,
-                  onTapDown: (d) => _handleLocalDy(d.localPosition.dy, height),
-                  onTapUp: (_) => _endDrag(),
+                      _selectAtDy(d.localPosition.dy, height),
+                  onVerticalDragEnd: (_) => _release(),
+                  onVerticalDragCancel: _release,
                   child: SizedBox(
-                    width: 22,
+                    width: 24,
                     height: height,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -149,7 +187,7 @@ class _AlphabetScrollbarState extends State<AlphabetScrollbar> {
                                       ? FontWeight.w800
                                       : FontWeight.w500,
                                   color: _activeLetter == entry.letter
-                                      ? theme.colorScheme.primary
+                                      ? Colors.white
                                       : pyure.subtleText.withValues(alpha: 0.78),
                                 ),
                               ),

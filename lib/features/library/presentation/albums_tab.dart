@@ -69,7 +69,7 @@ class AlbumsTab extends ConsumerWidget {
               .setScrollOffset('albums', offset),
           builder: (context, controller) {
             final gridRightPad = showAlpha
-                ? (isWide ? hPad + 24 : 30.0)
+                ? (isWide ? hPad + 36 : 42.0)
                 : (isWide ? hPad : 14.0);
             final gridLeftPad = isWide ? hPad : 14.0;
             final gridAvailWidth =
