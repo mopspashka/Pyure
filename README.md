@@ -24,13 +24,7 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 | :---: | :---: |
 | ![Pyure album view](docs/screenshots/album-en.jpg) | ![Pyure track view](docs/screenshots/player-en.jpg) |
 
-| All tracks | Online tracks |
-| :---: | :---: |
-| ![Pyure all tracks](docs/screenshots/tracks-en.png) | ![Pyure online tracks](docs/screenshots/online.png) |
-
-| Online search | Offline search |
-| :---: | :---: |
-| ![Pyure online search](docs/screenshots/search-online.jpg) | ![Pyure offline search](docs/screenshots/search-offline.jpg) |
+![Pyure all tracks](docs/screenshots/tracks-en.png)
 
 ### Supported platforms
 
@@ -107,13 +101,7 @@ Licensed under the [MIT License](LICENSE).
 | :---: | :---: |
 | ![Окно альбома Pyure](docs/screenshots/album-ru.jpg) | ![Окно трека Pyure](docs/screenshots/player-ru.jpg) |
 
-| Все треки | Онлайн-треки |
-| :---: | :---: |
-| ![Все треки Pyure](docs/screenshots/tracks-ru.png) | ![Онлайн-треки Pyure](docs/screenshots/online.png) |
-
-| Поиск по онлайн-трекам | Поиск по оффлайн-трекам |
-| :---: | :---: |
-| ![Поиск по онлайн-трекам Pyure](docs/screenshots/search-online.jpg) | ![Поиск по оффлайн-трекам Pyure](docs/screenshots/search-offline.jpg) |
+![Все треки Pyure](docs/screenshots/tracks-ru.png)
 
 ### Поддерживаемые платформы
 
@@ -190,13 +178,7 @@ En hovedsakelig lokal, frakoblet musikkspiller uten reklame, kontoer eller unød
 | :---: | :---: |
 | ![Pyure albumvisning](docs/screenshots/album-nb.jpg) | ![Pyure sporvisning](docs/screenshots/player-nb.jpg) |
 
-| Alle spor | Nettspor |
-| :---: | :---: |
-| ![Pyure alle spor](docs/screenshots/tracks-nb.png) | ![Pyure nettspor](docs/screenshots/online.png) |
-
-| Nettsøk | Frakoblet søk |
-| :---: | :---: |
-| ![Pyure nettsøk](docs/screenshots/search-online.jpg) | ![Pyure frakoblet søk](docs/screenshots/search-offline.jpg) |
+![Pyure alle spor](docs/screenshots/tracks-nb.png)
 
 ### Støttede plattformer
 
