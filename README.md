@@ -18,15 +18,15 @@ A primarily local offline audio player with no ads, accounts, or intrusive permi
 
 ### Screenshots
 
-![Pyure main menu](docs/screenshots/albums.jpg)
+![Pyure main menu](docs/screenshots/albums-en.jpg)
 
 | Album view | Now Playing view |
 | :---: | :---: |
-| ![Pyure album view](docs/screenshots/album.jpg) | ![Pyure track view](docs/screenshots/player.jpg) |
+| ![Pyure album view](docs/screenshots/album-en.jpg) | ![Pyure track view](docs/screenshots/player-en.jpg) |
 
 | All tracks | Online tracks |
 | :---: | :---: |
-| ![Pyure all tracks](docs/screenshots/tracks.png) | ![Pyure online tracks](docs/screenshots/online.png) |
+| ![Pyure all tracks](docs/screenshots/tracks-en.png) | ![Pyure online tracks](docs/screenshots/online.png) |
 
 | Online search | Offline search |
 | :---: | :---: |
@@ -101,15 +101,15 @@ Licensed under the [MIT License](LICENSE).
 
 ### Скриншоты
 
-![Главное меню Pyure](docs/screenshots/albums.jpg)
+![Главное меню Pyure](docs/screenshots/albums-ru.jpg)
 
 | Экран альбома | Экран трека |
 | :---: | :---: |
-| ![Окно альбома Pyure](docs/screenshots/album.jpg) | ![Окно трека Pyure](docs/screenshots/player.jpg) |
+| ![Окно альбома Pyure](docs/screenshots/album-ru.jpg) | ![Окно трека Pyure](docs/screenshots/player-ru.jpg) |
 
 | Все треки | Онлайн-треки |
 | :---: | :---: |
-| ![Все треки Pyure](docs/screenshots/tracks.png) | ![Онлайн-треки Pyure](docs/screenshots/online.png) |
+| ![Все треки Pyure](docs/screenshots/tracks-ru.png) | ![Онлайн-треки Pyure](docs/screenshots/online.png) |
 
 | Поиск по онлайн-трекам | Поиск по оффлайн-трекам |
 | :---: | :---: |
@@ -184,15 +184,15 @@ En hovedsakelig lokal, frakoblet musikkspiller uten reklame, kontoer eller unød
 
 ### Skjermbilder
 
-![Pyure hovedmeny](docs/screenshots/albums.jpg)
+![Pyure hovedmeny](docs/screenshots/albums-nb.jpg)
 
 | Albumvisning | Spiller nå |
 | :---: | :---: |
-| ![Pyure albumvisning](docs/screenshots/album.jpg) | ![Pyure sporvisning](docs/screenshots/player.jpg) |
+| ![Pyure albumvisning](docs/screenshots/album-nb.jpg) | ![Pyure sporvisning](docs/screenshots/player-nb.jpg) |
 
 | Alle spor | Nettspor |
 | :---: | :---: |
-| ![Pyure alle spor](docs/screenshots/tracks.png) | ![Pyure nettspor](docs/screenshots/online.png) |
+| ![Pyure alle spor](docs/screenshots/tracks-nb.png) | ![Pyure nettspor](docs/screenshots/online.png) |
 
 | Nettsøk | Frakoblet søk |
 | :---: | :---: |
