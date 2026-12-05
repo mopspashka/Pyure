@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import 'now_playing_sheet.dart';
 import 'player_provider.dart';
@@ -17,6 +18,7 @@ class MiniPlayerBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final snap = ref.watch(
       playerProvider.select(
         (s) => (
@@ -73,7 +75,7 @@ class MiniPlayerBar extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        track?.title ?? 'Ничего не воспроизводится',
+                        track?.title ?? s.nothingPlaying,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -82,7 +84,7 @@ class MiniPlayerBar extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        track?.artist ?? 'Выберите трек из библиотеки',
+                        track?.artist ?? s.pickTrackHint,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: pyure.subtleText,
                         ),
@@ -164,14 +166,14 @@ class MiniPlayerBar extends ConsumerWidget {
                 ],
                 if (isWide)
                   IconButton(
-                    tooltip: 'Предыдущий трек',
+                    tooltip: s.previousTrack,
                     onPressed: track == null
                         ? null
                         : () => ref.read(playerProvider.notifier).previous(),
                     icon: const Icon(Icons.skip_previous_rounded),
                   ),
                 IconButton.filledTonal(
-                  tooltip: snap.isPlaying ? 'Пауза' : 'Воспроизвести',
+                  tooltip: snap.isPlaying ? s.pauseTooltip : s.playTooltip,
                   onPressed: track == null
                       ? null
                       : () =>
@@ -189,7 +191,7 @@ class MiniPlayerBar extends ConsumerWidget {
                         ),
                 ),
                 IconButton(
-                  tooltip: 'Следующий трек',
+                  tooltip: s.nextTrack,
                   onPressed: track == null
                       ? null
                       : () => ref.read(playerProvider.notifier).next(),

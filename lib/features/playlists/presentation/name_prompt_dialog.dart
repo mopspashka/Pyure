@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+
 /// Диалог ввода названия плейлиста с безопасным временем жизни [TextEditingController].
 Future<String?> showPlaylistNameDialog(
   BuildContext context, {
   required String title,
   required String confirmLabel,
   String initialValue = '',
-  String hintText = 'Название плейлиста',
+  String? hintText,
 }) {
   return showDialog<String>(
     context: context,
@@ -24,13 +26,13 @@ class _NamePromptDialog extends StatefulWidget {
     required this.title,
     required this.confirmLabel,
     required this.initialValue,
-    required this.hintText,
+    this.hintText,
   });
 
   final String title;
   final String confirmLabel;
   final String initialValue;
-  final String hintText;
+  final String? hintText;
 
   @override
   State<_NamePromptDialog> createState() => _NamePromptDialogState();
@@ -53,18 +55,21 @@ class _NamePromptDialogState extends State<_NamePromptDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return AlertDialog(
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: InputDecoration(hintText: widget.hintText),
+        decoration: InputDecoration(
+          hintText: widget.hintText ?? s.playlistNameHint,
+        ),
         onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Отмена'),
+          child: Text(s.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text),

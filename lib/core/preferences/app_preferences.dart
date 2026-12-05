@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,6 +51,8 @@ class AppPreferences {
   static const _kFolderUri = 'selected_folder_uri';
   static const _kFolderName = 'selected_folder_name';
   static const _kFolderIsSaf = 'selected_folder_is_saf';
+  static const _kSelectedFoldersJson = 'selected_folders_json';
+  static const _kAppLanguage = 'app_language';
   static const _kLastTrackId = 'last_track_id';
   static const _kLastTrackUri = 'last_track_uri';
   static const _kLastPositionMs = 'last_position_ms';
@@ -62,18 +65,117 @@ class AppPreferences {
   static const _kReplayGainMode = 'replay_gain_mode';
   static const _kAudioDeviceId = 'audio_device_id';
 
+  List<MusicFolderRef> getSelectedFolders() {
+    final raw = _store.getString(_kSelectedFoldersJson);
+    if (raw != null && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          final result = <MusicFolderRef>[];
+          final seen = <String>{};
+          for (final item in decoded) {
+            if (item is! Map) continue;
+            final uri = (item['uri'] as String?)?.trim() ?? '';
+            if (uri.isEmpty || !seen.add(uri)) continue;
+            final name = (item['displayName'] as String?)?.trim() ?? '';
+            final isSaf = item['isSafTree'] == true;
+            result.add(
+              MusicFolderRef(
+                uri: uri,
+                displayName: name.isEmpty ? 'Music' : name,
+                isSafTree: isSaf,
+              ),
+            );
+          }
+          return List<MusicFolderRef>.unmodifiable(result);
+        }
+      } catch (_) {}
+    }
+
+    // Legacy single-folder migration (v0.2.1 and earlier).
+    final legacyUri = _store.getString(_kFolderUri);
+    if (legacyUri == null || legacyUri.isEmpty) return const [];
+    final legacyName = _store.getString(_kFolderName) ?? 'Music';
+    final legacySaf = _store.getBool(_kFolderIsSaf) ?? false;
+    return List<MusicFolderRef>.unmodifiable([
+      MusicFolderRef(
+        uri: legacyUri,
+        displayName: legacyName,
+        isSafTree: legacySaf,
+      ),
+    ]);
+  }
+
+  Future<void> setSelectedFolders(List<MusicFolderRef> folders) async {
+    final deduped = <MusicFolderRef>[];
+    final seen = <String>{};
+    for (final folder in folders) {
+      if (folder.uri.trim().isEmpty || !seen.add(folder.uri)) continue;
+      deduped.add(folder);
+    }
+
+    final encoded = jsonEncode([
+      for (final f in deduped)
+        {
+          'uri': f.uri,
+          'displayName': f.displayName,
+          'isSafTree': f.isSafTree,
+        },
+    ]);
+    await _store.setString(_kSelectedFoldersJson, encoded);
+
+    if (deduped.isNotEmpty) {
+      final first = deduped.first;
+      await _store.setString(_kFolderUri, first.uri);
+      await _store.setString(_kFolderName, first.displayName);
+      await _store.setBool(_kFolderIsSaf, first.isSafTree);
+    } else {
+      await _store.remove(_kFolderUri);
+      await _store.remove(_kFolderName);
+      await _store.remove(_kFolderIsSaf);
+    }
+  }
+
+  Future<List<MusicFolderRef>> addSelectedFolder(MusicFolderRef folder) async {
+    final current = getSelectedFolders();
+    if (current.any((f) => f.uri == folder.uri)) {
+      return current;
+    }
+    final next = <MusicFolderRef>[...current, folder];
+    await setSelectedFolders(next);
+    return List<MusicFolderRef>.unmodifiable(next);
+  }
+
+  Future<List<MusicFolderRef>> removeSelectedFolder(String uri) async {
+    final current = getSelectedFolders();
+    final next = current.where((f) => f.uri != uri).toList(growable: false);
+    await setSelectedFolders(next);
+    return List<MusicFolderRef>.unmodifiable(next);
+  }
+
   MusicFolderRef? getSelectedFolder() {
-    final uri = _store.getString(_kFolderUri);
-    if (uri == null || uri.isEmpty) return null;
-    final name = _store.getString(_kFolderName) ?? 'Музыка';
-    final isSaf = _store.getBool(_kFolderIsSaf) ?? false;
-    return MusicFolderRef(uri: uri, displayName: name, isSafTree: isSaf);
+    final folders = getSelectedFolders();
+    return folders.isEmpty ? null : folders.first;
   }
 
   Future<void> setSelectedFolder(MusicFolderRef folder) async {
-    await _store.setString(_kFolderUri, folder.uri);
-    await _store.setString(_kFolderName, folder.displayName);
-    await _store.setBool(_kFolderIsSaf, folder.isSafTree);
+    await setSelectedFolders([folder]);
+  }
+
+  /// Сохранённый код языка интерфейса (`ru`, `en`, `nb`) или `null` (авто по системе).
+  String? getAppLanguageCode() {
+    final raw = _store.getString(_kAppLanguage)?.trim().toLowerCase();
+    if (raw == null || raw.isEmpty) return null;
+    return raw;
+  }
+
+  Future<void> setAppLanguageCode(String? code) async {
+    final normalized = code?.trim().toLowerCase();
+    if (normalized == null || normalized.isEmpty) {
+      await _store.remove(_kAppLanguage);
+    } else {
+      await _store.setString(_kAppLanguage, normalized);
+    }
   }
 
   int? getLastTrackId() => _store.getInt(_kLastTrackId);

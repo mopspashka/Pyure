@@ -253,10 +253,23 @@ class AppDatabase {
     return map;
   }
 
-  /// Синхронизирует библиотеку с текущим набором треков:
-  /// обновляет изменённые, добавляет новые и удаляет отсутствующие файлы.
+  /// Синхронизирует библиотеку с текущим набором треков одной папки.
   Future<void> syncFolderTracks({
     required String folderUri,
+    required List<Track> updatedOrNewTracks,
+    required Set<String> activeSourceUris,
+  }) async {
+    await syncFoldersTracks(
+      folderUris: <String>{folderUri},
+      updatedOrNewTracks: updatedOrNewTracks,
+      activeSourceUris: activeSourceUris,
+    );
+  }
+
+  /// Синхронизирует библиотеку с текущим набором треков нескольких корневых папок:
+  /// обновляет изменённые, добавляет новые и удаляет отсутствующие файлы.
+  Future<void> syncFoldersTracks({
+    required Set<String> folderUris,
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
   }) async {
@@ -273,7 +286,7 @@ class AppDatabase {
         final id = row['id'] as int;
         final uri = row['source_uri'] as String;
         final rowFolder = row['folder_uri'] as String;
-        if (rowFolder != folderUri || !activeSourceUris.contains(uri)) {
+        if (!folderUris.contains(rowFolder) || !activeSourceUris.contains(uri)) {
           idsToDelete.add(id);
         } else {
           existingIdByUri[uri] = id;
@@ -308,11 +321,31 @@ class AppDatabase {
             whereArgs: [existingId],
           );
         } else {
-          batch.insert('tracks', values);
+          batch.insert(
+            'tracks',
+            values,
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
         }
       }
       await batch.commit(noResult: true);
     });
+  }
+
+  /// Удаляет из локальной библиотеки все треки, принадлежащие указанной корневой папке.
+  Future<void> deleteTracksForFolder(String folderUri) async {
+    final db = await _getDb();
+    await db.delete(
+      'tracks',
+      where: 'folder_uri = ?',
+      whereArgs: [folderUri],
+    );
+  }
+
+  /// Полностью очищает локальные треки (когда удалены все корневые папки).
+  Future<void> deleteAllTracks() async {
+    final db = await _getDb();
+    await db.delete('tracks');
   }
 
   Future<List<Track>> getAllTracks({

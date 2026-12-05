@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/utils/formatters.dart';
 import 'player_provider.dart';
 
@@ -26,6 +27,7 @@ class _SleepTimerSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final snap = ref.watch(
       playerProvider.select(
         (s) => (
@@ -59,7 +61,7 @@ class _SleepTimerSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Таймер сна',
+                        s.sleepTimer,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -82,7 +84,7 @@ class _SleepTimerSheet extends ConsumerWidget {
                       notifier.cancelSleepTimer();
                       Navigator.of(context).pop();
                     },
-                    child: const Text('Отключить'),
+                    child: Text(s.disable),
                   ),
               ],
             ),
@@ -93,7 +95,7 @@ class _SleepTimerSheet extends ConsumerWidget {
               children: [
                 for (final min in _presetMinutes)
                   ActionChip(
-                    label: Text('$min мин'),
+                    label: Text(s.minutesChip(min)),
                     onPressed: () {
                       notifier.setSleepTimer(Duration(minutes: min));
                       Navigator.of(context).pop();
@@ -101,7 +103,7 @@ class _SleepTimerSheet extends ConsumerWidget {
                   ),
                 FilterChip(
                   avatar: const Icon(Icons.music_off_rounded, size: 16),
-                  label: const Text('После текущего трека'),
+                  label: Text(s.afterCurrentTrack),
                   selected: snap.afterTrack,
                   onSelected: (_) {
                     if (snap.afterTrack) {
@@ -126,7 +128,7 @@ class _SleepTimerSheet extends ConsumerWidget {
                       notifier.setSleepTimer(base + const Duration(minutes: 10));
                     },
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('+10 мин'),
+                    label: Text(s.plusTenMinutes),
                   ),
                 ],
               ),
@@ -194,9 +196,10 @@ class _SleepTimerCountdownTextState extends State<SleepTimerCountdownText> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     if (widget.afterTrack) {
       return Text(
-        widget.compact ? 'До конца' : 'Остановка после текущего трека',
+        widget.compact ? s.untilEndCompact : s.stopAfterCurrentTrack,
         style: widget.style,
       );
     }
@@ -206,7 +209,7 @@ class _SleepTimerCountdownTextState extends State<SleepTimerCountdownText> {
     final ms = remaining.isNegative ? 0 : remaining.inMilliseconds;
     final formatted = formatDurationMs(ms);
     return Text(
-      widget.compact ? formatted : 'Осталось: $formatted',
+      widget.compact ? formatted : s.sleepRemaining(formatted),
       style: widget.style,
     );
   }

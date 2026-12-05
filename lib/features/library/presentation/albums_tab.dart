@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/album_sort_order.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import 'album_detail_screen.dart';
 import 'library_provider.dart';
@@ -26,19 +26,23 @@ class AlbumsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final lib = ref.watch(
       libraryProvider.select(
-        (s) => (
-          albums: s.albums,
-          trackCount: s.tracks.length,
-          albumSortOrder: s.albumSortOrder,
-          selectedFolder: s.selectedFolder,
-          isInitialLoading: s.isInitialLoading,
-          isScanning: s.isScanning,
-          errorMessage: s.errorMessage,
+        (st) => (
+          albums: st.albums,
+          trackCount: st.tracks.length,
+          albumSortOrder: st.albumSortOrder,
+          selectedFolders: st.selectedFolders,
+          isInitialLoading: st.isInitialLoading,
+          isScanning: st.isScanning,
+          errorMessage: st.errorMessage,
         ),
       ),
     );
+    final foldersSummary = lib.selectedFolders.isEmpty
+        ? s.noFolderSelected
+        : lib.selectedFolders.map((f) => f.displayName).join(', ');
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -60,7 +64,7 @@ class AlbumsTab extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Альбомы',
+                          s.albumsTitle,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -70,10 +74,9 @@ class AlbumsTab extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(
                           lib.albums.isEmpty
-                              ? (lib.selectedFolder?.displayName ??
-                                    'Папка не выбрана')
-                              : '${lib.albums.length} альб. • '
-                                    '${formatTrackCount(lib.trackCount)}',
+                              ? foldersSummary
+                              : '${s.albumCountShort(lib.albums.length)} • '
+                                    '${s.trackCount(lib.trackCount)}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: pyure.subtleText,
                           ),
@@ -88,7 +91,7 @@ class AlbumsTab extends ConsumerWidget {
                           children: [
                             for (final order in AlbumSortOrder.values) ...[
                               ChoiceChip(
-                                label: Text(order.labelRu),
+                                label: Text(s.albumSortLabel(order)),
                                 selected: lib.albumSortOrder == order,
                                 onSelected: (_) => ref
                                     .read(libraryProvider.notifier)
@@ -149,9 +152,9 @@ class AlbumsTab extends ConsumerWidget {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                lib.selectedFolder == null
-                                    ? 'Выберите папку с музыкой'
-                                    : 'Аудиофайлы не найдены',
+                                lib.selectedFolders.isEmpty
+                                    ? s.pickMusicFolder
+                                    : s.noAudioFoundTitle,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -159,13 +162,11 @@ class AlbumsTab extends ConsumerWidget {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                lib.selectedFolder == null
-                                    ? 'Укажите папку с музыкой (MP3, FLAC, ALAC, '
-                                          'OGG, Opus, M4A, WAV, WMA, APE, WV, DSF и др.). '
-                                          'Теги, обложки и кэш хранятся локально.'
-                                    : 'В выбранной папке «${lib.selectedFolder!.displayName}» '
-                                          'не найдено поддерживаемых аудиофайлов. '
-                                          'Выберите другую папку или обновите библиотеку.',
+                                lib.selectedFolders.isEmpty
+                                    ? s.pickFolderDescription
+                                    : s.noAudioInFolderDescription(
+                                        foldersSummary,
+                                      ),
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: pyure.subtleText,
                                 ),
@@ -177,9 +178,13 @@ class AlbumsTab extends ConsumerWidget {
                                     ? null
                                     : () => ref
                                           .read(libraryProvider.notifier)
-                                          .pickFolderAndScan(),
+                                          .addFolderAndScan(),
                                 icon: const Icon(Icons.folder_open_rounded),
-                                label: const Text('Выбрать папку с музыкой'),
+                                label: Text(
+                                  lib.selectedFolders.isEmpty
+                                      ? s.pickMusicFolder
+                                      : s.addMusicFolder,
+                                ),
                               ),
                             ],
                           ),
@@ -322,9 +327,10 @@ class _ScanProgressCard extends ConsumerWidget {
         ),
       ),
     );
+    final s = AppStrings.of(context);
     final label = scan.total > 0
-        ? 'Сканирование: ${scan.processed} из ${scan.total}'
-        : 'Поиск аудиофайлов...';
+        ? s.scanProgressCount(scan.processed, scan.total)
+        : s.searchingAudioFiles;
 
     return Card(
       child: Padding(

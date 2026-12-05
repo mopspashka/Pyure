@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/playlist.dart';
 import '../../../core/models/track.dart';
 import '../../../core/utils/formatters.dart';
@@ -32,6 +33,7 @@ class PlaylistDetailScreen extends ConsumerStatefulWidget {
 
 class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   Future<void> _exportM3u8(UserPlaylist playlist, List<Track> tracks) async {
+    final s = AppStrings.of(context);
     final baseDir = tracks.isNotEmpty && !tracks.first.folderUri.startsWith('content://')
         ? tracks.first.folderUri
         : null;
@@ -43,7 +45,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         .trim();
     final fileName = '${safeName.isEmpty ? 'playlist' : safeName}.m3u8';
     final savedUri = await FilePicker.saveFile(
-      dialogTitle: 'Экспорт плейлиста M3U8',
+      dialogTitle: s.exportM3u8DialogTitle,
       fileName: fileName,
       bytes: Uint8List.fromList(utf8.encode(content)),
       mimeType: 'audio/x-mpegurl',
@@ -53,17 +55,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Плейлист сохранён: ${p.basename(savedUri.path)}'),
+          content: Text(s.playlistSavedSnack(p.basename(savedUri.path))),
           duration: const Duration(seconds: 2),
         ),
       );
   }
 
   Future<void> _renamePlaylist(UserPlaylist playlist) async {
+    final s = AppStrings.of(context);
     final newName = await showPlaylistNameDialog(
       context,
-      title: 'Переименовать плейлист',
-      confirmLabel: 'Сохранить',
+      title: s.renamePlaylist,
+      confirmLabel: s.save,
       initialValue: playlist.name,
     );
     if (newName != null && newName.trim().isNotEmpty) {
@@ -74,13 +77,14 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   }
 
   Future<void> _showPickTracksDialog(UserPlaylist playlist) async {
+    final s = AppStrings.of(context);
     final libTracks = ref.read(libraryProvider).tracks;
     final onlineTracks = ref.read(onlineLibraryProvider).tracks;
     final all = <Track>[...libTracks, ...onlineTracks];
     if (all.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('В библиотеке пока нет треков')),
+        SnackBar(content: Text(s.libraryHasNoTracksSnack)),
       );
       return;
     }
@@ -99,6 +103,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
 
     final playlists = ref.watch(playlistsProvider).playlists;
     var currentPlaylist = widget.playlist;
@@ -140,12 +145,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 title: Text(currentPlaylist.name),
                 actions: [
                   IconButton(
-                    tooltip: 'Добавить трек',
+                    tooltip: s.addTrack,
                     icon: const Icon(Icons.add_rounded),
                     onPressed: () => _showPickTracksDialog(currentPlaylist),
                   ),
                   IconButton(
-                    tooltip: 'Переименовать',
+                    tooltip: s.rename,
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => _renamePlaylist(currentPlaylist),
                   ),
@@ -165,7 +170,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                               child: CircularProgressIndicator(),
                             ),
                             error: (error, _) => Center(
-                              child: Text('Ошибка загрузки: $error'),
+                              child: Text(s.loadError(error)),
                             ),
                             data: (tracks) {
                               return Column(
@@ -185,7 +190,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                           WrapCrossAlignment.center,
                                       children: [
                                         Text(
-                                          formatTrackCount(tracks.length),
+                                          s.trackCount(tracks.length),
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
                                                 color: pyure.subtleText,
@@ -207,7 +212,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                             Icons.play_arrow_rounded,
                                             size: 18,
                                           ),
-                                          label: const Text('Слушать'),
+                                          label: Text(s.play),
                                         ),
                                         OutlinedButton.icon(
                                           onPressed: tracks.isEmpty
@@ -220,7 +225,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                             Icons.download_rounded,
                                             size: 18,
                                           ),
-                                          label: const Text('Экспорт M3U8'),
+                                          label: Text(s.exportM3u8),
                                         ),
                                       ],
                                     ),
@@ -237,7 +242,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   Text(
-                                                    'Плейлист пуст',
+                                                    s.playlistEmpty,
                                                     style: theme
                                                         .textTheme
                                                         .titleMedium
@@ -248,7 +253,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                                   ),
                                                   const SizedBox(height: 6),
                                                   Text(
-                                                    'Нажмите «+» сверху или добавьте любой трек / альбом через меню плейлистов.',
+                                                    s.playlistEmptyHint,
                                                     style: theme
                                                         .textTheme
                                                         .bodyMedium
@@ -314,7 +319,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                                     children: [
                                                       IconButton(
                                                         tooltip:
-                                                            'Убрать из плейлиста',
+                                                            s.removeFromPlaylist,
                                                         icon: const Icon(
                                                           Icons
                                                               .delete_outline_rounded,
@@ -405,6 +410,7 @@ class _QuickTrackPickerDialogState extends State<_QuickTrackPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final norm = normalizeSearchText(_query);
     final filtered = norm.isEmpty
         ? widget.allTracks
@@ -418,7 +424,7 @@ class _QuickTrackPickerDialogState extends State<_QuickTrackPickerDialog> {
               .toList(growable: false);
 
     return AlertDialog(
-      title: const Text('Добавить трек в плейлист'),
+      title: Text(s.addTrackToPlaylistTitle),
       content: SizedBox(
         width: 440,
         height: 420,
@@ -426,9 +432,9 @@ class _QuickTrackPickerDialogState extends State<_QuickTrackPickerDialog> {
           children: [
             TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Фильтр по названию или артисту...',
-                prefixIcon: Icon(Icons.search_rounded),
+              decoration: InputDecoration(
+                hintText: s.filterByTitleOrArtistHint,
+                prefixIcon: const Icon(Icons.search_rounded),
               ),
               onChanged: (v) => setState(() => _query = v),
             ),
@@ -461,7 +467,7 @@ class _QuickTrackPickerDialogState extends State<_QuickTrackPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Закрыть'),
+          child: Text(s.close),
         ),
       ],
     );

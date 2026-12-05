@@ -76,8 +76,6 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release --flavor standard
-      - run: flutter build apk --release --flavor fdroid --dart-define=FDROID=true
-      - run: flutter build apk --release --flavor fdroid --dart-define=FDROID=true --split-per-abi
 
       - name: Verify APK permissions, ABIs, and resources
         run: |
@@ -141,20 +139,12 @@ jobs:
           }
 
           verify_apk "build/app/outputs/flutter-apk/app-standard-release.apk" "yes" "arm64-v8a" "armeabi-v7a" "x86_64"
-          verify_apk "build/app/outputs/flutter-apk/app-fdroid-release.apk" "no" "arm64-v8a" "armeabi-v7a" "x86_64"
-          verify_apk "build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk" "no" "arm64-v8a"
-          verify_apk "build/app/outputs/flutter-apk/app-armeabi-v7a-fdroid-release.apk" "no" "armeabi-v7a"
-          verify_apk "build/app/outputs/flutter-apk/app-x86_64-fdroid-release.apk" "no" "x86_64"
 
       - name: Prepare APK artifacts
         run: |
           mkdir -p dist
           VER="${{ steps.ver.outputs.version }}"
           cp build/app/outputs/flutter-apk/app-standard-release.apk "dist/Pyure-${VER}-android.apk"
-          cp build/app/outputs/flutter-apk/app-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid.apk"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid-arm64-v8a.apk"
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid-armeabi-v7a.apk"
-          cp build/app/outputs/flutter-apk/app-x86_64-fdroid-release.apk "dist/Pyure-${VER}-android-fdroid-x86_64.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -320,6 +310,8 @@ jobs:
             В основном локальный офлайн-плеер с поддержкой популярных и Hi-Fi аудиоформатов, а также поиском бесплатной открытой музыки онлайн для Android (Google Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi, Redmi), Windows 10/11 и Linux (Debian, Ubuntu, Arch Linux, Fedora).
 
             ### Основные изменения (серия 0.2.x / ${{ steps.tag.outputs.name }})
+            - **Несколько корневых папок с музыкой**: добавляйте и удаляйте сразу несколько папок в настройках (Android SAF, Windows, Linux) — все треки объединяются в общую библиотеку и корректно отображаются в дереве вкладки «Папки».
+            - **Переключение языка интерфейса**: полная локализация на **Русский**, **English** и **Norsk (Bokmål)** с автоопределением языка системы и мгновенным переключением в настройках.
             - **Вкладка «Папки»**: древовидная навигация по реальным папкам и подпапкам коллекции (на Android SAF и ПК) с хлебными крошками и кнопкой воспроизведения всей папки.
             - **Локальные плейлисты + M3U/M3U8**: создание, переименование, удаление и сортировка треков перетаскиванием в SQLite, добавление треков и целых альбомов/папок в плейлист, импорт и экспорт `.m3u`/`.m3u8`.
             - **Поддержка CUE-листов (`.cue`)**: автоматическая разбивка цельных альбомов (`.flac`, `.ape`, `.wav`, `.wv` и др.) на виртуальные треки при сканировании (включая UTF-8, UTF-16 и Windows-1251), бесшовное переключение между треками образа.

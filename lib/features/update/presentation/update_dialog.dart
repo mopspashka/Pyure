@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/platform/portable_storage.dart';
 import 'update_provider.dart';
 
@@ -45,6 +46,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
     final notifier = ref.read(updateProvider.notifier);
     final theme = Theme.of(context);
     final pyure = theme.extension<PyureThemeExtension>()!;
+    final s = AppStrings.of(context);
     final isAndroid = !kIsWeb && Platform.isAndroid;
     final isWindows = !kIsWeb && Platform.isWindows;
     final isPortableWin = isWindows && PortableStorage.isPortableWindows();
@@ -59,7 +61,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
         children: [
           Icon(Icons.system_update_rounded, color: pyure.accentSilver),
           const SizedBox(width: 10),
-          const Expanded(child: Text('Обновление Pyure')),
+          Expanded(child: Text(s.updateDialogTitle)),
         ],
       ),
       content: SizedBox(
@@ -69,22 +71,22 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Текущая версия: ${state.currentVersion}',
+              s.currentVersionLabel(state.currentVersion),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: pyure.subtleText,
               ),
             ),
             const SizedBox(height: 14),
             if (state.phase == AppUpdatePhase.checking) ...[
-              const Row(
+              Row(
                 children: [
-                  SizedBox(
+                  const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  SizedBox(width: 12),
-                  Expanded(child: Text('Проверяем наличие новой версии...')),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(s.checkingForUpdates)),
                 ],
               ),
             ] else if (state.phase == AppUpdatePhase.upToDate) ...[
@@ -102,9 +104,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                       color: pyure.accentSilver,
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text('У вас установлена последняя версия.'),
-                    ),
+                    Expanded(child: Text(s.upToDateMessage)),
                   ],
                 ),
               ),
@@ -120,7 +120,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Доступна версия ${release.version}',
+                      s.versionAvailable(release.version),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -129,7 +129,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                       const SizedBox(height: 4),
                       Text(
                         asset.sizeBytes > 0
-                            ? '${asset.name} • ${_formatMb(asset.sizeBytes)}'
+                            ? '${asset.name} • ${s.formatMb(asset.sizeBytes)}'
                             : asset.name,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: pyure.subtleText,
@@ -147,7 +147,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'SHA-256 проверен',
+                              s.sha256Verified,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: pyure.accentSilver,
                               ),
@@ -179,7 +179,11 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                 LinearProgressIndicator(value: state.progress),
                 const SizedBox(height: 8),
                 Text(
-                  _formatDownloadProgress(state),
+                  s.downloadProgress(
+                    state.receivedBytes,
+                    state.totalBytes,
+                    state.progress,
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.subtleText,
                   ),
@@ -193,16 +197,14 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                     color: theme.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
-                    'Разрешите для Pyure установку приложений из этого источника в настройках Android, затем нажмите «Установить обновление».',
-                  ),
+                  child: Text(s.androidInstallPermissionGuide),
                 ),
               ] else if (state.phase == AppUpdatePhase.downloaded &&
                   (isLinux || isPortableWin) &&
                   state.downloadedFilePath != null) ...[
                 const SizedBox(height: 12),
                 Text(
-                  'Файл сохранён: ${state.downloadedFilePath}',
+                  s.fileSavedAt(state.downloadedFilePath!),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.accentSilver,
                   ),
@@ -212,8 +214,8 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                 const SizedBox(height: 10),
                 Text(
                   isPortableWin
-                      ? 'Скачается Portable ZIP-архив с проверкой SHA-256. Распакуйте его поверх текущей папки (папка pyure_data сохранит ваши настройки и базу).'
-                      : 'Установщик сам закроет Pyure, обновит файлы и запустит новую версию.',
+                      ? s.portableUpdateHint
+                      : s.windowsInstallerHint,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.subtleText,
                   ),
@@ -222,7 +224,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                   state.phase == AppUpdatePhase.available) ...[
                 const SizedBox(height: 10),
                 Text(
-                  'APK скачается прямо в приложение и откроется системный экран обновления.',
+                  s.androidApkHint,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.subtleText,
                   ),
@@ -243,6 +245,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
       ),
       actions: _buildActions(
         context: context,
+        s: s,
         state: state,
         notifier: notifier,
         isAndroid: isAndroid,
@@ -254,6 +257,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
 
   List<Widget> _buildActions({
     required BuildContext context,
+    required AppStrings s,
     required AppUpdateState state,
     required UpdateNotifier notifier,
     required bool isAndroid,
@@ -264,11 +268,11 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
       return [
         TextButton(
           onPressed: notifier.cancelDownload,
-          child: const Text('Отменить'),
+          child: Text(s.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Свернуть'),
+          child: Text(s.collapse),
         ),
       ];
     }
@@ -277,15 +281,15 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
       return [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Позже'),
+          child: Text(s.later),
         ),
         OutlinedButton(
           onPressed: notifier.openUnknownSourcesSettings,
-          child: const Text('Настройки'),
+          child: Text(s.settings),
         ),
         FilledButton(
           onPressed: notifier.installDownloaded,
-          child: const Text('Установить обновление'),
+          child: Text(s.installUpdate),
         ),
       ];
     }
@@ -294,7 +298,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
       return [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Закрыть'),
+          child: Text(s.close),
         ),
         FilledButton.icon(
           onPressed: notifier.installDownloaded,
@@ -305,9 +309,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
             size: 18,
           ),
           label: Text(
-            (isLinux || isPortableWin)
-                ? 'Открыть папку'
-                : 'Установить обновление',
+            (isLinux || isPortableWin) ? s.openFolder : s.installUpdate,
           ),
         ),
       ];
@@ -318,12 +320,12 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
       return [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Позже'),
+          child: Text(s.later),
         ),
         if (!isAndroid && !hasAsset)
           FilledButton(
             onPressed: notifier.openReleasePage,
-            child: const Text('Открыть GitHub'),
+            child: Text(s.openGitHub),
           )
         else ...[
           if (isLinux)
@@ -338,12 +340,12 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
             icon: const Icon(Icons.download_rounded, size: 18),
             label: Text(
               isLinux
-                  ? 'Скачать пакет'
+                  ? s.downloadPackage
                   : (isPortableWin
-                        ? 'Скачать Portable ZIP'
+                        ? s.downloadPortableZip
                         : (isAndroid
-                              ? 'Скачать и обновить'
-                              : 'Скачать и установить')),
+                              ? s.downloadAndUpdate
+                              : s.downloadAndInstall)),
             ),
           ),
         ],
@@ -355,27 +357,12 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
         onPressed: state.phase == AppUpdatePhase.checking
             ? null
             : () => notifier.checkForUpdates(silent: false),
-        child: const Text('Проверить снова'),
+        child: Text(s.checkAgain),
       ),
       FilledButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Закрыть'),
+        child: Text(s.close),
       ),
     ];
   }
-}
-
-String _formatMb(int bytes) {
-  final mb = bytes / (1024 * 1024);
-  return '${mb.toStringAsFixed(1)} МБ';
-}
-
-String _formatDownloadProgress(AppUpdateState state) {
-  final received = _formatMb(state.receivedBytes);
-  if (state.totalBytes <= 0) {
-    return 'Скачано $received...';
-  }
-  final total = _formatMb(state.totalBytes);
-  final pct = ((state.progress ?? 0) * 100).round();
-  return 'Скачано $received из $total ($pct%)';
 }

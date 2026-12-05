@@ -57,6 +57,23 @@ class _FakeAppDatabase implements AppDatabase {
   Future<void> close() async {}
 
   @override
+  Future<void> syncFoldersTracks({
+    required Set<String> folderUris,
+    required List<Track> updatedOrNewTracks,
+    required Set<String> activeSourceUris,
+  }) async {}
+
+  @override
+  Future<void> deleteTracksForFolder(String folderUri) async {
+    tracks.removeWhere((t) => t.folderUri == folderUri);
+  }
+
+  @override
+  Future<void> deleteAllTracks() async {
+    tracks.clear();
+  }
+
+  @override
   Future<Track?> findTrackByIdOrUri({int? id, String? sourceUri}) async {
     for (final t in tracks) {
       if ((id != null && t.id == id) ||
@@ -525,7 +542,7 @@ void main() {
   testWidgets('Переключение сортировки альбомов и запуск трека из списка', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
     final prefs = await SharedPreferences.getInstance();
 
     const sampleTracks = [
@@ -647,7 +664,7 @@ void main() {
   testWidgets('Десктопная раскладка показывает Pyure и боковую панель', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
     final prefs = await SharedPreferences.getInstance();
 
     tester.view.physicalSize = const Size(1280, 800);
@@ -675,7 +692,7 @@ void main() {
   testWidgets('На мобильном экране альбомы идут по 3 в ряд без счётчика треков', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
     final prefs = await SharedPreferences.getInstance();
 
     final fourAlbumTracks = [
@@ -765,6 +782,7 @@ void main() {
 
       // Восстанавливаем прошлый трек (при старте open(..., play: false)).
       SharedPreferences.setMockInitialValues({
+        'app_language': 'ru',
         'last_track_id': 2,
         'last_track_uri': 'sample://lp_faint.mp3',
       });
@@ -963,7 +981,7 @@ void main() {
   });
 
   test('LibraryNotifier запускает и останавливает BackgroundScanGuard даже при ошибке', () async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
     final sp = await SharedPreferences.getInstance();
     final prefs = AppPreferences(sp);
     const folder = MusicFolderRef(
@@ -1083,7 +1101,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.2.1');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '0.2.2');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -1522,7 +1540,7 @@ void main() {
   });
 
   test('OnlineLibraryNotifier добавляет и удаляет онлайн-треки в БД без дублей', () async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
     final sp = await SharedPreferences.getInstance();
     final db = _FakeAppDatabase(const []);
     final container = ProviderContainer(
@@ -1563,7 +1581,7 @@ void main() {
   testWidgets('Поиск переключается на Онлайн и добавляет/удаляет треки во вкладку Онлайн', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
     final sp = await SharedPreferences.getInstance();
     final db = _FakeAppDatabase(const []);
     final fakeOnline = _FakeOnlineMusicService();
@@ -1580,6 +1598,9 @@ void main() {
           onlineMusicServiceProvider.overrideWithValue(fakeOnline),
         ],
         child: MaterialApp(
+          locale: const Locale('ru'),
+          supportedLocales: const [Locale('ru'), Locale('en'), Locale('nb')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: PyureTheme.dark(),
           home: Scaffold(
             body: Consumer(
@@ -1762,7 +1783,7 @@ void main() {
   testWidgets(
     'SearchTab фильтрует кнопками По исполнителю и По названию без учёта регистра',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
       final sp = await SharedPreferences.getInstance();
       const tracks = [
         Track(
@@ -1833,6 +1854,9 @@ void main() {
             onlineMusicServiceProvider.overrideWithValue(fakeOnline),
           ],
           child: MaterialApp(
+            locale: const Locale('ru'),
+            supportedLocales: const [Locale('ru'), Locale('en'), Locale('nb')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: PyureTheme.dark(),
             home: const Scaffold(body: SearchTab()),
           ),
@@ -1887,7 +1911,7 @@ void main() {
   test(
     'next() через колбэк гарнитуры с последнего трека включает первый при любом режиме повтора',
     () async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
       final sp = await SharedPreferences.getInstance();
       final backend = _FakePlaybackBackend();
       final mediaBridge = _RecordingSystemMediaBridge();

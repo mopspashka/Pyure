@@ -9,8 +9,8 @@ import 'package:path/path.dart' as p;
 
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/playlist.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
@@ -24,10 +24,11 @@ class PlaylistsTab extends ConsumerWidget {
   const PlaylistsTab({super.key});
 
   Future<void> _createPlaylist(BuildContext context, WidgetRef ref) async {
+    final s = AppStrings.of(context);
     final name = await showPlaylistNameDialog(
       context,
-      title: 'Новый плейлист',
-      confirmLabel: 'Создать',
+      title: s.newPlaylist,
+      confirmLabel: s.create,
     );
     if (name != null && name.trim().isNotEmpty) {
       await ref.read(playlistsProvider.notifier).createPlaylist(name.trim());
@@ -35,8 +36,9 @@ class PlaylistsTab extends ConsumerWidget {
   }
 
   Future<void> _importM3u(BuildContext context, WidgetRef ref) async {
+    final s = AppStrings.of(context);
     final picked = await FilePicker.pickFile(
-      dialogTitle: 'Импорт плейлиста M3U / M3U8',
+      dialogTitle: s.importM3uDialogTitle,
       type: (!kIsWeb && Platform.isAndroid) ? FileType.any : FileType.custom,
       allowedExtensions: (!kIsWeb && Platform.isAndroid)
           ? null
@@ -59,7 +61,11 @@ class PlaylistsTab extends ConsumerWidget {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            'Импортирован «${res.playlist.name}»: ${res.matchedCount} из ${res.totalEntries} треков',
+            s.importedPlaylistSnack(
+              res.playlist.name,
+              res.matchedCount,
+              res.totalEntries,
+            ),
           ),
           duration: const Duration(seconds: 3),
         ),
@@ -71,6 +77,7 @@ class PlaylistsTab extends ConsumerWidget {
     WidgetRef ref,
     UserPlaylist playlist,
   ) async {
+    final s = AppStrings.of(context);
     final content = await ref
         .read(playlistsProvider.notifier)
         .exportM3u8Content(playlist);
@@ -79,7 +86,7 @@ class PlaylistsTab extends ConsumerWidget {
         .trim();
     final fileName = '${safeName.isEmpty ? 'playlist' : safeName}.m3u8';
     final saved = await FilePicker.saveFile(
-      dialogTitle: 'Экспорт плейлиста M3U8',
+      dialogTitle: s.exportM3u8DialogTitle,
       fileName: fileName,
       bytes: Uint8List.fromList(utf8.encode(content)),
       mimeType: 'audio/x-mpegurl',
@@ -89,7 +96,7 @@ class PlaylistsTab extends ConsumerWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Экспортировано: ${p.basename(saved.path)}'),
+          content: Text(s.exportedFileSnack(p.basename(saved.path))),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -100,12 +107,13 @@ class PlaylistsTab extends ConsumerWidget {
     WidgetRef ref,
     UserPlaylist playlist,
   ) async {
+    final s = AppStrings.of(context);
     final AppDatabase db = ref.read(appDatabaseProvider);
     final tracks = await db.getPlaylistTracks(playlist.id);
     if (tracks.isEmpty) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('В этом плейлисте пока нет треков')),
+        SnackBar(content: Text(s.playlistNoTracksSnack)),
       );
       return;
     }
@@ -117,10 +125,11 @@ class PlaylistsTab extends ConsumerWidget {
     WidgetRef ref,
     UserPlaylist playlist,
   ) async {
+    final s = AppStrings.of(context);
     final newName = await showPlaylistNameDialog(
       context,
-      title: 'Переименовать плейлист',
-      confirmLabel: 'Сохранить',
+      title: s.renamePlaylist,
+      confirmLabel: s.save,
       initialValue: playlist.name,
     );
     if (newName != null && newName.trim().isNotEmpty) {
@@ -134,6 +143,7 @@ class PlaylistsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final state = ref.watch(playlistsProvider);
 
     return LayoutBuilder(
@@ -156,7 +166,7 @@ class PlaylistsTab extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Плейлисты',
+                        s.playlistsTitle,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -164,8 +174,8 @@ class PlaylistsTab extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         state.playlists.isEmpty
-                            ? 'Локальные плейлисты и M3U/M3U8'
-                            : 'Плейлистов: ${state.playlists.length}',
+                            ? s.playlistsSubtitleEmpty
+                            : s.playlistsCountLabel(state.playlists.length),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: pyure.subtleText,
                         ),
@@ -179,12 +189,12 @@ class PlaylistsTab extends ConsumerWidget {
                       OutlinedButton.icon(
                         onPressed: () => _importM3u(context, ref),
                         icon: const Icon(Icons.file_open_outlined, size: 18),
-                        label: const Text('Импорт M3U'),
+                        label: Text(s.importM3uShort),
                       ),
                       FilledButton.icon(
                         onPressed: () => _createPlaylist(context, ref),
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Создать'),
+                        label: Text(s.create),
                       ),
                     ],
                   ),
@@ -211,7 +221,7 @@ class PlaylistsTab extends ConsumerWidget {
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'Нет сохранённых плейлистов',
+                                s.noSavedPlaylists,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -219,7 +229,7 @@ class PlaylistsTab extends ConsumerWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'Создавайте плейлисты локально или импортируйте готовые файлы .m3u / .m3u8.',
+                                s.noSavedPlaylistsHint,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: pyure.subtleText,
                                 ),
@@ -235,12 +245,12 @@ class PlaylistsTab extends ConsumerWidget {
                                     onPressed: () =>
                                         _createPlaylist(context, ref),
                                     icon: const Icon(Icons.add_rounded),
-                                    label: const Text('Создать плейлист'),
+                                    label: Text(s.createPlaylist),
                                   ),
                                   OutlinedButton.icon(
                                     onPressed: () => _importM3u(context, ref),
                                     icon: const Icon(Icons.file_open_outlined),
-                                    label: const Text('Импорт M3U / M3U8'),
+                                    label: Text(s.importM3uFull),
                                   ),
                                 ],
                               ),
@@ -288,7 +298,7 @@ class PlaylistsTab extends ConsumerWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   subtitle: Text(
-                                    formatTrackCount(pl.trackCount),
+                                    s.trackCount(pl.trackCount),
                                     style: TextStyle(color: pyure.subtleText),
                                   ),
                                   onTap: () => Navigator.of(context).push<void>(
@@ -301,7 +311,7 @@ class PlaylistsTab extends ConsumerWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
-                                        tooltip: 'Слушать',
+                                        tooltip: s.play,
                                         icon: const Icon(
                                           Icons.play_arrow_rounded,
                                         ),
@@ -314,7 +324,7 @@ class PlaylistsTab extends ConsumerWidget {
                                               ),
                                       ),
                                       PopupMenuButton<String>(
-                                        tooltip: 'Действия',
+                                        tooltip: s.actions,
                                         onSelected: (action) {
                                           switch (action) {
                                             case 'rename':
@@ -329,18 +339,18 @@ class PlaylistsTab extends ConsumerWidget {
                                                   .deletePlaylist(pl.id);
                                           }
                                         },
-                                        itemBuilder: (ctx) => const [
+                                        itemBuilder: (ctx) => [
                                           PopupMenuItem(
                                             value: 'rename',
-                                            child: Text('Переименовать'),
+                                            child: Text(s.rename),
                                           ),
                                           PopupMenuItem(
                                             value: 'export',
-                                            child: Text('Экспорт M3U8'),
+                                            child: Text(s.exportM3u8),
                                           ),
                                           PopupMenuItem(
                                             value: 'delete',
-                                            child: Text('Удалить'),
+                                            child: Text(s.delete),
                                           ),
                                         ],
                                       ),

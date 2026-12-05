@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/update/app_updater_service.dart';
 import '../../library/presentation/albums_tab.dart';
 import '../../library/presentation/folders_tab.dart';
@@ -42,12 +43,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final currentTab = ref.watch(navigationProvider);
     final libSummary = ref.watch(
       libraryProvider.select(
-        (s) => (
-          folderName: s.selectedFolder?.displayName,
-          isScanning: s.isScanning,
+        (st) => (
+          folderCount: st.selectedFolders.length,
+          firstFolderName: st.selectedFolder?.displayName ?? '',
+          isScanning: st.isScanning,
         ),
       ),
     );
@@ -94,7 +97,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     children: [
                       _DesktopSidebar(
                         currentTab: currentTab,
-                        folderName: libSummary.folderName,
+                        folderCount: libSummary.folderCount,
+                        firstFolderName: libSummary.firstFolderName,
                         isScanning: libSummary.isScanning,
                         currentVersion: updateSummary.currentVersion,
                         selfUpdateEnabled: updateSummary.selfUpdateEnabled,
@@ -159,15 +163,17 @@ class _AppShellState extends ConsumerState<AppShell> {
             title: const _BrandTitle(),
             actions: [
               IconButton(
-                tooltip: 'Настройки',
+                tooltip: s.settings,
                 onPressed: () => showPyureSettingsSheet(context),
                 icon: const Icon(Icons.tune_rounded),
               ),
               if (updateSummary.selfUpdateEnabled)
                 IconButton(
                   tooltip: updateSummary.hasUpdate
-                      ? 'Доступно обновление ${updateSummary.availableVersion}'
-                      : 'Проверить обновления',
+                      ? s.updateAvailableTooltip(
+                          updateSummary.availableVersion ?? '',
+                        )
+                      : s.checkUpdates,
                   onPressed: () => showUpdateDialog(context),
                   icon: Stack(
                     clipBehavior: Clip.none,
@@ -190,16 +196,18 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ),
                 ),
               IconButton(
-                tooltip: 'Выбрать папку с музыкой',
-                icon: const Icon(Icons.folder_open_rounded),
+                tooltip: libSummary.folderCount == 0
+                    ? s.pickMusicFolder
+                    : s.addMusicFolder,
+                icon: const Icon(Icons.create_new_folder_outlined),
                 onPressed: libSummary.isScanning
                     ? null
                     : () => ref
                           .read(libraryProvider.notifier)
-                          .pickFolderAndScan(),
+                          .addFolderAndScan(),
               ),
               IconButton(
-                tooltip: 'Обновить библиотеку',
+                tooltip: s.refreshLibrary,
                 onPressed: libSummary.isScanning
                     ? null
                     : () => ref.read(libraryProvider.notifier).rescanLibrary(),
@@ -238,7 +246,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 NavigationDestination(
                   icon: Icon(tab.icon),
                   selectedIcon: Icon(tab.selectedIcon),
-                  label: tab.labelRu,
+                  label: s.tabLabel(tab),
                 ),
             ],
           ),
@@ -268,7 +276,8 @@ class _BrandTitle extends StatelessWidget {
 class _DesktopSidebar extends StatelessWidget {
   const _DesktopSidebar({
     required this.currentTab,
-    required this.folderName,
+    required this.folderCount,
+    required this.firstFolderName,
     required this.isScanning,
     required this.currentVersion,
     required this.selfUpdateEnabled,
@@ -283,7 +292,8 @@ class _DesktopSidebar extends StatelessWidget {
   });
 
   final AppTab currentTab;
-  final String? folderName;
+  final int folderCount;
+  final String firstFolderName;
   final bool isScanning;
   final String currentVersion;
   final bool selfUpdateEnabled;
@@ -300,6 +310,7 @@ class _DesktopSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
 
     return Container(
       width: 232,
@@ -322,7 +333,7 @@ class _DesktopSidebar extends StatelessWidget {
                   NavigationRailDestination(
                     icon: Icon(tab.icon),
                     selectedIcon: Icon(tab.selectedIcon),
-                    label: Text(tab.labelRu),
+                    label: Text(s.tabLabel(tab)),
                   ),
               ],
             ),
@@ -333,7 +344,7 @@ class _DesktopSidebar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  folderName ?? 'Папка не выбрана',
+                  s.sidebarFoldersSummary(folderCount, firstFolderName),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: pyure.subtleText,
                   ),
@@ -343,8 +354,10 @@ class _DesktopSidebar extends StatelessWidget {
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: isScanning ? null : onPickFolder,
-                  icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: const Text('Выбрать папку'),
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                  label: Text(
+                    folderCount == 0 ? s.addFolderShort : s.addFolderShort,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 FilledButton.tonalIcon(
@@ -356,13 +369,13 @@ class _DesktopSidebar extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(isScanning ? 'Сканирование...' : 'Обновить'),
+                  label: Text(isScanning ? s.scanning : s.refreshShort),
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: onOpenSettings,
                   icon: const Icon(Icons.tune_rounded, size: 16),
-                  label: const Text('Настройки'),
+                  label: Text(s.settings),
                 ),
                 const SizedBox(height: 2),
                 if (!selfUpdateEnabled)
@@ -383,8 +396,8 @@ class _DesktopSidebar extends StatelessWidget {
                     label: Text(
                       updatePhase == AppUpdatePhase.downloading &&
                               updateProgress != null
-                          ? 'Загрузка ${(updateProgress! * 100).round()}%'
-                          : 'Версия $availableVersion',
+                          ? s.downloadingPercent((updateProgress! * 100).round())
+                          : s.versionLabel(availableVersion!),
                     ),
                   )
                 else
@@ -427,19 +440,20 @@ class _UpdateBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
 
     final String label;
     final String cta;
     if (phase == AppUpdatePhase.downloading) {
       final pct = progress != null ? ' ${(progress! * 100).round()}%' : '';
-      label = 'Скачивание Pyure $availableVersion$pct...';
-      cta = 'Открыть';
+      label = s.bannerDownloading(availableVersion, pct);
+      cta = s.open;
     } else if (phase == AppUpdatePhase.awaitingInstallPermission) {
-      label = 'Разрешите установку в настройках Android и нажмите «Установить»';
-      cta = 'Установить';
+      label = s.bannerInstallPermission;
+      cta = s.install;
     } else {
-      label = 'Доступно обновление Pyure $availableVersion';
-      cta = 'Обновить';
+      label = s.bannerUpdateAvailable(availableVersion);
+      cta = s.updateAction;
     }
 
     return Container(
@@ -478,7 +492,7 @@ class _UpdateBanner extends StatelessWidget {
           ),
           if (phase != AppUpdatePhase.downloading)
             IconButton(
-              tooltip: 'Скрыть',
+              tooltip: s.dismiss,
               visualDensity: VisualDensity.compact,
               iconSize: 18,
               onPressed: onDismiss,

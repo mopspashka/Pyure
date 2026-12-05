@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
@@ -36,6 +37,7 @@ class NowPlayingSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
     final snap = ref.watch(
       playerProvider.select(
         (s) => (
@@ -112,7 +114,7 @@ class NowPlayingSheet extends ConsumerWidget {
                               Row(
                                 children: [
                                   IconButton(
-                                    tooltip: 'Свернуть',
+                                    tooltip: s.collapse,
                                     onPressed: () =>
                                         Navigator.of(context).pop(),
                                     icon: const Icon(
@@ -123,7 +125,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                     child: Column(
                                       children: [
                                         Text(
-                                          'СЕЙЧАС ИГРАЕТ',
+                                          s.nowPlayingHeader,
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
                                                 color: pyure.subtleText,
@@ -143,7 +145,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Добавить в плейлист',
+                                    tooltip: s.addToPlaylist,
                                     onPressed: () => showAddToPlaylistSheet(
                                       context,
                                       tracks: [track],
@@ -153,7 +155,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Таймер сна',
+                                    tooltip: s.sleepTimer,
                                     onPressed: () =>
                                         showSleepTimerSheet(context),
                                     icon: Icon(
@@ -277,8 +279,8 @@ class NowPlayingSheet extends ConsumerWidget {
                                         );
                                         return IconButton(
                                           tooltip: isSaved
-                                              ? 'Убрать из «Онлайн»'
-                                              : 'Добавить в «Онлайн»',
+                                              ? s.removeFromOnline
+                                              : s.addToOnline,
                                           onPressed: () {
                                             final notifier = ref.read(
                                               onlineLibraryProvider.notifier,
@@ -306,7 +308,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                     )
                                   else
                                     IconButton(
-                                      tooltip: 'На альбом',
+                                      tooltip: s.goToAlbum,
                                       onPressed: () {
                                         final albums =
                                             ref.read(libraryProvider).albums;
@@ -347,7 +349,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                       ),
                                     ),
                                   IconButton(
-                                    tooltip: 'Предыдущий трек',
+                                    tooltip: s.previousTrack,
                                     iconSize: 34,
                                     onPressed: () => ref
                                         .read(playerProvider.notifier)
@@ -361,8 +363,8 @@ class NowPlayingSheet extends ConsumerWidget {
                                     height: 68,
                                     child: IconButton.filled(
                                       tooltip: snap.isPlaying
-                                          ? 'Пауза'
-                                          : 'Воспроизвести',
+                                          ? s.pauseTooltip
+                                          : s.playTooltip,
                                       iconSize: 36,
                                       onPressed: () => ref
                                           .read(playerProvider.notifier)
@@ -385,7 +387,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Следующий трек',
+                                    tooltip: s.nextTrack,
                                     iconSize: 34,
                                     onPressed: () => ref
                                         .read(playerProvider.notifier)
@@ -393,7 +395,7 @@ class NowPlayingSheet extends ConsumerWidget {
                                     icon: const Icon(Icons.skip_next_rounded),
                                   ),
                                   IconButton(
-                                    tooltip: snap.repeatMode.labelRu,
+                                    tooltip: s.repeatModeLabel(snap.repeatMode),
                                     onPressed: () => ref
                                         .read(playerProvider.notifier)
                                         .cycleRepeatMode(),

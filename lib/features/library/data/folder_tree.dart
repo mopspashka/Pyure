@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/models/track.dart';
+import '../../../core/platform/music_source.dart';
 import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/m3u_codec.dart';
@@ -89,19 +90,39 @@ abstract final class LibraryFolderTreeBuilder {
   static LibraryFolderNode build({
     required List<Track> tracks,
     required String rootName,
+    List<MusicFolderRef> rootFolders = const [],
   }) {
     final root = _MutableFolderNode(
-      name: rootName.trim().isEmpty ? 'Библиотека' : rootName.trim(),
+      name: rootName.trim().isEmpty ? 'Library' : rootName.trim(),
       relativePath: '',
     );
 
+    final useMultiRoot = rootFolders.length > 1;
+    final rootLabelByUri = <String, String>{};
+    if (useMultiRoot) {
+      final usedLower = <String, int>{};
+      for (final folder in rootFolders) {
+        final rawBase = folder.displayName.trim().replaceAll('/', ' ').trim();
+        final base = rawBase.isEmpty ? 'Music' : rawBase;
+        final lower = base.toLowerCase();
+        final count = (usedLower[lower] ?? 0) + 1;
+        usedLower[lower] = count;
+        rootLabelByUri[folder.uri] = count == 1 ? base : '$base ($count)';
+      }
+    }
+
     for (final track in tracks) {
       final relPath = resolveTrackRelativeFolderPath(track);
-      if (relPath.isEmpty) {
+      final rootPrefix = useMultiRoot ? rootLabelByUri[track.folderUri] : null;
+      final fullRelPath = rootPrefix == null
+          ? relPath
+          : (relPath.isEmpty ? rootPrefix : '$rootPrefix/$relPath');
+
+      if (fullRelPath.isEmpty) {
         root.directTracks.add(track);
         continue;
       }
-      final segments = relPath.split('/').where((s) => s.isNotEmpty);
+      final segments = fullRelPath.split('/').where((s) => s.isNotEmpty);
       var cursor = root;
       var currentPath = '';
       for (final seg in segments) {
