@@ -10,6 +10,7 @@ import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
 import '../../library/presentation/library_provider.dart';
+import '../../online/presentation/online_provider.dart';
 import '../data/audio_playback_backend.dart';
 import '../data/system_media_bridge.dart';
 import '../domain/playback_models.dart';
@@ -394,9 +395,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
       unawaited(_mediaBridge.updateTrackMetadata(track, initialDuration));
       unawaited(_syncMediaBridgeState());
 
-      final playable = await ref
+      final rawPlayable = await ref
           .read(musicStorageSourceProvider)
           .resolvePlayableSource(track.mediaSourceUri);
+      final playable = await ref
+          .read(onlineMusicServiceProvider)
+          .resolveStreamUrl(rawPlayable);
       if (!ref.mounted || _transitionGeneration > 0) return;
 
       final physicalSeek = track.isCueTrack
@@ -766,9 +770,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (autoplay) {
         await _mediaBridge.activateAudioSession();
       }
-      final playable = await ref
+      final rawPlayable = await ref
           .read(musicStorageSourceProvider)
           .resolvePlayableSource(track.mediaSourceUri);
+      final playable = await ref
+          .read(onlineMusicServiceProvider)
+          .resolveStreamUrl(rawPlayable);
       if (!ref.mounted || myGen != _transitionGeneration) return;
 
       final shouldPlay = !_pauseRequestedDuringLoad;

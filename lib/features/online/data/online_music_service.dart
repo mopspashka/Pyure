@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
 import '../../../core/models/search_by_mode.dart';
 import '../../../core/models/track.dart';
@@ -11,6 +12,7 @@ import '../../../core/utils/formatters.dart';
 /// Открытые и публичные площадки для поиска и прослушивания музыки без ключей и подписок.
 enum OnlineMusicPlatform {
   all(labelRu: 'Все площадки', badge: 'Все'),
+  youtube(labelRu: 'YouTube', badge: 'YouTube'),
   archive(labelRu: 'Archive.org', badge: 'Archive.org'),
   audius(labelRu: 'Audius', badge: 'Audius'),
   openverse(labelRu: 'Openverse (CC)', badge: 'CC Music'),
@@ -112,16 +114,25 @@ int parseFlexibleDurationMs(Object? raw) {
   return (seconds * 1000).round();
 }
 
-/// Клиент поиска музыки по 9 открытым и публичным каталогам без API-ключей:
-/// Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at,
+/// Клиент поиска музыки по 10 открытым и публичным каталогам без API-ключей:
+/// YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at,
 /// Wikimedia Commons, Radio Browser и SomaFM.
 class OnlineMusicService {
   OnlineMusicService({HttpClient Function()? httpClientFactory})
     : _httpClientFactory = httpClientFactory ?? _defaultClient;
 
   final HttpClient Function() _httpClientFactory;
+  yt.YoutubeExplode? _youtube;
+  final Map<String, ({String url, int cachedAtMs})> _ytStreamCache = {};
   List<Map<String, dynamic>>? _cachedSomaChannels;
   int _somaCachedAtMs = 0;
+
+  yt.YoutubeExplode get _ytClient => _youtube ??= yt.YoutubeExplode();
+
+  void dispose() {
+    _youtube?.close();
+    _youtube = null;
+  }
 
   static HttpClient _defaultClient() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 10);
@@ -140,6 +151,7 @@ class OnlineMusicService {
 
     final providers = switch (platform) {
       OnlineMusicPlatform.all => const [
+        OnlineMusicPlatform.youtube,
         OnlineMusicPlatform.archive,
         OnlineMusicPlatform.audius,
         OnlineMusicPlatform.openverse,
@@ -161,6 +173,7 @@ class OnlineMusicService {
         () async {
           try {
             final res = switch (p) {
+              OnlineMusicPlatform.youtube => await _searchYouTube(trimmed),
               OnlineMusicPlatform.audius => await _searchAudius(trimmed),
               OnlineMusicPlatform.openverse => await _searchOpenverse(trimmed),
               OnlineMusicPlatform.archive => await _searchArchive(
@@ -259,6 +272,8 @@ class OnlineMusicService {
         await runStep(() => _searchRadio('rock'));
       case OnlineMusicPlatform.somafm:
         await runStep(() => _searchSomaFm(''));
+      case OnlineMusicPlatform.youtube:
+        await runStep(() => _searchYouTube('official audio'));
     }
 
     if (!hadSuccess && lastError != null) {
@@ -1066,5 +1081,143 @@ class OnlineMusicService {
       if (out.length >= 12) break;
     }
     return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // YouTube / YouTube Music (полные треки без API-ключей, постоянные ссылки)
+  // ---------------------------------------------------------------------------
+
+  static String? extractYouTubeVideoId(String uri) {
+    final trimmed = uri.trim();
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      return null;
+    }
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null) return null;
+    final host = parsed.host.toLowerCase();
+    if (host == 'youtu.be') {
+      final seg = parsed.pathSegments.isNotEmpty ? parsed.pathSegments.first : '';
+      return _isValidYouTubeId(seg) ? seg : null;
+    }
+    if (host == 'youtube.com' ||
+        host == 'www.youtube.com' ||
+        host == 'm.youtube.com' ||
+        host == 'music.youtube.com') {
+      final v = parsed.queryParameters['v'];
+      if (v != null && _isValidYouTubeId(v)) return v;
+    }
+    return null;
+  }
+
+  static bool _isValidYouTubeId(String id) {
+    return RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id);
+  }
+
+  /// Разделяет заголовок YouTube вида `"Pantera - Floods (Official Audio)"`
+  /// и чистит суффикс `" - Topic"` у автоканалов YouTube Music.
+  static ({String artist, String title}) parseYouTubeTitleArtist({
+    required String rawTitle,
+    required String rawAuthor,
+  }) {
+    final cleanAuthor = rawAuthor
+        .replaceFirst(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '')
+        .trim();
+    final titleTrimmed = rawTitle.trim();
+    final isTopicChannel =
+        RegExp(r'\s*-\s*Topic$', caseSensitive: false).hasMatch(rawAuthor);
+
+    if (isTopicChannel && cleanAuthor.isNotEmpty) {
+      return (artist: cleanAuthor, title: titleTrimmed);
+    }
+
+    final sepMatch = RegExp(r'\s+[–—-]\s+').firstMatch(titleTrimmed);
+    if (sepMatch != null) {
+      final left = titleTrimmed.substring(0, sepMatch.start).trim();
+      final right = titleTrimmed.substring(sepMatch.end).trim();
+      if (left.isNotEmpty && right.isNotEmpty) {
+        return (artist: left, title: right);
+      }
+    }
+
+    return (
+      artist: cleanAuthor.isNotEmpty ? cleanAuthor : 'YouTube',
+      title: titleTrimmed,
+    );
+  }
+
+  Future<List<OnlineTrackResult>> _searchYouTube(String query) async {
+    final searchList = await _ytClient.search.search(query);
+    final out = <OnlineTrackResult>[];
+
+    for (final video in searchList) {
+      if (video.isLive) continue;
+      final duration = video.duration;
+      if (duration != null && duration.inSeconds < 35) {
+        // Пропускаем короткие Shorts и обрезки.
+        continue;
+      }
+
+      final parsed = parseYouTubeTitleArtist(
+        rawTitle: video.title,
+        rawAuthor: video.author,
+      );
+      if (parsed.title.isEmpty) continue;
+
+      final id = video.id.value;
+      out.add(
+        OnlineTrackResult(
+          id: 'youtube:$id',
+          platform: OnlineMusicPlatform.youtube,
+          title: parsed.title,
+          artist: parsed.artist,
+          album: 'YouTube',
+          streamUrl: 'https://www.youtube.com/watch?v=$id',
+          artworkUrl: video.thumbnails.highResUrl,
+          durationMs: duration?.inMilliseconds ?? 0,
+        ),
+      );
+      if (out.length >= 18) break;
+    }
+    return out;
+  }
+
+  /// Если [uri] — постоянная ссылка на YouTube (`https://www.youtube.com/watch?v=...`),
+  /// возвращает свежий прямой аудиопоток (с кэшированием в памяти).
+  /// Для всех остальных локальных и HTTP-источников возвращает [uri] без изменений.
+  Future<String> resolveStreamUrl(String uri) async {
+    final videoId = extractYouTubeVideoId(uri);
+    if (videoId == null) return uri;
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final cached = _ytStreamCache[videoId];
+    if (cached != null && nowMs - cached.cachedAtMs < 20 * 60 * 1000) {
+      return cached.url;
+    }
+
+    yt.StreamManifest? manifest;
+    try {
+      manifest = await _ytClient.videos.streams.getManifest(
+        videoId,
+        requireWatchPage: false,
+      );
+    } catch (_) {
+      manifest = null;
+    }
+
+    if (manifest == null || manifest.audioOnly.isEmpty) {
+      manifest = await _ytClient.videos.streams.getManifest(
+        videoId,
+        ytClients: [yt.YoutubeApiClient.ios, yt.YoutubeApiClient.tv],
+      );
+    }
+
+    if (manifest.audioOnly.isEmpty) {
+      throw StateError('Аудиопоток YouTube недоступен');
+    }
+
+    final best = manifest.audioOnly.withHighestBitrate();
+    final directUrl = best.url.toString();
+    _ytStreamCache[videoId] = (url: directUrl, cachedAtMs: nowMs);
+    return directUrl;
   }
 }

@@ -9,9 +9,11 @@ import '../../library/presentation/library_provider.dart';
 import '../../navigation/presentation/navigation_provider.dart';
 import '../data/online_music_service.dart';
 
-final onlineMusicServiceProvider = Provider<OnlineMusicService>(
-  (ref) => OnlineMusicService(),
-);
+final onlineMusicServiceProvider = Provider<OnlineMusicService>((ref) {
+  final service = OnlineMusicService();
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 @immutable
 class OnlineLibraryState {

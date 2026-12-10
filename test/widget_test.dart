@@ -1521,6 +1521,33 @@ void main() {
     expect(radio.length, 1);
     expect(radio.first.isLiveStream, isTrue);
     expect(radio.first.toLibraryTrack().folderUri, 'online:radio');
+
+    expect(
+      OnlineMusicService.extractYouTubeVideoId(
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      ),
+      'dQw4w9WgXcQ',
+    );
+    expect(
+      OnlineMusicService.extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ'),
+      'dQw4w9WgXcQ',
+    );
+    expect(
+      OnlineMusicService.extractYouTubeVideoId('https://archive.org/1.mp3'),
+      isNull,
+    );
+    final ytTopic = OnlineMusicService.parseYouTubeTitleArtist(
+      rawTitle: 'Floods',
+      rawAuthor: 'Pantera - Topic',
+    );
+    expect(ytTopic.artist, 'Pantera');
+    expect(ytTopic.title, 'Floods');
+    final ytDash = OnlineMusicService.parseYouTubeTitleArtist(
+      rawTitle: 'Sarcófago - Nightmare',
+      rawAuthor: 'Metal Archive',
+    );
+    expect(ytDash.artist, 'Sarcófago');
+    expect(ytDash.title, 'Nightmare');
   });
 
   test('OnlineLibraryNotifier добавляет и удаляет онлайн-треки в БД без дублей', () async {

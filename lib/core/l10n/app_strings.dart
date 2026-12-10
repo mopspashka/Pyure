@@ -173,6 +173,7 @@ class AppStrings {
   String onlinePlatformLabel(OnlineMusicPlatform platform) {
     return switch (platform) {
       OnlineMusicPlatform.all => _pick('Все площадки', 'All', 'Alle'),
+      OnlineMusicPlatform.youtube => 'YouTube',
       OnlineMusicPlatform.archive => 'Archive.org',
       OnlineMusicPlatform.audius => 'Audius',
       OnlineMusicPlatform.openverse => 'Openverse (CC)',
@@ -476,9 +477,9 @@ class AppStrings {
     'Nettbiblioteket er tomt',
   );
   String get onlineEmptySubtitle => _pick(
-    'Ищите музыку на 9 открытых площадках (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Радио, SomaFM) — добавленные треки появятся здесь.',
-    'Search music across 9 open catalogs (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio, SomaFM) — saved tracks will appear here.',
-    'Søk etter musikk på 9 åpne kataloger (Archive.org, Audius, Openverse CC, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio, SomaFM) – lagrede spor vises her.',
+    'Ищите музыку на YouTube и открытых площадках — добавленные треки появятся здесь.',
+    'Search music on YouTube and open catalogs — saved tracks will appear here.',
+    'Søk etter musikk på YouTube og åpne kataloger – lagrede spor vises her.',
   );
   String get goToOnlineSearch => _pick(
     'Перейти к онлайн-поиску',
@@ -654,14 +655,14 @@ class AppStrings {
     'Spor ($count)',
   );
   String get onlineSearchHeroTitle => _pick(
-    'Поиск по открытым музыкальным площадкам',
-    'Search open music catalogs',
-    'Søk i åpne musikkataloger',
+    'Онлайн-поиск музыки',
+    'Online music search',
+    'Nettsøk etter musikk',
   );
   String get onlineSearchHeroSubtitle => _pick(
-    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser и SomaFM.',
-    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, and SomaFM.',
-    'Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser og SomaFM.',
+    'YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser и SomaFM.',
+    'YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, and SomaFM.',
+    'YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser og SomaFM.',
   );
   String get searchingOnline => _pick(
     'Ищем на бесплатных площадках...',
