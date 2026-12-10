@@ -6,16 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/models/search_by_mode.dart';
 import '../../library/presentation/library_provider.dart';
 
-/// Режим вкладки поиска: по локальной оффлайн-библиотеке или по онлайн-площадкам.
-enum SearchScope {
-  offline(labelRu: 'Оффлайн'),
-  online(labelRu: 'Онлайн');
-
-  const SearchScope({required this.labelRu});
-
-  final String labelRu;
-}
-
 /// Вкладки верхнего уровня в приложении Pyure (ПК и телефоны).
 enum AppTab {
   albums(
@@ -49,7 +39,6 @@ enum AppTab {
 enum MoreSection {
   folders(icon: Icons.folder_outlined),
   playlists(icon: Icons.queue_music_outlined),
-  online(icon: Icons.cloud_outlined),
   search(icon: Icons.search_rounded);
 
   const MoreSection({required this.icon});
@@ -108,11 +97,6 @@ class NavigationNotifier extends Notifier<AppTab> {
       ref.read(appPreferencesProvider).setLastTabName(AppTab.more.name),
     );
   }
-
-  void openOnlineSearch() {
-    ref.read(searchScopeProvider.notifier).setScope(SearchScope.online);
-    openMoreSection(MoreSection.search);
-  }
 }
 
 final navigationProvider = NotifierProvider<NavigationNotifier, AppTab>(
@@ -138,19 +122,6 @@ final folderBrowserPathProvider =
     NotifierProvider<FolderBrowserPathNotifier, String>(
       FolderBrowserPathNotifier.new,
     );
-
-class SearchScopeNotifier extends Notifier<SearchScope> {
-  @override
-  SearchScope build() => SearchScope.offline;
-
-  void setScope(SearchScope scope) {
-    state = scope;
-  }
-}
-
-final searchScopeProvider = NotifierProvider<SearchScopeNotifier, SearchScope>(
-  SearchScopeNotifier.new,
-);
 
 class SearchByModeNotifier extends Notifier<SearchByMode> {
   @override

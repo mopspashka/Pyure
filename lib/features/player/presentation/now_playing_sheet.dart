@@ -15,7 +15,6 @@ import '../../library/presentation/album_detail_screen.dart';
 import '../../library/presentation/artist_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
-import '../../online/presentation/online_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'player_provider.dart';
 import 'sleep_timer_sheet.dart';
@@ -310,54 +309,17 @@ class NowPlayingSheet extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  if (isRemoteHttpSource(track.sourceUri))
-                                    Consumer(
-                                      builder: (context, ref, _) {
-                                        final isSaved = ref.watch(
-                                          onlineLibraryProvider.select(
-                                            (s) => s.containsUrl(
-                                              track.sourceUri,
-                                            ),
-                                          ),
-                                        );
-                                        return IconButton(
-                                          tooltip: isSaved
-                                              ? s.removeFromOnline
-                                              : s.addToOnline,
-                                          onPressed: () {
-                                            final notifier = ref.read(
-                                              onlineLibraryProvider.notifier,
-                                            );
-                                            if (isSaved) {
-                                              notifier.removeTrack(
-                                                track.sourceUri,
-                                              );
-                                            } else {
-                                              notifier.addTrack(track);
-                                            }
-                                          },
-                                          iconSize: 26,
-                                          icon: Icon(
-                                            isSaved
-                                                ? Icons.cloud_done_rounded
-                                                : Icons.cloud_download_outlined,
-                                            color: Colors.white,
-                                          ),
-                                        );
-                                      },
-                                    )
-                                  else
-                                    IconButton(
-                                      tooltip: s.goToAlbum,
-                                      onPressed: () {
-                                        final albums =
-                                            ref.read(libraryProvider).albums;
-                                        Album? targetAlbum;
-                                        for (final item in albums) {
-                                          if (item.key == track.albumKey) {
-                                            targetAlbum = item;
-                                            break;
-                                          }
+                                  IconButton(
+                                    tooltip: s.goToAlbum,
+                                    onPressed: () {
+                                      final albums =
+                                          ref.read(libraryProvider).albums;
+                                      Album? targetAlbum;
+                                      for (final item in albums) {
+                                        if (item.key == track.albumKey) {
+                                          targetAlbum = item;
+                                          break;
+                                        }
                                         }
                                         final resolvedAlbum =
                                             targetAlbum ??

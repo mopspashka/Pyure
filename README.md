@@ -15,7 +15,7 @@
 ---
 <a id="ru"></a>
 
-Локальный офлайн-плеер для Android, Windows и Linux. Без рекламы, аккаунтов и лишних разрешений. Поддерживает популярные и lossless/Hi-Res форматы, CUE-листы и поиск открытой музыки онлайн.
+Локальный офлайн-плеер для Android, Windows и Linux. Без рекламы, аккаунтов и лишних разрешений. Поддерживает популярные и lossless/Hi-Res форматы и CUE-листы.
 
 ### Скриншоты
 
@@ -42,10 +42,10 @@
 ### Возможности
 
 - **Библиотека:** несколько корневых папок, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), чтение тегов и обложек (`cover.jpg` / `folder.jpg` или встроенные), разбор имён файлов при пустых тегах.
-- **Навигация:** Альбомы, Треки и раздел «Ещё» (Папки, Плейлисты, Онлайн, Поиск, управление папками), экран исполнителя по клику на имя артиста, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек.
+- **Навигация:** Альбомы, Треки и раздел «Ещё» (Папки, Плейлисты, Поиск, управление папками), экран исполнителя по клику на имя артиста, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек.
 - **Плейлисты:** локальные списки с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
 - **Звук:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства вывода (`libmpv`), таймер сна, автопауза при отключении наушников и Bluetooth.
-- **Поиск и онлайн:** мгновенный офлайн-поиск с фильтрами по исполнителю и названию + поиск по 10 открытым каталогам (Archive.org, Audius, Openverse, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio Browser, SomaFM, iTunes 30с) с сохранением треков во вкладку «Онлайн».
+- **Поиск:** мгновенный локальный поиск по библиотеке с фильтрами по исполнителю и названию (без учёта регистра и ё/е).
 - **Языки и обновления:** Русский, English, Norsk (Bokmål); встроенные обновления из GitHub Releases с проверкой `SHA-256`.
 - **Приватность на Android:** доступ к музыке только через системный Storage Access Framework (SAF) без доступа ко всей памяти.
 
@@ -68,7 +68,7 @@
 ---
 <a id="en"></a>
 
-Local offline audio player for Android, Windows, and Linux. No ads, accounts, or broad storage permissions. Supports common and lossless/Hi-Res formats, CUE sheets, and optional online search across open music catalogs.
+Local offline audio player for Android, Windows, and Linux. No ads, accounts, or broad storage permissions. Supports common and lossless/Hi-Res formats and CUE sheets.
 
 ### Screenshots
 
@@ -95,10 +95,10 @@ Local offline audio player for Android, Windows, and Linux. No ads, accounts, or
 ### Features
 
 - **Library:** multiple root folders, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing.
-- **Navigation:** Albums, Tracks, and More (Folders, Playlists, Online, Search, folder management), artist screen on artist name tap, fast `A–Z / А–Я` alphabet scrollbar, full-resolution artwork viewer.
+- **Navigation:** Albums, Tracks, and More (Folders, Playlists, Search, folder management), artist screen on artist name tap, fast `A–Z / А–Я` alphabet scrollbar, full-resolution artwork viewer.
 - **Playlists:** local playlists with drag reordering and `.m3u` / `.m3u8` import & export.
 - **Audio:** True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), output device selection (`libmpv`), sleep timer, auto-pause when headphones or Bluetooth disconnect.
-- **Search & online:** instant offline search with artist/title filters plus search across 10 public catalogs (Archive.org, Audius, Openverse, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio Browser, SomaFM, iTunes 30s) with an Online saved list.
+- **Search:** instant local library search with case-insensitive artist and title filters.
 - **Languages & updates:** Russian, English, Norwegian (Bokmål); in-app updates from GitHub Releases with `SHA-256` verification.
 - **Android privacy:** uses system Storage Access Framework (SAF) only, with no broad storage permission.
 
@@ -121,7 +121,7 @@ Prebuilt binaries are on [Releases](https://github.com/mopspashka/Pyure/releases
 ---
 <a id="nb"></a>
 
-Lokal, frakoblet musikkspiller for Android, Windows og Linux. Uten reklame, kontoer eller unødvendige tillatelser. Støtter vanlige og lossless/Hi-Res-formater, CUE-ark og søk i åpne musikkataloger på nett.
+Lokal, frakoblet musikkspiller for Android, Windows og Linux. Uten reklame, kontoer eller unødvendige tillatelser. Støtter vanlige og lossless/Hi-Res-formater og CUE-ark.
 
 ### Skjermbilder
 
@@ -148,10 +148,10 @@ Lokal, frakoblet musikkspiller for Android, Windows og Linux. Uten reklame, kont
 ### Funksjoner
 
 - **Bibliotek:** flere rotmapper, lokal SQLite-database, `.cue`-ark (`UTF-8`, `UTF-16`, `Windows-1251`), innebygde og lokale omslag (`cover.jpg` / `folder.jpg`), lesing fra filnavn når tagger mangler.
-- **Navigasjon:** Album, Spor og Mer (Mapper, Spillelister, På nett, Søk, mappeinnstillinger), artistvisning ved trykk på artistnavn, rask alfabetisk rulling `A–Z / А–Я`, fullskjermsvisning av omslag.
+- **Navigasjon:** Album, Spor og Mer (Mapper, Spillelister, Søk, mappeinnstillinger), artistvisning ved trykk på artistnavn, rask alfabetisk rulling `A–Z / А–Я`, fullskjermsvisning av omslag.
 - **Spillelister:** lokale lister med dra-og-slipp-sortering samt import og eksport av `.m3u` / `.m3u8`.
 - **Lyd:** True Gapless Playback, ReplayGain (`Album` / `Spor` / `Av`), valg av lydenhet (`libmpv`), søvntimer, automatisk pause når hodetelefoner eller Bluetooth kobles fra.
-- **Søk og nett:** raskt lokalt søk med artist-/tittelfilter pluss søk i 10 åpne kataloger (Archive.org, Audius, Openverse, ccMixter, Funkwhale, HearThis.at, Wikimedia, Radio Browser, SomaFM, iTunes 30s) med lagring i «På nett».
+- **Søk:** raskt lokalt søk i biblioteket med artist- og tittelfilter.
 - **Språk og oppdateringer:** Russisk, Engelsk, Norsk (Bokmål); innebygde oppdateringer fra GitHub Releases med `SHA-256`-kontroll.
 - **Personvern på Android:** bruker kun systemets Storage Access Framework (SAF), uten bred lagringstilgang.
 

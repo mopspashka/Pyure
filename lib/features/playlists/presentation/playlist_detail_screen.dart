@@ -14,7 +14,6 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/track_tile.dart';
-import '../../online/presentation/online_provider.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../player/presentation/player_provider.dart';
 import 'name_prompt_dialog.dart';
@@ -78,9 +77,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
 
   Future<void> _showPickTracksDialog(UserPlaylist playlist) async {
     final s = AppStrings.of(context);
-    final libTracks = ref.read(libraryProvider).tracks;
-    final onlineTracks = ref.read(onlineLibraryProvider).tracks;
-    final all = <Track>[...libTracks, ...onlineTracks];
+    final all = ref.read(libraryProvider).tracks;
     if (all.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

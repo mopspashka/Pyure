@@ -6,12 +6,11 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
-import '../../online/presentation/online_tab.dart';
 import '../../playlists/presentation/playlists_tab.dart';
 import '../../search/presentation/search_tab.dart';
 import 'navigation_provider.dart';
 
-/// Вкладка «Ещё»: все дополнительные разделы (Папки, Плейлисты, Онлайн, Поиск)
+/// Вкладка «Ещё»: дополнительные разделы (Папки, Плейлисты, Поиск)
 /// и отдельный блок управления подключёнными папками с музыкой.
 class MoreTab extends ConsumerWidget {
   const MoreTab({super.key});
@@ -20,7 +19,6 @@ class MoreTab extends ConsumerWidget {
     return switch (section) {
       MoreSection.folders => s.foldersTitle,
       MoreSection.playlists => s.playlistsTitle,
-      MoreSection.online => s.onlineTitle,
       MoreSection.search => s.searchTitle,
     };
   }
@@ -36,7 +34,6 @@ class MoreTab extends ConsumerWidget {
       final Widget body = switch (activeSection) {
         MoreSection.folders => const FoldersTab(),
         MoreSection.playlists => const PlaylistsTab(),
-        MoreSection.online => const OnlineTab(),
         MoreSection.search => const SearchTab(),
       };
       return Column(

@@ -8,7 +8,6 @@ import '../../../core/models/playlist.dart';
 import '../../../core/models/track.dart';
 import '../../../core/utils/m3u_codec.dart';
 import '../../library/presentation/library_provider.dart';
-import '../../online/presentation/online_provider.dart';
 
 @immutable
 class PlaylistsState {
@@ -110,11 +109,10 @@ class PlaylistsNotifier extends Notifier<PlaylistsState> {
   }) async {
     final parsed = M3uCodec.parseBytes(bytes, baseDirPath: baseDirPath);
     final libraryTracks = ref.read(libraryProvider).tracks;
-    final onlineTracks = ref.read(onlineLibraryProvider).tracks;
     final tracks = M3uCodec.resolveEntries(
       parsed: parsed,
       libraryTracks: libraryTracks,
-      onlineTracks: onlineTracks,
+      onlineTracks: const [],
     );
 
     final fallbackName = p.basenameWithoutExtension(fileName).trim();

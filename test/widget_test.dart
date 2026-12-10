@@ -29,10 +29,6 @@ import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
-import 'package:pyure/features/navigation/presentation/navigation_provider.dart';
-import 'package:pyure/features/online/data/online_music_service.dart';
-import 'package:pyure/features/online/presentation/online_provider.dart';
-import 'package:pyure/features/online/presentation/online_tab.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
@@ -1415,151 +1411,6 @@ void main() {
     }
   });
 
-  test('OnlineMusicService парсит YouTube URL, Topic-каналы и заголовки', () {
-    expect(
-      OnlineMusicService.extractYouTubeVideoId(
-        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      ),
-      'dQw4w9WgXcQ',
-    );
-    expect(
-      OnlineMusicService.extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ'),
-      'dQw4w9WgXcQ',
-    );
-    expect(
-      OnlineMusicService.extractYouTubeVideoId('https://archive.org/1.mp3'),
-      isNull,
-    );
-    final ytTopic = OnlineMusicService.parseYouTubeTitleArtist(
-      rawTitle: 'Floods',
-      rawAuthor: 'Pantera - Topic',
-    );
-    expect(ytTopic.artist, 'Pantera');
-    expect(ytTopic.title, 'Floods');
-    final ytDash = OnlineMusicService.parseYouTubeTitleArtist(
-      rawTitle: 'Sarcófago - Nightmare',
-      rawAuthor: 'Metal Archive',
-    );
-    expect(ytDash.artist, 'Sarcófago');
-    expect(ytDash.title, 'Nightmare');
-  });
-
-  test('OnlineLibraryNotifier добавляет и удаляет онлайн-треки в БД без дублей', () async {
-    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
-    final sp = await SharedPreferences.getInstance();
-    final db = _FakeAppDatabase(const []);
-    final container = ProviderContainer(
-      overrides: [
-        appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
-        appDatabaseProvider.overrideWithValue(db),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    const item = OnlineTrackResult(
-      id: 'youtube:dQw4w9WgXcQ',
-      platform: OnlineMusicPlatform.youtube,
-      title: 'Free Horizon',
-      artist: 'Open Artist',
-      album: 'YouTube',
-      streamUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      artworkUrl: 'https://cdn.example/42.jpg',
-      durationMs: 190000,
-    );
-
-    final notifier = container.read(onlineLibraryProvider.notifier);
-    await notifier.toggleOnlineResult(item);
-    expect(container.read(onlineLibraryProvider).tracks.length, 1);
-    expect(
-      container.read(onlineLibraryProvider).containsUrl(item.streamUrl),
-      isTrue,
-    );
-
-    // Повторный addTrack обновляет существующую запись вместо дубля.
-    await notifier.addTrack(item.toLibraryTrack());
-    expect(container.read(onlineLibraryProvider).tracks.length, 1);
-
-    await notifier.removeTrack(item.streamUrl);
-    expect(container.read(onlineLibraryProvider).tracks, isEmpty);
-  });
-
-  testWidgets('Поиск переключается на Онлайн и добавляет/удаляет треки во вкладку Онлайн', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
-    final sp = await SharedPreferences.getInstance();
-    final db = _FakeAppDatabase(const []);
-    final fakeOnline = _FakeOnlineMusicService();
-    final fakePlayback = _FakePlaybackBackend();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
-          appDatabaseProvider.overrideWithValue(db),
-          musicStorageSourceProvider.overrideWithValue(_FakeMusicStorageSource()),
-          audioPlaybackBackendProvider.overrideWithValue(fakePlayback),
-          systemMediaBridgeProvider.overrideWithValue(NoopSystemMediaBridge()),
-          onlineMusicServiceProvider.overrideWithValue(fakeOnline),
-        ],
-        child: MaterialApp(
-          locale: const Locale('ru'),
-          supportedLocales: const [Locale('ru'), Locale('en'), Locale('nb')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: PyureTheme.dark(),
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) {
-                final section = ref.watch(moreSectionProvider);
-                return section == MoreSection.online
-                    ? const OnlineTab()
-                    : const SearchTab();
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(SearchTab)),
-    );
-    container.read(moreSectionProvider.notifier).open(MoreSection.search);
-    await tester.pumpAndSettle();
-
-    // Переключаемся на Онлайн-поиск и запускаем поиск.
-    await tester.tap(find.text('Онлайн'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'synthwave');
-    await tester.tap(find.byIcon(Icons.search_rounded).first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Midnight CC'), findsOneWidget);
-    await tester.tap(find.text('Midnight CC'));
-    await tester.pumpAndSettle();
-    expect(
-      fakePlayback.openCalls.any(
-        (call) =>
-            call.$1 == 'https://api.audius.co/v1/tracks/99/stream?app_name=Pyure' &&
-            call.$2,
-      ),
-      isTrue,
-    );
-
-    await tester.tap(find.byIcon(Icons.add_circle_outline_rounded).first);
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
-
-    // Переключаемся во вкладку Онлайн и проверяем сохранённый трек и удаление.
-    container.read(moreSectionProvider.notifier).open(MoreSection.online);
-    await tester.pumpAndSettle();
-    expect(find.text('Midnight CC'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
-    await tester.pumpAndSettle();
-    expect(find.text('Онлайн-библиотека пока пуста'), findsOneWidget);
-  });
-
   test('normalizeSearchText и matchesNormalizedSearch не зависят от регистра и ё/е', () {
     expect(normalizeSearchText('  SARCOFAGO  '), 'sarcofago');
     expect(normalizeSearchText('Sarcófago'), 'sarcofago');
@@ -1634,7 +1485,6 @@ void main() {
       ];
 
       final db = _FakeAppDatabase(tracks);
-      final fakeOnline = _FakeOnlineMusicService();
 
       tester.view.physicalSize = const Size(800, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -1654,7 +1504,6 @@ void main() {
             systemMediaBridgeProvider.overrideWithValue(
               NoopSystemMediaBridge(),
             ),
-            onlineMusicServiceProvider.overrideWithValue(fakeOnline),
           ],
           child: MaterialApp(
             locale: const Locale('ru'),
@@ -1697,18 +1546,6 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'ежик');
       await tester.pumpAndSettle();
       expect(find.text('Ёжик в тумане'), findsOneWidget);
-
-      // В Онлайн-поиске кнопка передаёт SearchByMode в сервис.
-      await tester.tap(find.text('Онлайн'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, 'synthwave');
-      await tester.tap(find.byIcon(Icons.search_rounded).first);
-      await tester.pumpAndSettle();
-      expect(fakeOnline.lastSearchBy, SearchByMode.all);
-
-      await tester.tap(find.text('По исполнителю'));
-      await tester.pumpAndSettle();
-      expect(fakeOnline.lastSearchBy, SearchByMode.artist);
     },
   );
 
@@ -2098,29 +1935,5 @@ class _RecordingSystemMediaBridge extends NoopSystemMediaBridge {
   @override
   void bindCallbacks(MediaControlCallbacks callbacks) {
     boundCallbacks = callbacks;
-  }
-}
-
-class _FakeOnlineMusicService extends OnlineMusicService {
-  SearchByMode? lastSearchBy;
-
-  @override
-  Future<List<OnlineTrackResult>> search({
-    required String query,
-    OnlineMusicPlatform platform = OnlineMusicPlatform.all,
-    SearchByMode searchBy = SearchByMode.all,
-  }) async {
-    lastSearchBy = searchBy;
-    return const [
-      OnlineTrackResult(
-        id: 'youtube:99',
-        platform: OnlineMusicPlatform.youtube,
-        title: 'Midnight CC',
-        artist: 'Free Waves',
-        album: 'Synthwave',
-        streamUrl: 'https://api.audius.co/v1/tracks/99/stream?app_name=Pyure',
-        durationMs: 204000,
-      ),
-    ];
   }
 }

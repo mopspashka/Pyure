@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/library/presentation/library_provider.dart';
 import '../../features/navigation/presentation/navigation_provider.dart';
-import '../../features/online/data/online_music_service.dart';
 import '../models/album_sort_order.dart';
 import '../models/audio_output_device.dart';
 import '../models/track_sort_order.dart';
@@ -112,13 +111,6 @@ class AppStrings {
     'Ingen spor av denne artisten i biblioteket',
   );
 
-  String searchScopeLabel(SearchScope scope) {
-    return switch (scope) {
-      SearchScope.offline => _pick('Оффлайн', 'Offline', 'Frakoblet'),
-      SearchScope.online => _pick('Онлайн', 'Online', 'På nett'),
-    };
-  }
-
   String albumSortLabel(AlbumSortOrder order) {
     return switch (order) {
       AlbumSortOrder.artist => _pick(
@@ -167,13 +159,6 @@ class AppStrings {
       ReplayGainMode.off => _pick('Выкл', 'Off', 'Av'),
       ReplayGainMode.track => _pick('По треку', 'Track', 'Spor'),
       ReplayGainMode.album => _pick('По альбому', 'Album', 'Album'),
-    };
-  }
-
-  String onlinePlatformLabel(OnlineMusicPlatform platform) {
-    return switch (platform) {
-      OnlineMusicPlatform.all => _pick('Все', 'All', 'Alle'),
-      OnlineMusicPlatform.youtube => 'YouTube',
     };
   }
 

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +5,6 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/search_by_mode.dart';
-import '../../../core/models/track.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../library/presentation/album_detail_screen.dart';
@@ -15,12 +12,10 @@ import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import '../../library/presentation/widgets/track_tile.dart';
 import '../../navigation/presentation/navigation_provider.dart';
-import '../../online/data/online_music_service.dart';
-import '../../online/presentation/online_provider.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
 
-/// Вкладка «Поиск» с переключением «Оффлайн / Онлайн» и фильтром
+/// Вкладка «Поиск» по локальной библиотеке с фильтром
 /// «По исполнителю / По названию» без зависимости от регистра.
 class SearchTab extends ConsumerStatefulWidget {
   const SearchTab({super.key});
@@ -30,73 +25,25 @@ class SearchTab extends ConsumerStatefulWidget {
 }
 
 class _SearchTabState extends ConsumerState<SearchTab> {
-  late final TextEditingController _offlineController;
-  late final TextEditingController _onlineController;
-  Timer? _onlineDebounce;
+  late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
-    _offlineController = TextEditingController(
+    _controller = TextEditingController(
       text: ref.read(searchQueryProvider),
-    );
-    _onlineController = TextEditingController(
-      text: ref.read(onlineSearchProvider).query,
     );
   }
 
   @override
   void dispose() {
-    _onlineDebounce?.cancel();
-    _offlineController.dispose();
-    _onlineController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  void _clearOfflineQuery() {
-    _offlineController.clear();
+  void _clearQuery() {
+    _controller.clear();
     ref.read(searchQueryProvider.notifier).clear();
-  }
-
-  void _onOnlineQueryChanged(String value) {
-    _onlineDebounce?.cancel();
-    _onlineDebounce = Timer(const Duration(milliseconds: 450), () {
-      if (mounted) {
-        ref.read(onlineSearchProvider.notifier).search(value);
-      }
-    });
-  }
-
-  void _submitOnlineSearch([String? overrideQuery]) {
-    _onlineDebounce?.cancel();
-    final target = overrideQuery ?? _onlineController.text;
-    if (overrideQuery != null && _onlineController.text != overrideQuery) {
-      _onlineController.text = overrideQuery;
-      _onlineController.selection = TextSelection.fromPosition(
-        TextPosition(offset: overrideQuery.length),
-      );
-    }
-    ref.read(onlineSearchProvider.notifier).search(target);
-  }
-
-  Future<void> _toggleSaveOnlineTrack(OnlineTrackResult item) async {
-    final added = await ref
-        .read(onlineLibraryProvider.notifier)
-        .toggleOnlineResult(item);
-    if (!mounted) return;
-    final s = AppStrings.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            added
-                ? s.addedToOnlineSnack(item.title)
-                : s.removedFromOnlineSnack(item.title),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
   }
 
   void _openAlbum(Album album) {
@@ -112,11 +59,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
     final s = AppStrings.of(context);
-    final scope = ref.watch(searchScopeProvider);
     final searchBy = ref.watch(searchByModeProvider);
     final playback = ref.watch(
       playerProvider.select(
-        (s) => (uri: s.currentTrack?.sourceUri, isPlaying: s.isPlaying),
+        (st) => (uri: st.currentTrack?.sourceUri, isPlaying: st.isPlaying),
       ),
     );
 
@@ -133,61 +79,20 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        s.searchTitle,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const Spacer(),
-                      SegmentedButton<SearchScope>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment<SearchScope>(
-                            value: SearchScope.offline,
-                            label: Text(
-                              s.searchScopeLabel(SearchScope.offline),
-                            ),
-                            icon: const Icon(Icons.folder_outlined, size: 17),
-                          ),
-                          ButtonSegment<SearchScope>(
-                            value: SearchScope.online,
-                            label: Text(s.searchScopeLabel(SearchScope.online)),
-                            icon: const Icon(Icons.public_rounded, size: 17),
-                          ),
-                        ],
-                        selected: <SearchScope>{scope},
-                        onSelectionChanged: (selection) {
-                          ref
-                              .read(searchScopeProvider.notifier)
-                              .setScope(selection.first);
-                        },
-                      ),
-                    ],
+                  Text(
+                    s.searchTitle,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  if (scope == SearchScope.offline)
-                    _OfflineSearchInput(
-                      controller: _offlineController,
-                      searchBy: searchBy,
-                      onChanged: (value) =>
-                          ref.read(searchQueryProvider.notifier).setQuery(value),
-                      onClear: _clearOfflineQuery,
-                    )
-                  else
-                    _OnlineSearchInput(
-                      controller: _onlineController,
-                      searchBy: searchBy,
-                      onChanged: _onOnlineQueryChanged,
-                      onSubmitted: () => _submitOnlineSearch(),
-                      onClear: () {
-                        _onlineDebounce?.cancel();
-                        _onlineController.clear();
-                        ref.read(onlineSearchProvider.notifier).search('');
-                      },
-                    ),
+                  _SearchInput(
+                    controller: _controller,
+                    searchBy: searchBy,
+                    onChanged: (value) =>
+                        ref.read(searchQueryProvider.notifier).setQuery(value),
+                    onClear: _clearQuery,
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -200,27 +105,17 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         ),
                         label: Text(s.searchByArtist),
                         selected: searchBy == SearchByMode.artist,
-                        onSelected: (_) {
-                          ref
-                              .read(searchByModeProvider.notifier)
-                              .toggleArtist();
-                          if (scope == SearchScope.online &&
-                              ref.read(onlineSearchProvider).hasRequested) {
-                            _submitOnlineSearch();
-                          }
-                        },
+                        onSelected: (_) => ref
+                            .read(searchByModeProvider.notifier)
+                            .toggleArtist(),
                       ),
                       FilterChip(
                         avatar: const Icon(Icons.title_rounded, size: 16),
                         label: Text(s.searchByTitle),
                         selected: searchBy == SearchByMode.title,
-                        onSelected: (_) {
-                          ref.read(searchByModeProvider.notifier).toggleTitle();
-                          if (scope == SearchScope.online &&
-                              ref.read(onlineSearchProvider).hasRequested) {
-                            _submitOnlineSearch();
-                          }
-                        },
+                        onSelected: (_) => ref
+                            .read(searchByModeProvider.notifier)
+                            .toggleTitle(),
                       ),
                     ],
                   ),
@@ -229,24 +124,15 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             ),
             const Divider(height: 1),
             Expanded(
-              child: scope == SearchScope.offline
-                  ? _buildOfflineBody(
-                      context: context,
-                      theme: theme,
-                      pyure: pyure,
-                      isWide: isWide,
-                      hPad: hPad,
-                      searchBy: searchBy,
-                      playback: playback,
-                    )
-                  : _buildOnlineBody(
-                      context: context,
-                      theme: theme,
-                      pyure: pyure,
-                      isWide: isWide,
-                      hPad: hPad,
-                      playback: playback,
-                    ),
+              child: _buildBody(
+                context: context,
+                theme: theme,
+                pyure: pyure,
+                isWide: isWide,
+                hPad: hPad,
+                searchBy: searchBy,
+                playback: playback,
+              ),
             ),
           ],
         );
@@ -276,7 +162,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     );
   }
 
-  Widget _buildOfflineBody({
+  Widget _buildBody({
     required BuildContext context,
     required ThemeData theme,
     required PyureThemeExtension pyure,
@@ -321,7 +207,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     }
 
     final normQuery = normalizeSearchText(trimmed);
-    final albums = ref.watch(libraryProvider.select((s) => s.albums));
+    final albums = ref.watch(libraryProvider.select((st) => st.albums));
     final matchingAlbums = albums
         .where((album) {
           return switch (searchBy) {
@@ -418,7 +304,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                             ArtworkBox(
                                               artworkPath: album.artworkPath,
                                               size: 98,
-                                              borderRadius: 8,
+                                              borderRadius: 0,
                                               iconSize: 32,
                                             ),
                                             const SizedBox(height: 6),
@@ -495,169 +381,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
       },
     );
   }
-
-  Widget _buildOnlineBody({
-    required BuildContext context,
-    required ThemeData theme,
-    required PyureThemeExtension pyure,
-    required bool isWide,
-    required double hPad,
-    required ({String? uri, bool isPlaying}) playback,
-  }) {
-    final s = AppStrings.of(context);
-    final onlineSearch = ref.watch(onlineSearchProvider);
-    final savedUrls = ref.watch(
-      onlineLibraryProvider.select((s) => s.savedUrls),
-    );
-
-    if (!onlineSearch.hasRequested) {
-      return _centeredScrollableBody(
-        hPad: hPad,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.travel_explore_rounded,
-                size: 48,
-                color: pyure.subtleText,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                s.onlineSearchHeroTitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                s.onlineSearchHeroSubtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: pyure.subtleText,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (onlineSearch.isSearching) {
-      return _centeredScrollableBody(
-        hPad: hPad,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 12),
-            Text(s.searchingOnline),
-          ],
-        ),
-      );
-    }
-
-    if (onlineSearch.errorMessage != null && onlineSearch.results.isEmpty) {
-      return _centeredScrollableBody(
-        hPad: hPad,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: 46,
-              color: pyure.subtleText,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              onlineSearch.errorMessage!,
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 14),
-            FilledButton.tonal(
-              onPressed: () => _submitOnlineSearch(),
-              child: Text(s.retry),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final results = onlineSearch.results;
-    if (results.isEmpty) {
-      return _centeredScrollableBody(
-        hPad: hPad,
-        child: Text(
-          s.nothingFoundOnline,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: pyure.subtleText,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      );
-    }
-
-    final queueTracks = List<Track>.unmodifiable([
-      for (final item in results) item.toLibraryTrack(),
-    ]);
-
-    return SmoothScrollArea(
-      thumbVisibility: isWide,
-      builder: (context, controller) {
-        return CustomScrollView(
-          controller: controller,
-          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 24),
-              sliver: SliverFixedExtentList.builder(
-                itemExtent: 72,
-                itemCount: results.length,
-                itemBuilder: (context, i) {
-                  final item = results[i];
-                  final track = queueTracks[i];
-                  final isActive = playback.uri == item.streamUrl;
-                  final isSaved = savedUrls.contains(item.streamUrl);
-
-                  return TrackTile(
-                    track: track,
-                    isActive: isActive,
-                    isPlaying: isActive && playback.isPlaying,
-                    subtitleOverride:
-                        '${item.artist} • ${item.displaySourceLabel}',
-                    onTap: () => ref
-                        .read(playerProvider.notifier)
-                        .playQueue(queueTracks, initialIndex: i),
-                    trailing: IconButton(
-                      tooltip: isSaved ? s.removeFromOnline : s.addToOnline,
-                      icon: Icon(
-                        isSaved
-                            ? Icons.check_circle_rounded
-                            : Icons.add_circle_outline_rounded,
-                        color: isSaved
-                            ? theme.colorScheme.primary
-                            : pyure.subtleText,
-                        size: 22,
-                      ),
-                      onPressed: () => _toggleSaveOnlineTrack(item),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
 }
 
-class _OfflineSearchInput extends StatelessWidget {
-  const _OfflineSearchInput({
+class _SearchInput extends StatelessWidget {
+  const _SearchInput({
     required this.controller,
     required this.searchBy,
     required this.onChanged,
@@ -694,63 +421,6 @@ class _OfflineSearchInput extends StatelessWidget {
                     onPressed: onClear,
                   )
                 : null,
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _OnlineSearchInput extends StatelessWidget {
-  const _OnlineSearchInput({
-    required this.controller,
-    required this.searchBy,
-    required this.onChanged,
-    required this.onSubmitted,
-    required this.onClear,
-  });
-
-  final TextEditingController controller;
-  final SearchByMode searchBy;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onSubmitted;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final hint = switch (searchBy) {
-      SearchByMode.artist => s.onlineHintArtist,
-      SearchByMode.title => s.onlineHintTitle,
-      SearchByMode.all => s.onlineHintAll,
-    };
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: controller,
-      builder: (context, value, _) {
-        return TextField(
-          controller: controller,
-          onChanged: onChanged,
-          onSubmitted: (_) => onSubmitted(),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: hint,
-            prefixIcon: const Icon(Icons.public_rounded),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (value.text.isNotEmpty)
-                  IconButton(
-                    tooltip: s.clear,
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: onClear,
-                  ),
-                IconButton(
-                  tooltip: s.searchOnlineTooltip,
-                  icon: const Icon(Icons.search_rounded),
-                  onPressed: onSubmitted,
-                ),
-              ],
-            ),
           ),
         );
       },
