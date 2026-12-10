@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
-import 'package:material_ui/material_ui.dart' show Color;
+import 'package:flutter/services.dart';
 
 import '../../../core/models/track.dart';
 import '../../../core/utils/audio_formats.dart';
@@ -67,6 +67,11 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
   String? _lastMediaItemKey;
   Duration? _lastMediaItemDuration;
   bool _suppressedUntilPlayback = false;
+  bool _androidHeadsetFixInstalled = false;
+
+  static const MethodChannel _mediaSessionFixChannel = MethodChannel(
+    'com.pyure.player/media_session_fix',
+  );
 
   static Future<SystemMediaBridge> initialize() async {
     if (Platform.isLinux) {
@@ -103,6 +108,7 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
       final bridge = AudioServiceMediaBridge._(handler, session);
       handler.onStopRequested = bridge._handleServiceStop;
       bridge._listenAudioSession();
+      unawaited(bridge._ensureAndroidHeadsetFixInstalled());
       return bridge;
     } catch (_) {
       return NoopSystemMediaBridge();
@@ -172,9 +178,22 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
     _handler.callbacks = callbacks;
   }
 
+  Future<void> _ensureAndroidHeadsetFixInstalled() async {
+    if (!Platform.isAndroid || _androidHeadsetFixInstalled) return;
+    try {
+      final installed = await _mediaSessionFixChannel.invokeMethod<bool>(
+        'install',
+      );
+      if (installed == true) {
+        _androidHeadsetFixInstalled = true;
+      }
+    } catch (_) {}
+  }
+
   @override
   Future<void> activateAudioSession() async {
     _suppressedUntilPlayback = false;
+    unawaited(_ensureAndroidHeadsetFixInstalled());
     try {
       await _session?.setActive(true);
     } catch (_) {}
@@ -231,6 +250,7 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
     required Duration position,
   }) async {
     try {
+      unawaited(_ensureAndroidHeadsetFixInstalled());
       if (isPlaying || isLoading) {
         _suppressedUntilPlayback = false;
       } else if (_suppressedUntilPlayback) {

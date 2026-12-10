@@ -56,6 +56,16 @@ class MainActivity : AudioServiceActivity() {
             APP_UPDATER_CHANNEL,
         )
         PlatformUpdaterBridge.register(this, appContext, updaterChannel)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MEDIA_SESSION_FIX_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "install" -> result.success(MediaSessionHeadsetFix.install())
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private fun requestNotificationPermissionOnceIfNeeded() {
@@ -72,5 +82,6 @@ class MainActivity : AudioServiceActivity() {
     companion object {
         private const val BACKGROUND_SCAN_CHANNEL = "com.pyure.player/background_scan"
         private const val APP_UPDATER_CHANNEL = "com.pyure.player/app_updater"
+        private const val MEDIA_SESSION_FIX_CHANNEL = "com.pyure.player/media_session_fix"
     }
 }

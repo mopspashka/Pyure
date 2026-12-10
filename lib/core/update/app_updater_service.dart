@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../platform/portable_storage.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '2.4';
+const String kCurrentAppVersion = '2.5';
 
 /// SHA коммита сборки (передаётся из CI через `--dart-define=APP_COMMIT_SHA=...`)
 /// для обнаружения мелких обновлений (хотфиксов) внутри той же версии.

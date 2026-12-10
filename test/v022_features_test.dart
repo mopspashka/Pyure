@@ -248,8 +248,9 @@ void main() {
       expect(prefs.getScrollOffset('albums'), 420.5);
     });
 
-    test('SemVer treats 2.4 as newer than 2.3 and detects same-version hotfixes', () {
-      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.4.0');
+    test('SemVer treats 2.5 as newer than 2.4 and detects same-version hotfixes', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.5.0');
+      expect(SemVer.isNewer('v2.5', '2.4'), isTrue);
       expect(SemVer.isNewer('v2.4', '2.3'), isTrue);
       expect(SemVer.isNewer('v2.3', '0.2.2'), isTrue);
 

@@ -46,6 +46,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _pauseRequestedDuringLoad = false;
   bool _pausedByInterruption = false;
   bool _isCueBoundaryHandling = false;
+  int _lastHeadsetRemovedAtMs = 0;
   Set<String> _knownAudioDeviceIds = const {};
   String? _openedPhysicalPlayable;
   Duration _lastRawDuration = Duration.zero;
@@ -105,12 +106,18 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _mediaBridge.bindCallbacks(
       MediaControlCallbacks(
         onPlay: () async {
-          if (!state.hasTrack) return;
+          if (!state.hasTrack || state.isPlaying) return;
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          if (nowMs - _lastHeadsetRemovedAtMs < 1500) {
+            return;
+          }
           await _mediaBridge.activateAudioSession();
           await _backend.play();
         },
         onPause: () async {
-          if (!state.hasTrack) return;
+          if (!state.hasTrack || !state.isPlaying) return;
+          state = state.copyWith(isPlaying: false);
+          unawaited(_syncMediaBridgeState());
           await _backend.pause();
         },
         onNext: next,
@@ -118,13 +125,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
         onSeek: seek,
         onStop: () async {
           if (!state.hasTrack) return;
+          state = state.copyWith(isPlaying: false);
+          unawaited(_syncMediaBridgeState());
           await _backend.pause();
           await seek(Duration.zero);
         },
         onBecomingNoisy: () async {
           _pausedByInterruption = false;
+          _lastHeadsetRemovedAtMs = DateTime.now().millisecondsSinceEpoch;
           if (state.isPlaying) {
             state = state.copyWith(isPlaying: false);
+            unawaited(_syncMediaBridgeState());
             await _backend.pause();
           }
         },
@@ -255,10 +266,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _knownAudioDeviceIds = nextIds;
         state = state.copyWith(audioDevices: devices);
 
-        if (removedAny && state.isPlaying) {
-          _pausedByInterruption = false;
-          state = state.copyWith(isPlaying: false);
-          unawaited(_backend.pause());
+        if (removedAny) {
+          _lastHeadsetRemovedAtMs = DateTime.now().millisecondsSinceEpoch;
+          if (state.isPlaying) {
+            _pausedByInterruption = false;
+            state = state.copyWith(isPlaying: false);
+            unawaited(_syncMediaBridgeState());
+            unawaited(_backend.pause());
+          }
         }
       }),
     );
@@ -441,9 +456,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (state.isPlaying) {
       if (_isTransitioning) {
         _pauseRequestedDuringLoad = true;
-        state = state.copyWith(isPlaying: false);
-        unawaited(_syncMediaBridgeState());
       }
+      state = state.copyWith(isPlaying: false);
+      unawaited(_syncMediaBridgeState());
       await _backend.pause();
     } else {
       if (_isTransitioning) {

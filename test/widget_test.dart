@@ -1101,7 +1101,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.4.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.5.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -2002,6 +2002,65 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(container.read(playerProvider).currentIndex, 0);
       expect(container.read(playerProvider).isPlaying, isTrue);
+    },
+  );
+
+  test(
+    'Снятие наушника на паузе (onPause / onBecomingNoisy + случайный onPlay) не запускает трек',
+    () async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final sp = await SharedPreferences.getInstance();
+      final backend = _FakePlaybackBackend();
+      final mediaBridge = _RecordingSystemMediaBridge();
+
+      const albumTracks = [
+        Track(
+          id: 1,
+          title: 'Track One',
+          artist: 'Artist',
+          album: 'Album',
+          albumKey: 'album:one',
+          trackNumber: 1,
+          sourceUri: 'sample://1.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Album',
+          durationMs: 180000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 5000,
+          lastModifiedMs: 1000,
+        ),
+      ];
+
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(sp)),
+          appDatabaseProvider.overrideWithValue(_FakeAppDatabase(albumTracks)),
+          musicStorageSourceProvider.overrideWithValue(_FakeMusicStorageSource()),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(mediaBridge),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await backend.dispose();
+      });
+
+      final notifier = container.read(playerProvider.notifier);
+      await notifier.playQueue(albumTracks, initialIndex: 0);
+      expect(container.read(playerProvider).isPlaying, isTrue);
+
+      // Ставим на паузу в UI.
+      await notifier.togglePlayPause();
+      expect(container.read(playerProvider).isPlaying, isFalse);
+
+      // Наушник шлёт PAUSE при снятии — трек остаётся на паузе.
+      await mediaBridge.boundCallbacks!.onPause();
+      expect(container.read(playerProvider).isPlaying, isFalse);
+
+      // При снятии/отключении (onBecomingNoisy) и мгновенном ложном onPlay — трек не включается.
+      await mediaBridge.boundCallbacks!.onBecomingNoisy();
+      await mediaBridge.boundCallbacks!.onPlay();
+      expect(container.read(playerProvider).isPlaying, isFalse);
     },
   );
 
