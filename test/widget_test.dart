@@ -1415,113 +1415,7 @@ void main() {
     }
   });
 
-  test('OnlineMusicService парсит Audius, Openverse CC и Internet Archive', () {
-    expect(parseFlexibleDurationMs('235.57'), 235570);
-    expect(parseFlexibleDurationMs('03:45'), 225000);
-
-    final audius = OnlineMusicService.parseAudiusResponse({
-      'data': [
-        {
-          'id': 'trk1',
-          'title': 'Night Drive',
-          'is_streamable': true,
-          'duration': 185,
-          'genre': 'Synthwave',
-          'user': {'name': 'Indie Creator'},
-          'artwork': {'480x480': 'https://cdn.example/art.jpg'},
-        },
-        {
-          'id': 'trk2',
-          'title': 'Blocked',
-          'is_streamable': false,
-          'duration': 100,
-          'user': {'name': 'Nope'},
-        },
-      ],
-    });
-    expect(audius.length, 1);
-    expect(audius.first.streamUrl, 'https://api.audius.co/v1/tracks/trk1/stream?app_name=Pyure');
-    expect(audius.first.durationMs, 185000);
-    expect(audius.first.artworkUrl, 'https://cdn.example/art.jpg');
-
-    final openverse = OnlineMusicService.parseOpenverseResponse({
-      'results': [
-        {
-          'id': 'ov1',
-          'title': 'Jazz Breeze',
-          'creator': 'CC Trio',
-          'url': 'https://prod-1.storage.jamendo.com/?trackid=1&format=mp32',
-          'duration': 210000,
-          'license': 'by-sa',
-          'thumbnail': 'https://api.openverse.org/v1/audio/ov1/thumb/',
-          'audio_set': {'title': 'CC Sessions'},
-        },
-      ],
-    });
-    expect(openverse.length, 1);
-    expect(openverse.first.album, 'CC Sessions');
-    expect(openverse.first.licenseLabel, 'CC BY-SA');
-
-    final archive = OnlineMusicService.parseArchiveItemMetadata(
-      identifier: 'netlabel01',
-      fallbackAlbum: 'Free Netlabel EP',
-      fallbackArtist: 'Archive Artist',
-      metadataJson: {
-        'server': 'ia8001.us.archive.org',
-        'dir': '/1/items/netlabel01',
-        'files': [
-          {'name': '01 Intro Track.flac', 'length': '02:30', 'title': 'Intro Track'},
-          {'name': 'cover.jpg'},
-        ],
-      },
-    );
-    expect(archive.length, 1);
-    expect(archive.first.durationMs, 150000);
-    expect(archive.first.streamUrl, 'https://ia8001.us.archive.org/1/items/netlabel01/01%20Intro%20Track.flac');
-
-    final wm = OnlineMusicService.parseWikimediaResponse({
-      'query': {
-        'pages': {
-          '1': {
-            'title': 'File:De-Bach.oga',
-            'imageinfo': [
-              {'url': 'https://upload.wikimedia.org/small.oga', 'size': 12000},
-            ],
-          },
-          '2': {
-            'title': 'File:J.S. Bach - Cello Suite No. 1.ogg',
-            'imageinfo': [
-              {'url': 'https://upload.wikimedia.org/bach.ogg', 'size': 2500000},
-            ],
-          },
-        },
-      },
-    });
-    expect(wm.length, 1);
-    expect(wm.first.artist, 'J.S. Bach');
-    expect(wm.first.title, 'Cello Suite No. 1');
-
-    final radio = OnlineMusicService.parseRadioBrowserResponse([
-      {
-        'stationuuid': 's1',
-        'name': 'HTTP Cleartext Radio',
-        'url_resolved': 'http://insecure.example/stream',
-      },
-      {
-        'stationuuid': 's2',
-        'name': 'Heavy Metal Vault FM',
-        'url_resolved': 'https://metal.example/stream',
-        'tags': 'metal, thrash',
-        'codec': 'MP3',
-        'bitrate': 192,
-        'favicon': 'https://metal.example/icon.png',
-        'countrycode': 'DE',
-      },
-    ]);
-    expect(radio.length, 1);
-    expect(radio.first.isLiveStream, isTrue);
-    expect(radio.first.toLibraryTrack().folderUri, 'online:radio');
-
+  test('OnlineMusicService парсит YouTube URL, Topic-каналы и заголовки', () {
     expect(
       OnlineMusicService.extractYouTubeVideoId(
         'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -1563,12 +1457,12 @@ void main() {
     addTearDown(container.dispose);
 
     const item = OnlineTrackResult(
-      id: 'audius:42',
-      platform: OnlineMusicPlatform.audius,
+      id: 'youtube:dQw4w9WgXcQ',
+      platform: OnlineMusicPlatform.youtube,
       title: 'Free Horizon',
       artist: 'Open Artist',
-      album: 'Electronic',
-      streamUrl: 'https://api.audius.co/v1/tracks/42/stream?app_name=Pyure',
+      album: 'YouTube',
+      streamUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       artworkUrl: 'https://cdn.example/42.jpg',
       durationMs: 190000,
     );
@@ -1687,111 +1581,6 @@ void main() {
       matchesNormalizedSearch('Ёжик в тумане', normalizeSearchText('ежик')),
       isTrue,
     );
-  });
-
-  test('Парсеры ccMixter, Funkwhale, HearThis и SomaFM обрабатывают ответы', () {
-    final ccm = OnlineMusicService.parseCcMixterResponse([
-      {
-        'upload_id': 123,
-        'upload_name': 'Neon Rain',
-        'user_name': 'Remixer',
-        'license_name': 'CC BY 3.0',
-        'files': [
-          {
-            'download_url': 'https://ccmixter.org/content/remixer/track.mp3',
-            'file_format_info': {'ps': '3:15'},
-          },
-        ],
-      },
-      {
-        'upload_id': 124,
-        'upload_name': 'Cleartext Rejected',
-        'user_name': 'User',
-        'files': [
-          {'download_url': 'http://ccmixter.org/insecure.mp3'},
-        ],
-      },
-    ]);
-    expect(ccm.length, 1);
-    expect(ccm.first.id, 'ccmixter:123');
-    expect(ccm.first.durationMs, 195000);
-    expect(ccm.first.licenseLabel, 'CC BY 3.0');
-
-    final fw = OnlineMusicService.parseFunkwhaleResponse({
-      'results': [
-        {
-          'id': 55,
-          'title': 'Fediverse Drift',
-          'listen_url': '/api/v1/listen/55/',
-          'artist': {'name': 'Tanuki Artist'},
-          'album': {
-            'title': 'OpenPod',
-            'cover': {
-              'urls': {
-                'medium_square_crop': 'https://tanukitunes.com/media/cover.jpg',
-              },
-            },
-          },
-          'uploads': [
-            {'duration': 210},
-          ],
-        },
-      ],
-    });
-    expect(fw.length, 1);
-    expect(fw.first.streamUrl, 'https://tanukitunes.com/api/v1/listen/55/');
-    expect(fw.first.artworkUrl, 'https://tanukitunes.com/media/cover.jpg');
-    expect(fw.first.durationMs, 210000);
-
-    expect(
-      OnlineMusicService.parseHearThisResponse({
-        'success': false,
-        'message': 'limit reached',
-      }),
-      isEmpty,
-    );
-    final ht = OnlineMusicService.parseHearThisResponse([
-      {
-        'id': 88,
-        'title': 'Underground Mix',
-        'stream_url': 'https://hearthis.at/artist/mix/stream/',
-        'user': {'username': 'DJ Test'},
-        'genre': 'Techno',
-        'duration': '120',
-        'artwork_url': 'https://hearthis.at/art.jpg',
-        'license': 'cc-by',
-      },
-    ]);
-    expect(ht.length, 1);
-    expect(ht.first.artist, 'DJ Test');
-    expect(ht.first.album, 'Techno');
-    expect(ht.first.durationMs, 120000);
-    expect(ht.first.licenseLabel, 'CC-BY');
-
-    final soma = OnlineMusicService.parseSomaFmChannels(
-      const [
-        {
-          'id': 'groovesalad',
-          'title': 'Groove Salad',
-          'genre': 'ambient downtempo',
-          'description': 'A nicely chilled plate',
-          'dj': 'Rusty Hodge',
-          'largeimage': 'https://api.somafm.com/img3/groovesalad-400.png',
-        },
-        {
-          'id': 'metal',
-          'title': 'Metal Detector',
-          'genre': 'metal doom',
-          'description': 'Heavy riffs',
-          'dj': 'SomaFM',
-          'image': 'https://api.somafm.com/img/metal120.png',
-        },
-      ],
-      query: 'GROOVE',
-    );
-    expect(soma.length, 1);
-    expect(soma.first.isLiveStream, isTrue);
-    expect(soma.first.streamUrl, 'https://ice2.somafm.com/groovesalad-128-mp3');
   });
 
   testWidgets(
@@ -2324,8 +2113,8 @@ class _FakeOnlineMusicService extends OnlineMusicService {
     lastSearchBy = searchBy;
     return const [
       OnlineTrackResult(
-        id: 'audius:99',
-        platform: OnlineMusicPlatform.audius,
+        id: 'youtube:99',
+        platform: OnlineMusicPlatform.youtube,
         title: 'Midnight CC',
         artist: 'Free Waves',
         album: 'Synthwave',

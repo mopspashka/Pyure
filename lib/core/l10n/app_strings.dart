@@ -172,21 +172,8 @@ class AppStrings {
 
   String onlinePlatformLabel(OnlineMusicPlatform platform) {
     return switch (platform) {
-      OnlineMusicPlatform.all => _pick('Все площадки', 'All', 'Alle'),
+      OnlineMusicPlatform.all => _pick('Все', 'All', 'Alle'),
       OnlineMusicPlatform.youtube => 'YouTube',
-      OnlineMusicPlatform.archive => 'Archive.org',
-      OnlineMusicPlatform.audius => 'Audius',
-      OnlineMusicPlatform.openverse => 'Openverse (CC)',
-      OnlineMusicPlatform.ccmixter => 'ccMixter',
-      OnlineMusicPlatform.funkwhale => 'Funkwhale',
-      OnlineMusicPlatform.hearthis => 'HearThis.at',
-      OnlineMusicPlatform.wikimedia => 'Wikimedia',
-      OnlineMusicPlatform.radio => _pick(
-        'Радио (LIVE)',
-        'Radio (LIVE)',
-        'Radio (LIVE)',
-      ),
-      OnlineMusicPlatform.somafm => 'SomaFM (LIVE)',
     };
   }
 
@@ -477,9 +464,9 @@ class AppStrings {
     'Nettbiblioteket er tomt',
   );
   String get onlineEmptySubtitle => _pick(
-    'Ищите музыку на YouTube и открытых площадках — добавленные треки появятся здесь.',
-    'Search music on YouTube and open catalogs — saved tracks will appear here.',
-    'Søk etter musikk på YouTube og åpne kataloger – lagrede spor vises her.',
+    'Ищите музыку на YouTube — добавленные треки появятся здесь.',
+    'Search music on YouTube — saved tracks will appear here.',
+    'Søk etter musikk på YouTube – lagrede spor vises her.',
   );
   String get goToOnlineSearch => _pick(
     'Перейти к онлайн-поиску',
@@ -660,9 +647,9 @@ class AppStrings {
     'Nettsøk etter musikk',
   );
   String get onlineSearchHeroSubtitle => _pick(
-    'YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser и SomaFM.',
-    'YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser, and SomaFM.',
-    'YouTube, Archive.org, Audius, Openverse (CC), ccMixter, Funkwhale, HearThis.at, Wikimedia Commons, Radio Browser og SomaFM.',
+    'Поиск полных треков на YouTube и YouTube Music.',
+    'Search full tracks on YouTube and YouTube Music.',
+    'Søk etter hele spor på YouTube og YouTube Music.',
   );
   String get searchingOnline => _pick(
     'Ищем на бесплатных площадках...',
@@ -700,9 +687,9 @@ class AppStrings {
     'Sportittel eller album på nett...',
   );
   String get onlineHintAll => _pick(
-    'Трек, группа или радио...',
-    'Track, artist, or radio...',
-    'Spor, band eller radio...',
+    'Трек или исполнитель...',
+    'Track or artist...',
+    'Spor eller artist...',
   );
   String get searchOnlineTooltip =>
       _pick('Найти онлайн', 'Search online', 'Søk på nett');
