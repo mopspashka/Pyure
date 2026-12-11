@@ -8,61 +8,9 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/mopspashka/Pyure/ci.yml?label=CI)](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/mopspashka/Pyure)](LICENSE)
 
-[Русский](#ru) · [English](#en) · [Norsk](#nb)
+[English](#en) · [Русский](#ru) · [Norsk](#nb)
 
 </div>
-
----
-<a id="ru"></a>
-
-Минималистичный офлайн-аудиоплеер для Android, Windows и Linux. Работает только с вашей локальной музыкой — без рекламы, аккаунтов, стриминга и лишних разрешений.
-
-### Скриншоты
-
-![Главное меню Pyure](docs/screenshots/albums-ru.jpg)
-
-| Альбом | Плеер |
-| :---: | :---: |
-| ![Альбом Pyure](docs/screenshots/album-ru.jpg) | ![Плеер Pyure](docs/screenshots/player-ru.jpg) |
-
-![Все треки Pyure](docs/screenshots/tracks-ru.png)
-
-### Платформы
-
-- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi и другие устройства.
-- **Windows 10 / 11** (`x64`) — установщик и Portable ZIP.
-- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
-
-### Поддерживаемые форматы
-
-- **Обычные:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
-- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
-- **Hi-Res:** `DSD (.dsf / .dff)` (с чтением длительности, тегов и обложек для `.dsf`)
-
-### Возможности
-
-- **Библиотека:** несколько папок с музыкой, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`), чтение артиста и названия из имени файла при пустых тегах.
-- **Навигация:** Альбомы, Треки и «Ещё» (Папки, Плейлисты, Поиск, управление папками), переход к исполнителю по нажатию на имя, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек в оригинальном качестве.
-- **Поиск и плейлисты:** мгновенный поиск по своей библиотеке (по исполнителю и названию, без учёта регистра и `ё/е`), локальные плейлисты с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
-- **Звук и управление:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода (`libmpv`), таймер сна, автопауза при отключении наушников и корректная работа с датчиками снятия беспроводных наушников.
-- **Языки и обновления:** Русский, English, Norsk (Bokmål); встроенная проверка обновлений с GitHub Releases и сверкой `SHA-256`.
-- **Приватность на Android:** доступ только к выбранным папкам через системный Storage Access Framework (SAF).
-
-### Установка
-
-Готовые сборки лежат в [Releases](https://github.com/mopspashka/Pyure/releases):
-
-- **Android:** установите `Pyure-<версия>-android.apk` и выберите папку с музыкой.
-- **Windows:** установщик `Pyure-<версия>-windows-x64-setup.exe` или портативный архив `Pyure-<версия>-windows-x64-portable.zip` (данные хранятся в папке `pyure_data` рядом с `pyure.exe`).
-- **Linux** *(требуется `libmpv` / `mpv`)*:
-  - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb`
-  - Fedora *(с RPM Fusion Free)*: `sudo dnf install ./Pyure-<версия>-linux-x64.rpm`
-  - Arch Linux: `sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst`
-  - Архив `.tar.gz`: распакуйте и запустите `sudo bash install.sh` (или `bash install.sh --user`).
-
-### Лицензия
-
-[MIT](LICENSE)
 
 ---
 <a id="en"></a>
@@ -113,6 +61,58 @@ Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyur
   - Portable `.tar.gz`: extract and run `sudo bash install.sh` (or `bash install.sh --user`).
 
 ### License
+
+[MIT](LICENSE)
+
+---
+<a id="ru"></a>
+
+Минималистичный офлайн-аудиоплеер для Android, Windows и Linux. Работает только с вашей локальной музыкой — без рекламы, аккаунтов, стриминга и лишних разрешений.
+
+### Скриншоты
+
+![Главное меню Pyure](docs/screenshots/albums-ru.jpg)
+
+| Альбом | Плеер |
+| :---: | :---: |
+| ![Альбом Pyure](docs/screenshots/album-ru.jpg) | ![Плеер Pyure](docs/screenshots/player-ru.jpg) |
+
+![Все треки Pyure](docs/screenshots/tracks-ru.png)
+
+### Платформы
+
+- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi и другие устройства.
+- **Windows 10 / 11** (`x64`) — установщик и Portable ZIP.
+- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
+
+### Поддерживаемые форматы
+
+- **Обычные:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
+- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
+- **Hi-Res:** `DSD (.dsf / .dff)` (с чтением длительности, тегов и обложек для `.dsf`)
+
+### Возможности
+
+- **Библиотека:** несколько папок с музыкой, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`), чтение артиста и названия из имени файла при пустых тегах.
+- **Навигация:** Альбомы, Треки и «Ещё» (Папки, Плейлисты, Поиск, управление папками), переход к исполнителю по нажатию на имя, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек в оригинальном качестве.
+- **Поиск и плейлисты:** мгновенный поиск по своей библиотеке (по исполнителю и названию, без учёта регистра и `ё/е`), локальные плейлисты с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
+- **Звук и управление:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода (`libmpv`), таймер сна, автопауза при отключении наушников и корректная работа с датчиками снятия беспроводных наушников.
+- **Языки и обновления:** Русский, English, Norsk (Bokmål); встроенная проверка обновлений с GitHub Releases и сверкой `SHA-256`.
+- **Приватность на Android:** доступ только к выбранным папкам через системный Storage Access Framework (SAF).
+
+### Установка
+
+Готовые сборки лежат в [Releases](https://github.com/mopspashka/Pyure/releases):
+
+- **Android:** установите `Pyure-<версия>-android.apk` и выберите папку с музыкой.
+- **Windows:** установщик `Pyure-<версия>-windows-x64-setup.exe` или портативный архив `Pyure-<версия>-windows-x64-portable.zip` (данные хранятся в папке `pyure_data` рядом с `pyure.exe`).
+- **Linux** *(требуется `libmpv` / `mpv`)*:
+  - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb`
+  - Fedora *(с RPM Fusion Free)*: `sudo dnf install ./Pyure-<версия>-linux-x64.rpm`
+  - Arch Linux: `sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst`
+  - Архив `.tar.gz`: распакуйте и запустите `sudo bash install.sh` (или `bash install.sh --user`).
+
+### Лицензия
 
 [MIT](LICENSE)
 
