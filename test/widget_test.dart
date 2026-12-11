@@ -30,6 +30,7 @@ import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
+import 'package:pyure/features/player/domain/playback_models.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
@@ -324,6 +325,9 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   @override
   Stream<List<AudioOutputDevice>> get audioDevicesStream =>
       _audioDevices.stream;
+  @override
+  Stream<AudioQualityInfo> get audioQualityStream =>
+      const Stream<AudioQualityInfo>.empty();
   @override
   List<AudioOutputDevice> get currentAudioDevices => devices;
 
@@ -1097,7 +1101,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.5.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.6.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -1716,6 +1720,58 @@ void main() {
       expect(container.read(playerProvider).isPlaying, isFalse);
     },
   );
+
+  test('AudioQualityInfo форматирует FLAC (с битностью) и MP3 (без битности)', () {
+    const flacTrack = Track(
+      id: 1,
+      title: 'Floods',
+      artist: 'Pantera',
+      album: 'The Great Southern Trendkill',
+      albumKey: 'album:tgst',
+      sourceUri: 'C:/Music/09 - Floods.flac',
+      folderUri: 'C:/Music',
+      parentFolderName: 'Pantera',
+      durationMs: 420000,
+      addedAtEpochMs: 1000,
+      fileSizeBytes: 50400000,
+      lastModifiedMs: 1000,
+    );
+    const flacQuality = AudioQualityInfo(
+      codec: 'flac',
+      sampleRateHz: 44100,
+      bitDepth: 16,
+      bitrateBps: 960000,
+    );
+    expect(
+      flacQuality.formatSummary(flacTrack, const Duration(seconds: 420)),
+      'FLAC · 16-bit · 44.1 kHz · 960 kbps',
+    );
+
+    const mp3Track = Track(
+      id: 2,
+      title: 'Nightmare',
+      artist: 'Sarcófago',
+      album: 'I.N.R.I.',
+      albumKey: 'album:inri',
+      sourceUri: 'C:/Music/Nightmare.mp3',
+      folderUri: 'C:/Music',
+      parentFolderName: 'Sarcófago',
+      durationMs: 300000,
+      addedAtEpochMs: 1000,
+      fileSizeBytes: 12000000,
+      lastModifiedMs: 1000,
+    );
+    const mp3Quality = AudioQualityInfo(
+      codec: 'mp3',
+      sampleRateHz: 44100,
+      bitDepth: 32,
+      bitrateBps: 320000,
+    );
+    expect(
+      mp3Quality.formatSummary(mp3Track, const Duration(seconds: 300)),
+      'MP3 · 44.1 kHz · 320 kbps',
+    );
+  });
 
   test(
     'PlayerNotifier при перезапуске восстанавливает очередь альбома, а не случайные треки библиотеки',

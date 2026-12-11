@@ -54,6 +54,7 @@ class AppPreferences {
   static const _kSelectedFoldersJson = 'selected_folders_json';
   static const _kAppLanguage = 'app_language';
   static const _kLastTab = 'last_selected_tab';
+  static const _kPinnedMoreSections = 'pinned_more_sections';
   static const _kScrollPrefix = 'scroll_offset_';
   static const _kLastTrackId = 'last_track_id';
   static const _kLastTrackUri = 'last_track_uri';
@@ -184,6 +185,24 @@ class AppPreferences {
 
   Future<void> setLastTabName(String tabName) async {
     await _store.setString(_kLastTab, tabName);
+  }
+
+  List<String> getPinnedMoreSections() {
+    final raw = _store.getString(_kPinnedMoreSections);
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return List<String>.unmodifiable(
+          decoded.whereType<String>().where((s) => s.isNotEmpty),
+        );
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  Future<void> setPinnedMoreSections(List<String> names) async {
+    await _store.setString(_kPinnedMoreSections, jsonEncode(names));
   }
 
   double getScrollOffset(String key) {

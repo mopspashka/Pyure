@@ -10,10 +10,17 @@ import '../../playlists/presentation/playlists_tab.dart';
 import '../../search/presentation/search_tab.dart';
 import 'navigation_provider.dart';
 
-/// Вкладка «Ещё»: дополнительные разделы (Папки, Плейлисты, Поиск)
-/// и отдельный блок управления подключёнными папками с музыкой.
-class MoreTab extends ConsumerWidget {
+/// Вкладка «Ещё»: дополнительные разделы (Папки, Плейлисты, Поиск),
+/// настройка закреплённых вкладок («Добавить») и управление папками с музыкой.
+class MoreTab extends ConsumerStatefulWidget {
   const MoreTab({super.key});
+
+  @override
+  ConsumerState<MoreTab> createState() => _MoreTabState();
+}
+
+class _MoreTabState extends ConsumerState<MoreTab> {
+  bool _showPinEditor = false;
 
   String _sectionTitle(AppStrings s, MoreSection section) {
     return switch (section) {
@@ -24,8 +31,9 @@ class MoreTab extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final activeSection = ref.watch(moreSectionProvider);
+    final pinnedSections = ref.watch(pinnedSectionsProvider);
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
@@ -70,6 +78,103 @@ class MoreTab extends ConsumerWidget {
             ),
           ),
           Expanded(child: body),
+        ],
+      );
+    }
+
+    if (_showPinEditor) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              border: Border(bottom: BorderSide(color: pyure.cardBorder)),
+            ),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => setState(() => _showPinEditor = false),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                  label: Text(s.moreTitle),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: pyure.subtleText,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  s.addToMenuTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 600;
+                final hPad = isWide ? 28.0 : 16.0;
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    isWide ? 24 : 16,
+                    hPad,
+                    28,
+                  ),
+                  children: [
+                    Text(
+                      s.addToMenuTitle,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      s.addToMenuSubtitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: pyure.subtleText,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < MoreSection.values.length; i++) ...[
+                            if (i > 0) const Divider(height: 1),
+                            CheckboxListTile(
+                              secondary: Icon(
+                                MoreSection.values[i].icon,
+                                color: pyure.accentSilver,
+                              ),
+                              title: Text(
+                                _sectionTitle(s, MoreSection.values[i]),
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              value: pinnedSections.contains(
+                                MoreSection.values[i],
+                              ),
+                              onChanged: (_) => ref
+                                  .read(pinnedSectionsProvider.notifier)
+                                  .toggle(MoreSection.values[i]),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ],
       );
     }
@@ -138,6 +243,24 @@ class MoreTab extends ConsumerWidget {
                               .open(MoreSection.values[i]),
                         ),
                       ],
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Icon(
+                          Icons.add_box_outlined,
+                          color: pyure.accentSilver,
+                        ),
+                        title: Text(
+                          s.addToMenuTitle,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: pyure.subtleText,
+                        ),
+                        onTap: () => setState(() => _showPinEditor = true),
+                      ),
                     ],
                   ),
                 ),

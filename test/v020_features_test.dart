@@ -30,6 +30,7 @@ import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/presentation/folders_tab.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
+import 'package:pyure/features/player/domain/playback_models.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
@@ -1050,6 +1051,9 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   @override
   Stream<List<AudioOutputDevice>> get audioDevicesStream =>
       _audioDevices.stream;
+  @override
+  Stream<AudioQualityInfo> get audioQualityStream =>
+      const Stream<AudioQualityInfo>.empty();
   @override
   List<AudioOutputDevice> get currentAudioDevices => const [
     AudioOutputDevice.auto,

@@ -277,6 +277,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
         }
       }),
     );
+
+    _subscriptions.add(
+      _backend.audioQualityStream.listen((quality) {
+        if (!ref.mounted) return;
+        state = state.copyWith(audioQuality: quality);
+      }),
+    );
   }
 
   Duration _resolveVirtualDuration(Track track, Duration rawDuration) {
@@ -755,6 +762,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       isLoadingTrack: true,
       position: Duration.zero,
       duration: initialDur,
+      clearAudioQuality: true,
       clearError: true,
     );
 

@@ -97,6 +97,12 @@ class AppStrings {
 
   String get moreTitle => _pick('Ещё', 'More', 'Mer');
   String get moreSectionsHeader => _pick('Разделы', 'Sections', 'Seksjoner');
+  String get addToMenuTitle => _pick('Добавить', 'Add', 'Legg til');
+  String get addToMenuSubtitle => _pick(
+    'Отметьте разделы, чтобы закрепить их рядом с «Альбомы» и «Треки»',
+    'Select sections to pin next to Albums and Tracks in the main menu',
+    'Velg seksjoner som skal festes ved siden av Album og Spor i menyen',
+  );
   String get artistTitle => _pick('Исполнитель', 'Artist', 'Artist');
   String get viewArtworkFullscreen => _pick(
     'Открыть обложку во весь экран',

@@ -87,9 +87,10 @@ class LibraryScannerService {
     await scanFolders([folder], onProgress: onProgress);
   }
 
-  Future<void> scanFolders(
+  Future<bool> scanFolders(
     List<MusicFolderRef> folders, {
     required void Function(ScanProgress progress) onProgress,
+    bool skipIfUnchanged = false,
   }) async {
     onProgress(
       const ScanProgress(totalFound: 0, processed: 0, currentFileName: ''),
@@ -97,7 +98,7 @@ class LibraryScannerService {
 
     if (folders.isEmpty) {
       await database.deleteAllTracks();
-      return;
+      return true;
     }
 
     final scannedItems =
@@ -113,6 +114,10 @@ class LibraryScannerService {
     }
 
     final existingByUri = await database.getExistingTrackIndex();
+    if (skipIfUnchanged &&
+        !_hasQuickFileChanges(scannedItems, existingByUri)) {
+      return false;
+    }
     final artworkDir = await _ensureArtworkDir();
     final knownArtworkFiles = await _listExistingArtworkNames(artworkDir);
     final siblingCoverFutures = <String, Future<String?>>{};
@@ -422,11 +427,56 @@ class LibraryScannerService {
       }
     }
 
+    final hasDeletions =
+        activeSourceUris.length != existingByUri.length ||
+        existingByUri.keys.any((uri) => !activeSourceUris.contains(uri));
+    if (updatedOrNewTracks.isEmpty && !hasDeletions) {
+      return false;
+    }
+
     await database.syncFoldersTracks(
       folderUris: <String>{for (final f in folders) f.uri},
       updatedOrNewTracks: updatedOrNewTracks,
       activeSourceUris: activeSourceUris,
     );
+    return true;
+  }
+
+  static bool _hasQuickFileChanges(
+    List<({MusicFolderRef folder, ScannedAudioEntry entry})> scannedItems,
+    Map<String, ExistingTrackRecord> existingByUri,
+  ) {
+    final basePattern = RegExp(r'#cue=\d+$');
+    final existingByBase =
+        <String, ({int sizeBytes, int lastModifiedMs, bool hasCue})>{};
+    for (final kv in existingByUri.entries) {
+      final isCue = basePattern.hasMatch(kv.key);
+      final baseUri = isCue ? kv.key.replaceFirst(basePattern, '') : kv.key;
+      final prev = existingByBase[baseUri];
+      existingByBase[baseUri] = (
+        sizeBytes: kv.value.fileSizeBytes,
+        lastModifiedMs: kv.value.lastModifiedMs,
+        hasCue: (prev?.hasCue ?? false) || isCue,
+      );
+    }
+
+    if (scannedItems.length != existingByBase.length) {
+      return true;
+    }
+
+    for (final item in scannedItems) {
+      final entry = item.entry;
+      final existing = existingByBase[entry.sourceUri];
+      if (existing == null) return true;
+      if (existing.sizeBytes != entry.sizeBytes ||
+          existing.lastModifiedMs != entry.modifiedMs) {
+        return true;
+      }
+      if (existing.hasCue && entry.siblingCueFiles.isEmpty) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<Set<String>> _listExistingArtworkNames(Directory artDir) async {

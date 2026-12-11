@@ -139,12 +139,63 @@ class LibraryNotifier extends Notifier<LibraryState> {
         isInitialLoading: false,
         clearError: true,
       );
+      if (state.selectedFolders.isNotEmpty) {
+        unawaited(_silentStartupSync());
+      }
     } catch (e) {
       if (!ref.mounted) return;
       state = state.copyWith(
         isInitialLoading: false,
         errorMessage: 'Не удалось загрузить библиотеку: $e',
       );
+    }
+  }
+
+  bool _startupSyncStarted = false;
+
+  /// Тихая инкрементальная проверка новых/удалённых файлов при запуске.
+  /// Если на диске ничего не изменилось, завершается мгновенно без чтения тегов
+  /// и не тревожит UI.
+  Future<void> _silentStartupSync() async {
+    if (_startupSyncStarted) return;
+    _startupSyncStarted = true;
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (!ref.mounted || state.isScanning) return;
+
+    final folders = state.selectedFolders;
+    if (folders.isEmpty) return;
+
+    try {
+      final storage = ref.read(musicStorageSourceProvider);
+      final accessible = <MusicFolderRef>[];
+      for (final folder in folders) {
+        final hasAccess = await storage.hasPersistedAccess(folder);
+        if (!ref.mounted || state.isScanning) return;
+        if (hasAccess) accessible.add(folder);
+      }
+      if (accessible.isEmpty) return;
+
+      final scanner = ref.read(libraryScannerProvider);
+      final changed = await scanner.scanFolders(
+        accessible,
+        skipIfUnchanged: true,
+        onProgress: (_) {},
+      );
+      if (!changed || !ref.mounted) return;
+
+      final db = ref.read(appDatabaseProvider);
+      final tracks = await db.getAllTracks(sortOrder: state.sortOrder);
+      if (!ref.mounted) return;
+
+      state = state.copyWith(
+        tracks: tracks,
+        albums: MetadataFallbackResolver.aggregateAlbums(
+          tracks,
+          sortOrder: state.albumSortOrder,
+        ),
+      );
+    } catch (_) {
+      // Тихий автоскан не должен показывать ошибки при запуске.
     }
   }
 

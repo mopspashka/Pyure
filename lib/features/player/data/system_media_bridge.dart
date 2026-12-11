@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/models/track.dart';
 import '../../../core/utils/audio_formats.dart';
+import 'linux_mpris_bridge.dart';
 
 /// Колбэки системных медиа-событий (шторка Android, гарнитура, кнопки Windows SMTC,
 /// фокус аудио и отключение наушников).
@@ -75,7 +76,7 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
 
   static Future<SystemMediaBridge> initialize() async {
     if (Platform.isLinux) {
-      return NoopSystemMediaBridge();
+      return LinuxMprisMediaBridge.initialize();
     }
     try {
       final handler = await AudioService.init(

@@ -16,6 +16,7 @@ import '../../library/presentation/artist_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
+import '../domain/playback_models.dart';
 import 'player_provider.dart';
 import 'sleep_timer_sheet.dart';
 
@@ -46,6 +47,8 @@ class NowPlayingSheet extends ConsumerWidget {
           track: s.currentTrack,
           isPlaying: s.isPlaying,
           isLoading: s.isLoadingTrack,
+          duration: s.duration,
+          audioQuality: s.audioQuality,
           volume: s.volume,
           repeatMode: s.repeatMode,
           sleepEndsAt: s.sleepTimerEndsAt,
@@ -291,6 +294,34 @@ class NowPlayingSheet extends ConsumerWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                              ),
+                              Builder(
+                                builder: (context) {
+                                  final qualityLabel =
+                                      (snap.audioQuality ??
+                                              const AudioQualityInfo())
+                                          .formatSummary(track, snap.duration);
+                                  if (qualityLabel.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(
+                                      qualityLabel,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: pyure.subtleText.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                            letterSpacing: 0.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                },
                               ),
                               if (snap.errorMessage != null) ...[
                                 const SizedBox(height: 10),

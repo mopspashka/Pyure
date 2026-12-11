@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../../../core/models/audio_output_device.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
+import '../domain/playback_models.dart';
 
 /// Абстракция над аудиодвижком (упрощает тестирование без нативного libmpv).
 abstract interface class AudioPlaybackBackend {
@@ -15,6 +16,7 @@ abstract interface class AudioPlaybackBackend {
   Stream<bool> get completedStream;
   Stream<String> get gaplessAdvanceStream;
   Stream<List<AudioOutputDevice>> get audioDevicesStream;
+  Stream<AudioQualityInfo> get audioQualityStream;
   List<AudioOutputDevice> get currentAudioDevices;
 
   Future<void> open(
@@ -48,6 +50,11 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     _playerPlayingSub = _player.stream.playing.listen(_emitPlaying);
     _playlistSub = _player.stream.playlist.listen(_onPlaylistChanged);
     _audioDevicesSub = _player.stream.audioDevices.listen(_onAudioDevicesChanged);
+    _audioParamsSub = _player.stream.audioParams.listen(_onAudioParamsChanged);
+    _audioBitrateSub = _player.stream.audioBitrate.listen(
+      _onAudioBitrateChanged,
+    );
+    _tracksSub = _player.stream.tracks.listen(_onTracksChanged);
     _pipelineInit = _configureAudioPipeline();
   }
 
@@ -58,10 +65,16 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       StreamController<String>.broadcast();
   final StreamController<List<AudioOutputDevice>> _audioDevicesController =
       StreamController<List<AudioOutputDevice>>.broadcast();
+  final StreamController<AudioQualityInfo> _audioQualityController =
+      StreamController<AudioQualityInfo>.broadcast();
 
   StreamSubscription<bool>? _playerPlayingSub;
   StreamSubscription<Playlist>? _playlistSub;
   StreamSubscription<List<AudioDevice>>? _audioDevicesSub;
+  StreamSubscription<AudioParams>? _audioParamsSub;
+  StreamSubscription<double?>? _audioBitrateSub;
+  StreamSubscription<Tracks>? _tracksSub;
+  AudioQualityInfo _latestQuality = const AudioQualityInfo();
   Future<void>? _pipelineInit;
   Future<void> _playlistOpQueue = Future<void>.value();
 
@@ -78,6 +91,67 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     if (_isPlaying == playing) return;
     _isPlaying = playing;
     _playingController.add(playing);
+  }
+
+  void _emitQuality(AudioQualityInfo next) {
+    if (_audioQualityController.isClosed || next == _latestQuality) return;
+    _latestQuality = next;
+    _audioQualityController.add(next);
+  }
+
+  void _onAudioParamsChanged(AudioParams params) {
+    final sr = params.sampleRate;
+    final bitDepth = _parseBitDepth(params.format);
+    _emitQuality(
+      AudioQualityInfo(
+        codec: _latestQuality.codec,
+        sampleRateHz: (sr != null && sr > 0) ? sr : _latestQuality.sampleRateHz,
+        bitDepth: bitDepth ?? _latestQuality.bitDepth,
+        bitrateBps: _latestQuality.bitrateBps,
+      ),
+    );
+  }
+
+  void _onAudioBitrateChanged(double? bitrate) {
+    final bps = (bitrate != null && bitrate > 0) ? bitrate.round() : null;
+    if (bps == null) return;
+    _emitQuality(
+      AudioQualityInfo(
+        codec: _latestQuality.codec,
+        sampleRateHz: _latestQuality.sampleRateHz,
+        bitDepth: _latestQuality.bitDepth,
+        bitrateBps: bps,
+      ),
+    );
+  }
+
+  void _onTracksChanged(Tracks tracks) {
+    String? codec;
+    for (final t in tracks.audio) {
+      if (t.codec != null && t.codec!.trim().isNotEmpty) {
+        codec = t.codec!.trim();
+        break;
+      }
+    }
+    if (codec == null) return;
+    _emitQuality(
+      AudioQualityInfo(
+        codec: codec,
+        sampleRateHz: _latestQuality.sampleRateHz,
+        bitDepth: _latestQuality.bitDepth,
+        bitrateBps: _latestQuality.bitrateBps,
+      ),
+    );
+  }
+
+  static int? _parseBitDepth(String? format) {
+    final f = format?.toLowerCase().trim() ?? '';
+    if (f.isEmpty) return null;
+    if (f.contains('s16') || f.contains('u16')) return 16;
+    if (f.contains('s24')) return 24;
+    if (f.contains('s32') || f.contains('float')) return 32;
+    if (f.contains('u8') || f.contains('s8')) return 8;
+    return null;
   }
 
   void _onAudioDevicesChanged(List<AudioDevice> raw) {
@@ -178,6 +252,10 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       _audioDevicesController.stream;
 
   @override
+  Stream<AudioQualityInfo> get audioQualityStream =>
+      _audioQualityController.stream;
+
+  @override
   List<AudioOutputDevice> get currentAudioDevices => _currentAudioDevices;
 
   Future<void> _configureStreamCache(String source) async {
@@ -227,6 +305,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       _openGeneration++;
       _queuedNextSource = null;
       _expectingGaplessAdvance = false;
+      _latestQuality = const AudioQualityInfo();
 
       if (Platform.isAndroid && _hasOpenedInitialMedia) {
         final platform = _player.platform;
@@ -368,9 +447,13 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     await _playerPlayingSub?.cancel();
     await _playlistSub?.cancel();
     await _audioDevicesSub?.cancel();
+    await _audioParamsSub?.cancel();
+    await _audioBitrateSub?.cancel();
+    await _tracksSub?.cancel();
     await _playingController.close();
     await _gaplessController.close();
     await _audioDevicesController.close();
+    await _audioQualityController.close();
     await _player.dispose();
   }
 }

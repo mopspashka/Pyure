@@ -4,6 +4,189 @@ import '../../../core/models/audio_output_device.dart';
 import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
 
+/// Технические параметры аудиопотока текущего трека (формат, частота, битность, битрейт).
+@immutable
+class AudioQualityInfo {
+  const AudioQualityInfo({
+    this.codec,
+    this.sampleRateHz,
+    this.bitDepth,
+    this.bitrateBps,
+  });
+
+  final String? codec;
+  final int? sampleRateHz;
+  final int? bitDepth;
+  final int? bitrateBps;
+
+  bool get isEmpty =>
+      (codec == null || codec!.isEmpty) &&
+      sampleRateHz == null &&
+      bitDepth == null &&
+      bitrateBps == null;
+
+  static const Set<String> _losslessFormats = {
+    'FLAC',
+    'ALAC',
+    'WAV',
+    'AIFF',
+    'APE',
+    'WV',
+    'WAVPACK',
+    'TTA',
+    'PCM',
+    'DSF',
+    'DFF',
+    'DSD',
+  };
+
+  /// Форматирует компактную строку вроде `FLAC · 16-bit · 44.1 kHz · 960 kbps`
+  /// или `MP3 · 44.1 kHz · 320 kbps`.
+  String formatSummary(Track track, Duration duration) {
+    final fmt = _resolveFormatLabel(codec, track.mediaSourceUri);
+    final parts = <String>[];
+    if (fmt != null) parts.add(fmt);
+
+    if (bitDepth != null &&
+        bitDepth! > 0 &&
+        fmt != null &&
+        _losslessFormats.contains(fmt)) {
+      parts.add('$bitDepth-bit');
+    }
+
+    if (sampleRateHz != null && sampleRateHz! > 0) {
+      parts.add(_formatSampleRate(sampleRateHz!));
+    }
+
+    final effectiveBitrate = _resolveBitrateKbps(
+      bitrateBps: bitrateBps,
+      track: track,
+      duration: duration,
+    );
+    if (effectiveBitrate != null && effectiveBitrate > 0) {
+      parts.add('$effectiveBitrate kbps');
+    }
+
+    return parts.join(' · ');
+  }
+
+  static String? _resolveFormatLabel(String? rawCodec, String sourceUri) {
+    final ext = _extractExtension(sourceUri);
+    if (ext != null) {
+      switch (ext) {
+        case 'flac':
+          return 'FLAC';
+        case 'mp3':
+          return 'MP3';
+        case 'alac':
+          return 'ALAC';
+        case 'wav':
+        case 'wave':
+          return 'WAV';
+        case 'aiff':
+        case 'aif':
+        case 'aifc':
+          return 'AIFF';
+        case 'ape':
+          return 'APE';
+        case 'wv':
+          return 'WV';
+        case 'tta':
+          return 'TTA';
+        case 'dsf':
+          return 'DSF';
+        case 'dff':
+          return 'DFF';
+        case 'opus':
+          return 'OPUS';
+        case 'ogg':
+        case 'oga':
+          return 'OGG';
+        case 'aac':
+          return 'AAC';
+        case 'wma':
+          return 'WMA';
+        case 'mpc':
+          return 'MPC';
+        case 'm4a':
+        case 'm4b':
+          // M4A может содержать ALAC или AAC — уточняем по кодеку libmpv.
+          final c = rawCodec?.toLowerCase() ?? '';
+          if (c.contains('alac')) return 'ALAC';
+          if (c.contains('aac')) return 'AAC';
+          return 'M4A';
+      }
+    }
+
+    final c = rawCodec?.trim().toLowerCase() ?? '';
+    if (c.isEmpty) return null;
+    if (c.contains('flac')) return 'FLAC';
+    if (c.contains('mp3')) return 'MP3';
+    if (c.contains('alac')) return 'ALAC';
+    if (c.contains('aac')) return 'AAC';
+    if (c.contains('opus')) return 'OPUS';
+    if (c.contains('vorbis')) return 'OGG';
+    if (c.contains('wavpack')) return 'WV';
+    if (c.contains('ape')) return 'APE';
+    if (c.contains('dsd')) return 'DSD';
+    if (c.contains('pcm')) return 'PCM';
+    if (c.contains('wma')) return 'WMA';
+    return c.toUpperCase();
+  }
+
+  static String? _extractExtension(String uri) {
+    final clean = uri.split('?').first.split('#').first;
+    final dot = clean.lastIndexOf('.');
+    if (dot < 0 || dot == clean.length - 1) return null;
+    final ext = clean.substring(dot + 1).toLowerCase();
+    return ext.length <= 5 ? ext : null;
+  }
+
+  static String _formatSampleRate(int hz) {
+    if (hz >= 1000000) {
+      final mhz = hz / 1000000.0;
+      return '${mhz.toStringAsFixed(1)} MHz';
+    }
+    final khz = hz / 1000.0;
+    if (hz % 1000 == 0) {
+      return '${khz.round()} kHz';
+    }
+    return '${khz.toStringAsFixed(1)} kHz';
+  }
+
+  static int? _resolveBitrateKbps({
+    required int? bitrateBps,
+    required Track track,
+    required Duration duration,
+  }) {
+    if (bitrateBps != null && bitrateBps >= 8000) {
+      return (bitrateBps / 1000.0).round();
+    }
+    if (!track.isCueTrack &&
+        track.fileSizeBytes > 0 &&
+        duration.inSeconds >= 3) {
+      final kbps = ((track.fileSizeBytes * 8) / duration.inSeconds / 1000.0)
+          .round();
+      if (kbps >= 16 && kbps <= 25000) {
+        return kbps;
+      }
+    }
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AudioQualityInfo &&
+        other.codec == codec &&
+        other.sampleRateHz == sampleRateHz &&
+        other.bitDepth == bitDepth &&
+        other.bitrateBps == bitrateBps;
+  }
+
+  @override
+  int get hashCode => Object.hash(codec, sampleRateHz, bitDepth, bitrateBps);
+}
+
 @immutable
 class PlayerState {
   const PlayerState({
@@ -21,6 +204,7 @@ class PlayerState {
     this.sleepTimerEndsAt,
     this.sleepAfterCurrentTrack = false,
     this.ambientColor,
+    this.audioQuality,
     this.errorMessage,
   });
 
@@ -38,6 +222,7 @@ class PlayerState {
   final DateTime? sleepTimerEndsAt;
   final bool sleepAfterCurrentTrack;
   final Color? ambientColor;
+  final AudioQualityInfo? audioQuality;
   final String? errorMessage;
 
   Track? get currentTrack =>
@@ -79,6 +264,8 @@ class PlayerState {
     bool? sleepAfterCurrentTrack,
     Color? ambientColor,
     bool clearAmbientColor = false,
+    AudioQualityInfo? audioQuality,
+    bool clearAudioQuality = false,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -103,6 +290,9 @@ class PlayerState {
       ambientColor: clearAmbientColor
           ? null
           : (ambientColor ?? this.ambientColor),
+      audioQuality: clearAudioQuality
+          ? null
+          : (audioQuality ?? this.audioQuality),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }

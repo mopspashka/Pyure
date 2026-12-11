@@ -1,7 +1,7 @@
 name: pyure
 description: "Pyure — minimalist offline multi-format music player (MP3, FLAC, ALAC, M4A, M4B, AAC, OGG, OGA, Opus, WAV, WAVE, AIFF, AIF, AIFC, WMA, APE, WV, MPC, TTA, DSF, DFF, MKA, WebA) for Android, Windows, and Linux."
 publish_to: "none"
-version: 2.5.0+18
+version: 2.6.0+19
 
 environment:
   sdk: ^3.12.0
@@ -43,6 +43,7 @@ dependencies:
   path: ^1.9.1
   path_provider: ^2.1.6
   shared_preferences: ^2.5.6
+  dbus: ^0.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

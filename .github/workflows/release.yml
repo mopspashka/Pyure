@@ -332,12 +332,16 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Fixed wireless earbuds with in-ear wear sensors (OnePlus Buds Pro 3, AirPods, Galaxy Buds, etc.): removing an earbud while paused no longer starts playback.
-            - Removed the Online tab and online search — Pyure is now a purely local offline player (local library search remains).
+            - Customizable main menu: open More → Add to pin Folders, Playlists, or Search next to Albums and Tracks.
+            - Fast silent startup sync: automatically detects new, modified, or removed files on launch without re-reading unchanged tracks.
+            - Track audio quality line in the player (e.g. `FLAC · 16-bit · 44.1 kHz · 960 kbps` / `MP3 · 44.1 kHz · 320 kbps`).
+            - Linux MPRIS v2 D-Bus integration (`org.mpris.MediaPlayer2.pyure`) for media keys and desktop panel widgets (GNOME, KDE, Waybar).
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Исправлено поведение беспроводных наушников с датчиком ношения (OnePlus Buds Pro 3, AirPods, Galaxy Buds и др.): снятие наушника на паузе больше не запускает воспроизведение.
-            - Удалены онлайн-вкладка и онлайн-поиск — Pyure стал чисто локальным офлайн-плеером (поиск по своей библиотеке остался).
+            - Настройка главного меню: в разделе «Ещё → Добавить» можно поставить галочки на Папки, Плейлисты или Поиск, чтобы закрепить их рядом с «Альбомы» и «Треки».
+            - Быстрый тихий автоподхват новых и удалённых файлов при запуске (если ничего не изменилось — завершается мгновенно без пересканирования).
+            - Строка формата и качества трека в плеере (`FLAC · 16-bit · 44.1 kHz · 960 kbps` / `MP3 · 44.1 kHz · 320 kbps`).
+            - Поддержка MPRIS v2 на Linux (`org.mpris.MediaPlayer2.pyure`) для медиа-кнопок клавиатуры, гарнитуры и виджетов панели (GNOME, KDE, Waybar).
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

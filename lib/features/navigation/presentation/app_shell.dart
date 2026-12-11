@@ -5,9 +5,12 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/update/app_updater_service.dart';
 import '../../library/presentation/albums_tab.dart';
+import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
 import '../../player/presentation/mini_player.dart';
+import '../../playlists/presentation/playlists_tab.dart';
+import '../../search/presentation/search_tab.dart';
 import '../../settings/presentation/settings_sheet.dart';
 import '../../update/presentation/update_dialog.dart';
 import '../../update/presentation/update_provider.dart';
@@ -42,6 +45,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final currentTab = ref.watch(navigationProvider);
+    final pinnedSections = ref.watch(pinnedSectionsProvider);
+    final activePinned = ref.watch(activePinnedSectionProvider);
     final moreSection = ref.watch(moreSectionProvider);
     final isScanning = ref.watch(libraryProvider.select((st) => st.isScanning));
     final updateSummary = ref.watch(
@@ -64,11 +69,42 @@ class _AppShellState extends ConsumerState<AppShell> {
             updateSummary.phase == AppUpdatePhase.downloading ||
             updateSummary.phase == AppUpdatePhase.awaitingInstallPermission);
 
-    final activePage = switch (currentTab) {
-      AppTab.albums => const AlbumsTab(),
-      AppTab.tracks => const TracksTab(),
-      AppTab.more => const MoreTab(),
-    };
+    final Widget activePage;
+    if (activePinned != null) {
+      activePage = switch (activePinned) {
+        MoreSection.folders => const FoldersTab(),
+        MoreSection.playlists => const PlaylistsTab(),
+        MoreSection.search => const SearchTab(),
+      };
+    } else {
+      activePage = switch (currentTab) {
+        AppTab.albums => const AlbumsTab(),
+        AppTab.tracks => const TracksTab(),
+        AppTab.more => const MoreTab(),
+      };
+    }
+
+    // Индекс в общем меню: [Альбомы (0), Треки (1), ...pinnedSections, Ещё (последний)]
+    final int selectedNavIndex;
+    if (activePinned != null) {
+      final idx = pinnedSections.indexOf(activePinned);
+      selectedNavIndex = idx >= 0 ? 2 + idx : 0;
+    } else {
+      selectedNavIndex = switch (currentTab) {
+        AppTab.albums => 0,
+        AppTab.tracks => 1,
+        AppTab.more => 2 + pinnedSections.length,
+      };
+    }
+
+    String pinnedLabel(MoreSection section) {
+      return switch (section) {
+        MoreSection.folders => s.foldersTitle,
+        MoreSection.playlists => s.playlistsTitle,
+        MoreSection.search => s.searchTitle,
+      };
+    }
+
     final folderPath = ref.watch(folderBrowserPathProvider);
 
     return LayoutBuilder(
@@ -83,7 +119,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                   child: Row(
                     children: [
                       _DesktopSidebar(
-                        currentTab: currentTab,
+                        selectedIndex: selectedNavIndex,
+                        pinnedSections: pinnedSections,
+                        pinnedLabel: pinnedLabel,
                         isScanning: isScanning,
                         currentVersion: updateSummary.currentVersion,
                         selfUpdateEnabled: updateSummary.selfUpdateEnabled,
@@ -128,15 +166,18 @@ class _AppShellState extends ConsumerState<AppShell> {
           );
         }
 
-        final canPop = currentTab == AppTab.albums;
+        final canPop = activePinned == null && currentTab == AppTab.albums;
         return PopScope(
           canPop: canPop,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
-            if (currentTab == AppTab.more &&
-                moreSection == MoreSection.folders &&
+            if ((activePinned == MoreSection.folders ||
+                    (currentTab == AppTab.more &&
+                        moreSection == MoreSection.folders)) &&
                 folderPath.isNotEmpty) {
               ref.read(folderBrowserPathProvider.notifier).stepUp();
+            } else if (activePinned != null) {
+              ref.read(navigationProvider.notifier).selectTab(AppTab.albums);
             } else if (currentTab == AppTab.more && moreSection != null) {
               ref.read(moreSectionProvider.notifier).close();
             } else if (currentTab != AppTab.albums) {
@@ -210,16 +251,31 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             ),
             bottomNavigationBar: NavigationBar(
-              selectedIndex: currentTab.index,
+              selectedIndex: selectedNavIndex,
               onDestinationSelected: (index) =>
                   ref.read(navigationProvider.notifier).selectIndex(index),
               destinations: [
-                for (final tab in AppTab.values)
+                NavigationDestination(
+                  icon: Icon(AppTab.albums.icon),
+                  selectedIcon: Icon(AppTab.albums.selectedIcon),
+                  label: s.tabLabel(AppTab.albums),
+                ),
+                NavigationDestination(
+                  icon: Icon(AppTab.tracks.icon),
+                  selectedIcon: Icon(AppTab.tracks.selectedIcon),
+                  label: s.tabLabel(AppTab.tracks),
+                ),
+                for (final section in pinnedSections)
                   NavigationDestination(
-                    icon: Icon(tab.icon),
-                    selectedIcon: Icon(tab.selectedIcon),
-                    label: s.tabLabel(tab),
+                    icon: Icon(section.icon),
+                    selectedIcon: Icon(section.selectedIcon),
+                    label: pinnedLabel(section),
                   ),
+                NavigationDestination(
+                  icon: Icon(AppTab.more.icon),
+                  selectedIcon: Icon(AppTab.more.selectedIcon),
+                  label: s.tabLabel(AppTab.more),
+                ),
               ],
             ),
           ),
@@ -247,7 +303,9 @@ class _BrandTitle extends StatelessWidget {
 
 class _DesktopSidebar extends StatelessWidget {
   const _DesktopSidebar({
-    required this.currentTab,
+    required this.selectedIndex,
+    required this.pinnedSections,
+    required this.pinnedLabel,
     required this.isScanning,
     required this.currentVersion,
     required this.selfUpdateEnabled,
@@ -260,7 +318,9 @@ class _DesktopSidebar extends StatelessWidget {
     required this.onOpenUpdates,
   });
 
-  final AppTab currentTab;
+  final int selectedIndex;
+  final List<MoreSection> pinnedSections;
+  final String Function(MoreSection) pinnedLabel;
   final bool isScanning;
   final String currentVersion;
   final bool selfUpdateEnabled;
@@ -292,15 +352,30 @@ class _DesktopSidebar extends StatelessWidget {
             child: NavigationRail(
               extended: true,
               minExtendedWidth: 224,
-              selectedIndex: currentTab.index,
+              selectedIndex: selectedIndex,
               onDestinationSelected: onSelectTab,
               destinations: [
-                for (final tab in AppTab.values)
+                NavigationRailDestination(
+                  icon: Icon(AppTab.albums.icon),
+                  selectedIcon: Icon(AppTab.albums.selectedIcon),
+                  label: Text(s.tabLabel(AppTab.albums)),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(AppTab.tracks.icon),
+                  selectedIcon: Icon(AppTab.tracks.selectedIcon),
+                  label: Text(s.tabLabel(AppTab.tracks)),
+                ),
+                for (final section in pinnedSections)
                   NavigationRailDestination(
-                    icon: Icon(tab.icon),
-                    selectedIcon: Icon(tab.selectedIcon),
-                    label: Text(s.tabLabel(tab)),
+                    icon: Icon(section.icon),
+                    selectedIcon: Icon(section.selectedIcon),
+                    label: Text(pinnedLabel(section)),
                   ),
+                NavigationRailDestination(
+                  icon: Icon(AppTab.more.icon),
+                  selectedIcon: Icon(AppTab.more.selectedIcon),
+                  label: Text(s.tabLabel(AppTab.more)),
+                ),
               ],
             ),
           ),
