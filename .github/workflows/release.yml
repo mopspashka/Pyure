@@ -329,21 +329,25 @@ jobs:
           tag_name: ${{ steps.tag.outputs.name }}
           name: Pyure ${{ steps.tag.outputs.name }}
           body: |
-            Офлайн-аудиоплеер для Android, Windows и Linux.
+            Offline audio player for Android, Windows, and Linux.
+
+            ### What's new (${{ steps.tag.outputs.name }})
+            - Fixed wireless earbuds with in-ear wear sensors (OnePlus Buds Pro 3, AirPods, Galaxy Buds, etc.): removing an earbud while paused no longer starts playback.
+            - Removed the Online tab and online search — Pyure is now a purely local offline player (local library search remains).
 
             ### Что нового (${{ steps.tag.outputs.name }})
             - Исправлено поведение беспроводных наушников с датчиком ношения (OnePlus Buds Pro 3, AirPods, Galaxy Buds и др.): снятие наушника на паузе больше не запускает воспроизведение.
             - Удалены онлайн-вкладка и онлайн-поиск — Pyure стал чисто локальным офлайн-плеером (поиск по своей библиотеке остался).
 
-            ### Файлы
+            ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
-            - `Pyure-*-windows-x64-setup.exe` — установщик Windows 10/11
-            - `Pyure-*-windows-x64-portable.zip` — портативная версия для Windows
+            - `Pyure-*-windows-x64-setup.exe` — Windows 10/11 installer
+            - `Pyure-*-windows-x64-portable.zip` — Windows portable build
             - `Pyure-*-linux-x64.deb` — Debian / Ubuntu
             - `Pyure-*-linux-x64.rpm` — Fedora
             - `Pyure-*-linux-x64.pkg.tar.zst` — Arch Linux
-            - `Pyure-*-linux-x64.tar.gz` — архив для Linux (`bash install.sh`)
-            - `SHA256SUMS.txt` — контрольные суммы SHA-256
+            - `Pyure-*-linux-x64.tar.gz` — Linux portable archive (`bash install.sh`)
+            - `SHA256SUMS.txt` — SHA-256 checksums
 
             <!-- pyure-commit: ${{ github.sha }} -->
           files: |
