@@ -332,16 +332,12 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Customizable main menu: open More → Add to pin Folders, Playlists, or Search next to Albums and Tracks.
-            - Fast silent startup sync: automatically detects new, modified, or removed files on launch without re-reading unchanged tracks.
-            - Track audio quality line in the player (e.g. `FLAC · 16-bit · 44.1 kHz · 960 kbps` / `MP3 · 44.1 kHz · 320 kbps`).
-            - Linux MPRIS v2 D-Bus integration (`org.mpris.MediaPlayer2.pyure`) for media keys and desktop panel widgets (GNOME, KDE, Waybar).
+            - Fixed missing / `0:00` track durations in album and track lists: added a pure-Dart duration parser (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `WavPack`, `APE`, `DFF`), accurate Android SAF full-file fallback, automatic one-time duration repair for existing libraries, live self-healing on playback, and proper duration sync during gapless transitions.
+            - Automatic grouping of single-track albums into a dedicated "Singles" ("Отдельное") album while preserving each track's own artist, cover art, and original metadata.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Настройка главного меню: в разделе «Ещё → Добавить» можно поставить галочки на Папки, Плейлисты или Поиск, чтобы закрепить их рядом с «Альбомы» и «Треки».
-            - Быстрый тихий автоподхват новых и удалённых файлов при запуске (если ничего не изменилось — завершается мгновенно без пересканирования).
-            - Строка формата и качества трека в плеере (`FLAC · 16-bit · 44.1 kHz · 960 kbps` / `MP3 · 44.1 kHz · 320 kbps`).
-            - Поддержка MPRIS v2 на Linux (`org.mpris.MediaPlayer2.pyure`) для медиа-кнопок клавиатуры, гарнитуры и виджетов панели (GNOME, KDE, Waybar).
+            - Исправлена длительность `0:00` / `--:--` у треков в меню альбома и списках: добавлен встроенный парсер длительности (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `WavPack`, `APE`, `DFF`), точный дочит файла через Android SAF, автоматическая разовая починка уже проиндексированной библиотеки, автообновление длительности при запуске трека и синхронизация длительности при gapless-переходе.
+            - Альбомы, в которых только 1 трек, теперь автоматически собираются в общий альбом «Отдельное» (в английской локализации — `Singles`), при этом у каждого трека сохраняются свой исполнитель, обложка и название альбома.
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

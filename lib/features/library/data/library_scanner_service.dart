@@ -80,6 +80,15 @@ class LibraryScannerService {
     return ((8.0 * totalAudioBytes / bitrateBps) * 1000.0).round();
   }
 
+  static bool _needsDurationRepair(int durationMs, int fileSizeBytes) {
+    return durationMs <= 0 || (durationMs < 1000 && fileSizeBytes >= 32768);
+  }
+
+  static bool _needsFullFileForDuration(String fileName) {
+    final ext = resolveAudioExtension(fileName, fallback: '');
+    return ext == '.ogg' || ext == '.oga' || ext == '.opus';
+  }
+
   Future<void> scanFolder(
     MusicFolderRef folder, {
     required void Function(ScanProgress progress) onProgress,
@@ -91,6 +100,7 @@ class LibraryScannerService {
     List<MusicFolderRef> folders, {
     required void Function(ScanProgress progress) onProgress,
     bool skipIfUnchanged = false,
+    bool repairMissingDurations = false,
   }) async {
     onProgress(
       const ScanProgress(totalFound: 0, processed: 0, currentFileName: ''),
@@ -115,7 +125,11 @@ class LibraryScannerService {
 
     final existingByUri = await database.getExistingTrackIndex();
     if (skipIfUnchanged &&
-        !_hasQuickFileChanges(scannedItems, existingByUri)) {
+        !_hasQuickFileChanges(
+          scannedItems,
+          existingByUri,
+          repairMissingDurations: repairMissingDurations,
+        )) {
       return false;
     }
     final artworkDir = await _ensureArtworkDir();
@@ -220,6 +234,7 @@ class LibraryScannerService {
               existingCueRec.lastModifiedMs == combinedModMs &&
               existingCueRec.relativeFolderPath == entry.relativeFolderPath &&
               existingCueRec.cueStartMs == ct.startMs &&
+              existingCueRec.durationMs > 0 &&
               hasValidArt(existingCueRec);
           if (!unchanged) {
             allVirtualUnchanged = false;
@@ -247,6 +262,7 @@ class LibraryScannerService {
           existing.lastModifiedMs == entry.modifiedMs &&
           existing.relativeFolderPath == entry.relativeFolderPath &&
           existing.cueStartMs == null &&
+          !_needsDurationRepair(existing.durationMs, entry.sizeBytes) &&
           hasValidArt(existing);
 
       if (isUnchanged) {
@@ -301,9 +317,11 @@ class LibraryScannerService {
               entry.sizeBytes <= 96 * 1024 * 1024 &&
               (raw == null ||
                   (raw.isPartialRead &&
-                      !raw.hasLeadingId3v2 &&
-                      raw.title == null &&
-                      raw.artworkPath == null));
+                      (raw.durationMs < 1000 ||
+                          _needsFullFileForDuration(entry.fileName) ||
+                          (!raw.hasLeadingId3v2 &&
+                              raw.title == null &&
+                              raw.artworkPath == null))));
           if (needsFullReadFallback) {
             raw = await storageSource.withReadableFile<_RawId3Payload?>(
               entry.sourceUri,
@@ -444,19 +462,32 @@ class LibraryScannerService {
 
   static bool _hasQuickFileChanges(
     List<({MusicFolderRef folder, ScannedAudioEntry entry})> scannedItems,
-    Map<String, ExistingTrackRecord> existingByUri,
-  ) {
+    Map<String, ExistingTrackRecord> existingByUri, {
+    bool repairMissingDurations = false,
+  }) {
     final basePattern = RegExp(r'#cue=\d+$');
     final existingByBase =
-        <String, ({int sizeBytes, int lastModifiedMs, bool hasCue})>{};
+        <
+          String,
+          ({
+            int sizeBytes,
+            int lastModifiedMs,
+            bool hasCue,
+            bool needsDurationRepair,
+          })
+        >{};
     for (final kv in existingByUri.entries) {
       final isCue = basePattern.hasMatch(kv.key);
       final baseUri = isCue ? kv.key.replaceFirst(basePattern, '') : kv.key;
       final prev = existingByBase[baseUri];
+      final recNeedsRepair = isCue
+          ? kv.value.durationMs <= 0
+          : _needsDurationRepair(kv.value.durationMs, kv.value.fileSizeBytes);
       existingByBase[baseUri] = (
         sizeBytes: kv.value.fileSizeBytes,
         lastModifiedMs: kv.value.lastModifiedMs,
         hasCue: (prev?.hasCue ?? false) || isCue,
+        needsDurationRepair: (prev?.needsDurationRepair ?? false) || recNeedsRepair,
       );
     }
 
@@ -473,6 +504,9 @@ class LibraryScannerService {
         return true;
       }
       if (existing.hasCue && entry.siblingCueFiles.isEmpty) {
+        return true;
+      }
+      if (repairMissingDurations && existing.needsDurationRepair) {
         return true;
       }
     }
@@ -681,6 +715,9 @@ _RawId3Payload? _parseTrackSync({
   try {
     final file = File(filePath);
     final actualLen = file.lengthSync();
+    final effectiveFullSize = fullFileSizeBytes > actualLen
+        ? fullFileSizeBytes
+        : actualLen;
     final isPartialRead = fullFileSizeBytes > 0 && actualLen < fullFileSizeBytes;
     final hasLeadingId3 = _fileStartsWithId3(file, actualLen);
     final ext = resolveAudioExtension(filePath, fallback: '');
@@ -709,49 +746,75 @@ _RawId3Payload? _parseTrackSync({
       }
     }
 
-    final metadata = readMetadata(file, getImage: true);
-    var durationMs = metadata.duration?.inMilliseconds ?? 0;
+    String? tagTitle;
+    String? tagArtist;
+    String? tagAlbum;
+    int? tagTrackNumber;
+    int? tagBitrate;
+    var durationMs = 0;
+    String? artworkPath;
+
+    try {
+      final metadata = readMetadata(file, getImage: true);
+      tagTitle = metadata.title;
+      tagArtist = metadata.artist;
+      tagAlbum = metadata.album;
+      tagTrackNumber = metadata.trackNumber;
+      tagBitrate = metadata.bitrate;
+      durationMs = metadata.duration?.inMilliseconds ?? 0;
+
+      if (metadata.pictures.isNotEmpty) {
+        final coverBytes = metadata.pictures.first.bytes;
+        if (coverBytes.isNotEmpty) {
+          artworkPath = _writeCoverBytesSync(
+            artworkDirPath: artworkDirPath,
+            coverBytes: coverBytes,
+            workerIndex: workerIndex,
+          );
+        }
+      }
+    } catch (_) {}
 
     if (ext == '.mp3' &&
         isPartialRead &&
         durationMs > 0 &&
-        metadata.bitrate != null &&
-        metadata.bitrate! > 0) {
-      final hasVbrHeader = _fileHasVbrHeader(file, actualLen);
+        tagBitrate != null &&
+        tagBitrate > 0) {
+      final hasVbrHeader = hasValidMp3VbrHeaderSync(file, actualLen);
       if (!hasVbrHeader) {
         durationMs = LibraryScannerService.estimatePartialCbrDurationMs(
           prefixDurationMs: durationMs,
           prefixLengthBytes: actualLen,
-          fullFileSizeBytes: fullFileSizeBytes,
-          bitrateBps: metadata.bitrate!,
+          fullFileSizeBytes: effectiveFullSize,
+          bitrateBps: tagBitrate,
         );
       }
     }
 
-    String? artworkPath;
-    if (metadata.pictures.isNotEmpty) {
-      final coverBytes = metadata.pictures.first.bytes;
-      if (coverBytes.isNotEmpty) {
-        artworkPath = _writeCoverBytesSync(
-          artworkDirPath: artworkDirPath,
-          coverBytes: coverBytes,
-          workerIndex: workerIndex,
-        );
+    if (durationMs < 1000 ||
+        (isPartialRead &&
+            ext == '.mp3' &&
+            durationMs < 3000 &&
+            effectiveFullSize > actualLen * 4)) {
+      final fallbackMs = readAudioDurationMsSync(
+        file,
+        fullFileSizeBytes: effectiveFullSize,
+      );
+      if (fallbackMs >= 1000 || (durationMs <= 0 && fallbackMs > 0)) {
+        durationMs = fallbackMs;
       }
     }
 
     return (
-      title: metadata.title,
-      artist: metadata.artist,
-      album: metadata.album,
-      trackNumber: metadata.trackNumber,
+      title: tagTitle,
+      artist: tagArtist,
+      album: tagAlbum,
+      trackNumber: tagTrackNumber,
       durationMs: durationMs,
       artworkPath: artworkPath,
       hasLeadingId3v2: hasLeadingId3,
       isPartialRead: isPartialRead,
     );
-  } on MetadataParserException {
-    return null;
   } catch (_) {
     return null;
   }
@@ -790,61 +853,6 @@ bool _fileStartsWithId3(File file, int length) {
   try {
     final hdr = raf.readSync(3);
     return hdr.length == 3 && hdr[0] == 0x49 && hdr[1] == 0x44 && hdr[2] == 0x33;
-  } finally {
-    raf.closeSync();
-  }
-}
-
-bool _fileHasVbrHeader(File file, int length) {
-  if (length < 128) return false;
-  final raf = file.openSync();
-  try {
-    var offset = 0;
-    while (offset + 10 <= length) {
-      raf.setPositionSync(offset);
-      final hdr = raf.readSync(10);
-      if (hdr.length < 10 ||
-          hdr[0] != 0x49 ||
-          hdr[1] != 0x44 ||
-          hdr[2] != 0x33 ||
-          (hdr[6] & 0x80) != 0 ||
-          (hdr[7] & 0x80) != 0 ||
-          (hdr[8] & 0x80) != 0 ||
-          (hdr[9] & 0x80) != 0) {
-        break;
-      }
-      final tagSize =
-          (hdr[9] & 0x7F) |
-          ((hdr[8] & 0x7F) << 7) |
-          ((hdr[7] & 0x7F) << 14) |
-          ((hdr[6] & 0x7F) << 21);
-      final hasFooter = hdr[3] == 4 && (hdr[5] & 0x10) != 0;
-      offset += 10 + tagSize + (hasFooter ? 10 : 0);
-    }
-    if (offset >= length) return false;
-    raf.setPositionSync(offset);
-    final toRead = (length - offset).clamp(0, 8192);
-    final window = raf.readSync(toRead);
-    for (var i = 0; i <= window.length - 4; i++) {
-      final b0 = window[i];
-      if ((b0 == 0x58 &&
-              window[i + 1] == 0x69 &&
-              window[i + 2] == 0x6E &&
-              window[i + 3] == 0x67) || // Xing
-          (b0 == 0x49 &&
-              window[i + 1] == 0x6E &&
-              window[i + 2] == 0x66 &&
-              window[i + 3] == 0x6F) || // Info
-          (b0 == 0x56 &&
-              window[i + 1] == 0x42 &&
-              window[i + 2] == 0x52 &&
-              window[i + 3] == 0x49)) { // VBRI
-        return true;
-      }
-    }
-    return false;
-  } catch (_) {
-    return false;
   } finally {
     raf.closeSync();
   }

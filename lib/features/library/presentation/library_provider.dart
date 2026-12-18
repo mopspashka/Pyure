@@ -166,6 +166,8 @@ class LibraryNotifier extends Notifier<LibraryState> {
     if (folders.isEmpty) return;
 
     try {
+      final prefs = ref.read(appPreferencesProvider);
+      final needsDurationRepair = prefs.getDurationRepairVersion() < 1;
       final storage = ref.read(musicStorageSourceProvider);
       final accessible = <MusicFolderRef>[];
       for (final folder in folders) {
@@ -179,8 +181,12 @@ class LibraryNotifier extends Notifier<LibraryState> {
       final changed = await scanner.scanFolders(
         accessible,
         skipIfUnchanged: true,
+        repairMissingDurations: needsDurationRepair,
         onProgress: (_) {},
       );
+      if (needsDurationRepair && ref.mounted) {
+        await prefs.setDurationRepairVersion(1);
+      }
       if (!changed || !ref.mounted) return;
 
       final db = ref.read(appDatabaseProvider);
@@ -396,6 +402,17 @@ class LibraryNotifier extends Notifier<LibraryState> {
       albums: MetadataFallbackResolver.sortAlbums(state.albums, order),
     );
   }
+
+  /// Обновляет длительность одного трека в состоянии библиотеки без пересканирования.
+  void updateTrackDurationLocally(String sourceUri, int durationMs) {
+    if (durationMs <= 0 || sourceUri.isEmpty) return;
+    final idx = state.tracks.indexWhere((t) => t.sourceUri == sourceUri);
+    if (idx < 0 || state.tracks[idx].durationMs == durationMs) return;
+
+    final updated = List<Track>.from(state.tracks);
+    updated[idx] = updated[idx].copyWith(durationMs: durationMs);
+    state = state.copyWith(tracks: List<Track>.unmodifiable(updated));
+  }
 }
 
 final libraryProvider = NotifierProvider<LibraryNotifier, LibraryState>(
@@ -407,9 +424,17 @@ final albumTracksProvider = FutureProvider.family<List<Track>, String>((
   ref,
   albumKey,
 ) async {
-  // Пересчитываем при изменении состава библиотеки.
-  ref.watch(libraryProvider.select((s) => s.tracks.length));
-  return ref.read(appDatabaseProvider).getTracksByAlbum(albumKey);
+  // Пересчитываем при изменении состава библиотеки или длительности треков.
+  final allTracks = ref.watch(libraryProvider.select((s) => s.tracks));
+  if (allTracks.isNotEmpty) {
+    return MetadataFallbackResolver.resolveTracksForAlbum(allTracks, albumKey);
+  }
+  final db = ref.read(appDatabaseProvider);
+  if (albumKey == MetadataFallbackResolver.singlesAlbumKey) {
+    final dbTracks = await db.getAllTracks();
+    return MetadataFallbackResolver.resolveTracksForAlbum(dbTracks, albumKey);
+  }
+  return db.getTracksByAlbum(albumKey);
 });
 
 /// Провайдер результатов мгновенного поиска в SQLite.

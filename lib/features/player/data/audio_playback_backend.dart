@@ -18,6 +18,7 @@ abstract interface class AudioPlaybackBackend {
   Stream<List<AudioOutputDevice>> get audioDevicesStream;
   Stream<AudioQualityInfo> get audioQualityStream;
   List<AudioOutputDevice> get currentAudioDevices;
+  Duration get currentDuration;
 
   Future<void> open(
     String source, {
@@ -257,6 +258,9 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
 
   @override
   List<AudioOutputDevice> get currentAudioDevices => _currentAudioDevices;
+
+  @override
+  Duration get currentDuration => _player.state.duration;
 
   Future<void> _configureStreamCache(String source) async {
     try {

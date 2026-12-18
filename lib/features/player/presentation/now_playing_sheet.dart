@@ -11,6 +11,7 @@ import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
+import '../../library/data/metadata_fallback_resolver.dart';
 import '../../library/presentation/album_detail_screen.dart';
 import '../../library/presentation/artist_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
@@ -340,17 +341,37 @@ class NowPlayingSheet extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  IconButton(
-                                    tooltip: s.goToAlbum,
-                                    onPressed: () {
-                                      final albums =
-                                          ref.read(libraryProvider).albums;
-                                      Album? targetAlbum;
-                                      for (final item in albums) {
-                                        if (item.key == track.albumKey) {
-                                          targetAlbum = item;
-                                          break;
+                                    IconButton(
+                                      tooltip: s.goToAlbum,
+                                      onPressed: () {
+                                        final libState = ref.read(
+                                          libraryProvider,
+                                        );
+                                        final albums = libState.albums;
+                                        Album? targetAlbum;
+                                        for (final item in albums) {
+                                          if (item.key == track.albumKey) {
+                                            targetAlbum = item;
+                                            break;
+                                          }
                                         }
+                                        if (targetAlbum == null) {
+                                          final sameAlbumCount = libState.tracks
+                                              .where(
+                                                (t) =>
+                                                    t.albumKey == track.albumKey,
+                                              )
+                                              .length;
+                                          if (sameAlbumCount == 1) {
+                                            for (final item in albums) {
+                                              if (item.key ==
+                                                  MetadataFallbackResolver
+                                                      .singlesAlbumKey) {
+                                                targetAlbum = item;
+                                                break;
+                                              }
+                                            }
+                                          }
                                         }
                                         final resolvedAlbum =
                                             targetAlbum ??
@@ -661,7 +682,7 @@ class _SeekSliderSectionState extends ConsumerState<_SeekSliderSection> {
                 ),
               ),
               Text(
-                durationMs > 0 ? formatDurationMs(durationMs) : '--:--',
+                durationMs >= 1000 ? formatDurationMs(durationMs) : '--:--',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: pyure.subtleText,
                   fontFeatures: const [FontFeature.tabularFigures()],

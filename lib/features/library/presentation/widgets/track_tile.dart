@@ -138,7 +138,7 @@ class TrackTile extends StatelessWidget {
               track.folderUri == 'online:radio' ||
                       track.folderUri == 'online:somafm'
                   ? 'LIVE'
-                  : (track.durationMs > 0
+                  : (track.durationMs >= 1000
                         ? formatDurationMs(track.durationMs)
                         : '--:--'),
               style: theme.textTheme.bodySmall?.copyWith(

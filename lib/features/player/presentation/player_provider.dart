@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
+import '../../library/data/metadata_fallback_resolver.dart';
 import '../../library/presentation/library_provider.dart';
 import '../data/audio_playback_backend.dart';
 import '../data/system_media_bridge.dart';
@@ -227,15 +228,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _subscriptions.add(
       _backend.durationStream.listen((rawDur) {
         if (!ref.mounted) return;
-        _lastRawDuration = rawDur;
         final track = state.currentTrack;
-        if (track == null) return;
-        final resolvedDur = _resolveVirtualDuration(track, rawDur);
-        if (resolvedDur > Duration.zero && resolvedDur != state.duration) {
-          state = state.copyWith(duration: resolvedDur);
-          unawaited(_mediaBridge.updateTrackMetadata(track, resolvedDur));
-          unawaited(_syncMediaBridgeState());
+        if (track == null) {
+          _lastRawDuration = rawDur;
+          return;
         }
+        _applyObservedDuration(track, rawDur);
       }),
     );
 
@@ -284,6 +282,43 @@ class PlayerNotifier extends Notifier<PlayerState> {
         state = state.copyWith(audioQuality: quality);
       }),
     );
+  }
+
+  void _applyObservedDuration(Track track, Duration rawDur) {
+    _lastRawDuration = rawDur;
+    final resolvedDur = _resolveVirtualDuration(track, rawDur);
+    if (resolvedDur > Duration.zero && resolvedDur != state.duration) {
+      state = state.copyWith(duration: resolvedDur);
+      unawaited(_mediaBridge.updateTrackMetadata(track, resolvedDur));
+      unawaited(_syncMediaBridgeState());
+    }
+
+    final resolvedMs = resolvedDur.inMilliseconds;
+    if (!isRemoteHttpSource(track.sourceUri) && resolvedMs >= 1000) {
+      final shouldPersist =
+          track.durationMs < 1000 ||
+          (!track.isCueTrack &&
+              (track.durationMs - resolvedMs).abs() >= 2000);
+      if (shouldPersist) {
+        final idx = state.currentIndex;
+        if (idx >= 0 &&
+            idx < state.queue.length &&
+            state.queue[idx].sourceUri == track.sourceUri &&
+            state.queue[idx].durationMs != resolvedMs) {
+          final updatedQueue = List<Track>.from(state.queue);
+          updatedQueue[idx] = state.queue[idx].copyWith(durationMs: resolvedMs);
+          state = state.copyWith(queue: List<Track>.unmodifiable(updatedQueue));
+        }
+        unawaited(
+          ref
+              .read(appDatabaseProvider)
+              .updateTrackDuration(track.sourceUri, resolvedMs),
+        );
+        ref
+            .read(libraryProvider.notifier)
+            .updateTrackDurationLocally(track.sourceUri, resolvedMs);
+      }
+    }
   }
 
   Duration _resolveVirtualDuration(Track track, Duration rawDuration) {
@@ -357,7 +392,18 @@ class PlayerNotifier extends Notifier<PlayerState> {
             savedMode == 'album' ||
             (savedMode == null && targetAlbumKey.isNotEmpty);
         if (shouldRestoreAlbum && targetAlbumKey.isNotEmpty) {
-          final albumTracks = await db.getTracksByAlbum(targetAlbumKey);
+          final List<Track> albumTracks;
+          if (targetAlbumKey == MetadataFallbackResolver.singlesAlbumKey) {
+            final all = await db.getAllTracks(
+              sortOrder: prefs.getTrackSortOrder(),
+            );
+            albumTracks = MetadataFallbackResolver.resolveTracksForAlbum(
+              all,
+              targetAlbumKey,
+            );
+          } else {
+            albumTracks = await db.getTracksByAlbum(targetAlbumKey);
+          }
           if (albumTracks.isNotEmpty) {
             _queueMode = 'album';
             _queueAlbumKey = targetAlbumKey;
@@ -422,6 +468,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _isOpeningBackend = false;
       }
       if (!ref.mounted || _transitionGeneration > 0) return;
+      final liveDur = _backend.currentDuration;
+      if (liveDur > Duration.zero) {
+        _applyObservedDuration(track, liveDur);
+      }
       if (!track.isCueTrack && restoredPos > Duration.zero) {
         await _backend.seek(restoredPos);
       }
@@ -730,8 +780,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (nextIndex == null || nextIndex == state.currentIndex) return;
 
     _openedPhysicalPlayable = advancedSource;
-    _lastRawDuration = Duration.zero;
+    final liveDur = _backend.currentDuration;
+    _lastRawDuration = liveDur;
     await _switchMetadataWithoutReopen(nextIndex);
+    final nextTrack = state.currentTrack;
+    if (liveDur > Duration.zero && nextTrack != null) {
+      _applyObservedDuration(nextTrack, liveDur);
+    }
   }
 
   int? _resolveAutoNextIndex(int currentIndex) {
@@ -809,6 +864,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _isOpeningBackend = false;
       }
       if (!ref.mounted || myGen != _transitionGeneration) return;
+
+      final liveDur = _backend.currentDuration;
+      if (liveDur > Duration.zero) {
+        _applyObservedDuration(track, liveDur);
+      }
 
       state = state.copyWith(
         isLoadingTrack: false,

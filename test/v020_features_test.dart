@@ -654,6 +654,22 @@ FILE "AlbumImage.wav" WAVE
           fileSizeBytes: 8000,
           lastModifiedMs: 1000,
         ),
+        Track(
+          id: 2,
+          title: 'Funeral Fog',
+          artist: 'Mayhem',
+          album: 'De Mysteriis Dom Sathanas',
+          albumKey: 'album:mysteriis',
+          trackNumber: 2,
+          sourceUri: r'C:\Music\Black\Mayhem\02.flac',
+          folderUri: r'C:\Music',
+          parentFolderName: 'Mayhem',
+          relativeFolderPath: 'Black/Mayhem',
+          durationMs: 347000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 7500,
+          lastModifiedMs: 1000,
+        ),
       ];
       final db = _FakeAppDatabase(tracks);
       final backend = _FakePlaybackBackend();
@@ -858,6 +874,16 @@ class _FakeAppDatabase implements AppDatabase {
   }
 
   @override
+  Future<void> updateTrackDuration(String sourceUri, int durationMs) async {
+    if (durationMs <= 0) return;
+    for (var i = 0; i < tracks.length; i++) {
+      if (tracks[i].sourceUri == sourceUri) {
+        tracks[i] = tracks[i].copyWith(durationMs: durationMs);
+      }
+    }
+  }
+
+  @override
   Future<Track?> findTrackByIdOrUri({int? id, String? sourceUri}) async {
     for (final t in tracks) {
       if ((id != null && t.id == id) ||
@@ -1059,6 +1085,8 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
     AudioOutputDevice.auto,
     AudioOutputDevice(id: 'wasapi/dac', label: 'FiiO K7 USB DAC'),
   ];
+  @override
+  Duration get currentDuration => Duration.zero;
 
   void emitCompleted() => _completed.add(true);
   void emitPosition(Duration pos) => _position.add(pos);

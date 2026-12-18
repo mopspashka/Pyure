@@ -210,16 +210,18 @@ class _SearchTabState extends ConsumerState<SearchTab> {
     final albums = ref.watch(libraryProvider.select((st) => st.albums));
     final matchingAlbums = albums
         .where((album) {
+          final displayTitle = s.albumDisplayTitle(album);
+          final displayArtist = s.albumDisplayArtist(album);
           return switch (searchBy) {
             SearchByMode.all =>
-              matchesNormalizedSearch(album.title, normQuery) ||
-                  matchesNormalizedSearch(album.artist, normQuery),
+              matchesNormalizedSearch(displayTitle, normQuery) ||
+                  matchesNormalizedSearch(displayArtist, normQuery),
             SearchByMode.artist => matchesNormalizedSearch(
-              album.artist,
+              displayArtist,
               normQuery,
             ),
             SearchByMode.title => matchesNormalizedSearch(
-              album.title,
+              displayTitle,
               normQuery,
             ),
           };
@@ -309,7 +311,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                             ),
                                             const SizedBox(height: 6),
                                             Text(
-                                              album.title,
+                                              s.albumDisplayTitle(album),
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.w600,

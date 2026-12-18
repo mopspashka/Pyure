@@ -1,0 +1,646 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:pyure/app/theme/pyure_theme.dart';
+import 'package:pyure/core/database/app_database.dart';
+import 'package:pyure/core/models/album_sort_order.dart';
+import 'package:pyure/core/models/audio_output_device.dart';
+import 'package:pyure/core/models/playlist.dart';
+import 'package:pyure/core/models/search_by_mode.dart';
+import 'package:pyure/core/models/track.dart';
+import 'package:pyure/core/models/track_sort_order.dart';
+import 'package:pyure/core/platform/music_source.dart';
+import 'package:pyure/core/preferences/app_preferences.dart';
+import 'package:pyure/core/utils/audio_formats.dart';
+import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
+import 'package:pyure/features/library/presentation/album_detail_screen.dart';
+import 'package:pyure/features/library/presentation/library_provider.dart';
+import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
+import 'package:pyure/features/player/data/audio_playback_backend.dart';
+import 'package:pyure/features/player/data/system_media_bridge.dart';
+import 'package:pyure/features/player/domain/playback_models.dart';
+import 'package:pyure/features/player/presentation/player_provider.dart';
+
+class _TestAppDatabase implements AppDatabase {
+  _TestAppDatabase(this.tracks);
+
+  final List<Track> tracks;
+  final List<(String uri, int durationMs)> durationUpdates = [];
+
+  @override
+  String? get overridePath => null;
+
+  @override
+  Future<void> close() async {}
+
+  @override
+  Future<void> syncFoldersTracks({
+    required Set<String> folderUris,
+    required List<Track> updatedOrNewTracks,
+    required Set<String> activeSourceUris,
+  }) async {}
+
+  @override
+  Future<void> syncFolderTracks({
+    required String folderUri,
+    required List<Track> updatedOrNewTracks,
+    required Set<String> activeSourceUris,
+  }) async {}
+
+  @override
+  Future<void> deleteTracksForFolder(String folderUri) async {
+    tracks.removeWhere((t) => t.folderUri == folderUri);
+  }
+
+  @override
+  Future<void> deleteAllTracks() async {
+    tracks.clear();
+  }
+
+  @override
+  Future<void> updateTrackDuration(String sourceUri, int durationMs) async {
+    durationUpdates.add((sourceUri, durationMs));
+    for (var i = 0; i < tracks.length; i++) {
+      if (tracks[i].sourceUri == sourceUri) {
+        tracks[i] = tracks[i].copyWith(durationMs: durationMs);
+      }
+    }
+  }
+
+  @override
+  Future<Track?> findTrackByIdOrUri({int? id, String? sourceUri}) async {
+    for (final t in tracks) {
+      if ((id != null && t.id == id) ||
+          (sourceUri != null && t.sourceUri == sourceUri)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<Track>> getAllTracks({
+    TrackSortOrder sortOrder = TrackSortOrder.title,
+  }) async => List<Track>.unmodifiable(tracks);
+
+  @override
+  Future<Map<String, ExistingTrackRecord>> getExistingTrackIndex() async =>
+      const {};
+
+  @override
+  Future<List<Track>> getTracksByAlbum(String albumKey) async =>
+      tracks.where((t) => t.albumKey == albumKey).toList(growable: false);
+
+  @override
+  Future<List<Track>> searchTracks(
+    String query, {
+    SearchByMode by = SearchByMode.all,
+  }) async => const [];
+
+  @override
+  Future<List<Track>> getOnlineTracks() async => const [];
+
+  @override
+  Future<Track> upsertOnlineTrack(Track track) async => track;
+
+  @override
+  Future<void> deleteOnlineTrack(String sourceUri) async {}
+
+  @override
+  Future<List<Track>> searchOnlineTracks(String query) async => const [];
+
+  @override
+  Future<List<UserPlaylist>> getPlaylists() async => const [];
+
+  @override
+  Future<UserPlaylist> createPlaylist(
+    String name, {
+    List<Track> initialTracks = const [],
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> renamePlaylist(int playlistId, String newName) async {}
+
+  @override
+  Future<void> deletePlaylist(int playlistId) async {}
+
+  @override
+  Future<List<Track>> getPlaylistTracks(int playlistId) async => const [];
+
+  @override
+  Future<void> addTracksToPlaylist(int playlistId, List<Track> newTracks) async {}
+
+  @override
+  Future<void> removeTrackFromPlaylist(int playlistId, int position) async {}
+
+  @override
+  Future<void> reorderPlaylistTrack(
+    int playlistId,
+    int oldIndex,
+    int newIndex,
+  ) async {}
+}
+
+class _TestMusicStorageSource implements MusicStorageSource {
+  @override
+  Future<bool> hasPersistedAccess(MusicFolderRef folder) async => true;
+
+  @override
+  Future<List<ScannedAudioEntry>> listMp3Entries(
+    MusicFolderRef folder,
+  ) async => const [];
+
+  @override
+  Future<MusicFolderRef?> pickMusicFolder() async => null;
+
+  @override
+  Future<Uint8List?> readBytes(String sourceUri) async => null;
+
+  @override
+  Future<String> resolvePlayableSource(String sourceUri) async => sourceUri;
+
+  @override
+  Future<T> withReadableFile<T>(
+    String sourceUri,
+    Future<T> Function(File file) action,
+  ) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<T> withMetadataFile<T>(
+    ScannedAudioEntry entry,
+    Future<T> Function(File file, int fullFileSizeBytes) action,
+  ) {
+    throw UnimplementedError();
+  }
+}
+
+class _TestPlaybackBackend implements AudioPlaybackBackend {
+  final _playing = StreamController<bool>.broadcast();
+  final _position = StreamController<Duration>.broadcast();
+  final _duration = StreamController<Duration>.broadcast();
+  final _completed = StreamController<bool>.broadcast();
+  final _gaplessAdvance = StreamController<String>.broadcast();
+  final _audioDevices = StreamController<List<AudioOutputDevice>>.broadcast();
+
+  Duration _currentDuration = Duration.zero;
+
+  @override
+  Stream<bool> get playingStream => _playing.stream;
+  @override
+  Stream<Duration> get positionStream => _position.stream;
+  @override
+  Stream<Duration> get durationStream => _duration.stream;
+  @override
+  Stream<bool> get completedStream => _completed.stream;
+  @override
+  Stream<String> get gaplessAdvanceStream => _gaplessAdvance.stream;
+  @override
+  Stream<List<AudioOutputDevice>> get audioDevicesStream =>
+      _audioDevices.stream;
+  @override
+  Stream<AudioQualityInfo> get audioQualityStream =>
+      const Stream<AudioQualityInfo>.empty();
+  @override
+  List<AudioOutputDevice> get currentAudioDevices => const [
+    AudioOutputDevice.auto,
+  ];
+  @override
+  Duration get currentDuration => _currentDuration;
+
+  void emitDuration(Duration dur) {
+    _currentDuration = dur;
+    _duration.add(dur);
+  }
+
+  void emitGaplessAdvance(String source, {required Duration nextDuration}) {
+    _currentDuration = nextDuration;
+    _gaplessAdvance.add(source);
+  }
+
+  @override
+  Future<void> open(
+    String source, {
+    required bool play,
+    Duration? initialSeek,
+  }) async {
+    _playing.add(play);
+  }
+
+  @override
+  Future<void> setNextGaplessSource(
+    String? nextSource, {
+    Duration? initialSeek,
+  }) async {}
+
+  @override
+  Future<void> play() async => _playing.add(true);
+
+  @override
+  Future<void> pause() async => _playing.add(false);
+
+  @override
+  Future<void> playOrPause() async {}
+
+  @override
+  Future<void> seek(Duration position) async => _position.add(position);
+
+  @override
+  Future<void> setVolume(double volumeZeroToOne) async {}
+
+  @override
+  Future<void> setReplayGainMode(ReplayGainMode mode) async {}
+
+  @override
+  Future<void> setAudioDevice(String deviceId) async {}
+
+  @override
+  Future<void> dispose() async {
+    await _playing.close();
+    await _position.close();
+    await _duration.close();
+    await _completed.close();
+    await _gaplessAdvance.close();
+    await _audioDevices.close();
+  }
+}
+
+void _writeUint16LE(Uint8List b, int offset, int v) {
+  b[offset] = v & 0xFF;
+  b[offset + 1] = (v >> 8) & 0xFF;
+}
+
+void _writeUint32LE(Uint8List b, int offset, int v) {
+  b[offset] = v & 0xFF;
+  b[offset + 1] = (v >> 8) & 0xFF;
+  b[offset + 2] = (v >> 16) & 0xFF;
+  b[offset + 3] = (v >> 24) & 0xFF;
+}
+
+void _writeUint32BE(Uint8List b, int offset, int v) {
+  b[offset] = (v >> 24) & 0xFF;
+  b[offset + 1] = (v >> 16) & 0xFF;
+  b[offset + 2] = (v >> 8) & 0xFF;
+  b[offset + 3] = v & 0xFF;
+}
+
+void _writeAscii(Uint8List b, int offset, String s) {
+  for (var i = 0; i < s.length; i++) {
+    b[offset + i] = s.codeUnitAt(i);
+  }
+}
+
+void main() {
+  group('v2.7 Single-track albums -> Отдельное', () {
+    const tracks = [
+      Track(
+        id: 1,
+        title: 'First Cut',
+        artist: 'Band A',
+        album: 'Full LP',
+        albumKey: 'album:full lp',
+        trackNumber: 1,
+        sourceUri: 'sample://lp1.flac',
+        folderUri: 'sample://root',
+        parentFolderName: 'Full LP',
+        durationMs: 180000,
+        addedAtEpochMs: 1000,
+        fileSizeBytes: 5000,
+        lastModifiedMs: 1000,
+        artworkPath: 'C:/art/lp.jpg',
+      ),
+      Track(
+        id: 2,
+        title: 'Second Cut',
+        artist: 'Band A',
+        album: 'Full LP',
+        albumKey: 'album:full lp',
+        trackNumber: 2,
+        sourceUri: 'sample://lp2.flac',
+        folderUri: 'sample://root',
+        parentFolderName: 'Full LP',
+        durationMs: 210000,
+        addedAtEpochMs: 2000,
+        fileSizeBytes: 5100,
+        lastModifiedMs: 1000,
+        artworkPath: 'C:/art/lp.jpg',
+      ),
+      Track(
+        id: 3,
+        title: 'Lone Wolf',
+        artist: 'Artist One',
+        album: 'Single Release',
+        albumKey: 'album:single release',
+        sourceUri: 'sample://s1.mp3',
+        folderUri: 'sample://root',
+        parentFolderName: 'Singles',
+        durationMs: 195000,
+        addedAtEpochMs: 3000,
+        fileSizeBytes: 4000,
+        lastModifiedMs: 1000,
+        artworkPath: 'C:/art/s1.jpg',
+      ),
+      Track(
+        id: 4,
+        title: 'Midnight Echo',
+        artist: 'Artist Two',
+        album: 'Other One-Track',
+        albumKey: 'album:other one-track',
+        sourceUri: 'sample://s2.mp3',
+        folderUri: 'sample://root',
+        parentFolderName: 'Singles',
+        durationMs: 0,
+        addedAtEpochMs: 4000,
+        fileSizeBytes: 4200,
+        lastModifiedMs: 1000,
+        artworkPath: 'C:/art/s2.jpg',
+      ),
+    ];
+
+    test('aggregates 1-track albums into Отдельное preserving track metadata', () {
+      final albums = MetadataFallbackResolver.aggregateAlbums(
+        tracks,
+        sortOrder: AlbumSortOrder.title,
+      );
+
+      expect(albums.length, 2);
+      final lp = albums.firstWhere((a) => a.key == 'album:full lp');
+      final singles = albums.firstWhere(
+        (a) => a.key == MetadataFallbackResolver.singlesAlbumKey,
+      );
+
+      expect(lp.trackCount, 2);
+      expect(singles.title, 'Отдельное');
+      expect(singles.artist, MetadataFallbackResolver.variousArtists);
+      expect(singles.trackCount, 2);
+
+      final singleTracks = MetadataFallbackResolver.resolveTracksForAlbum(
+        tracks,
+        MetadataFallbackResolver.singlesAlbumKey,
+      );
+      expect(singleTracks.map((t) => t.title).toList(), [
+        'Lone Wolf',
+        'Midnight Echo',
+      ]);
+      expect(singleTracks[0].artist, 'Artist One');
+      expect(singleTracks[0].artworkPath, 'C:/art/s1.jpg');
+      expect(singleTracks[1].artist, 'Artist Two');
+      expect(singleTracks[1].artworkPath, 'C:/art/s2.jpg');
+    });
+
+    testWidgets(
+      'AlbumDetailScreen renders Отдельное with per-track ArtworkBox, artist, and --:-- for 0ms',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+        final prefs = await SharedPreferences.getInstance();
+        final db = _TestAppDatabase(List<Track>.from(tracks));
+        final backend = _TestPlaybackBackend();
+        addTearDown(backend.dispose);
+
+        final singlesAlbum = MetadataFallbackResolver.aggregateAlbums(tracks)
+            .firstWhere((a) => a.key == MetadataFallbackResolver.singlesAlbumKey);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+              appDatabaseProvider.overrideWithValue(db),
+              musicStorageSourceProvider.overrideWithValue(
+                _TestMusicStorageSource(),
+              ),
+              audioPlaybackBackendProvider.overrideWithValue(backend),
+              systemMediaBridgeProvider.overrideWithValue(
+                NoopSystemMediaBridge(),
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('ru'),
+              supportedLocales: const [Locale('ru'), Locale('en'), Locale('nb')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              theme: PyureTheme.dark(),
+              home: AlbumDetailScreen(album: singlesAlbum),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Отдельное'), findsWidgets);
+        expect(find.text('Разные исполнители'), findsOneWidget);
+        expect(find.text('Lone Wolf'), findsOneWidget);
+        expect(find.text('Midnight Echo'), findsOneWidget);
+        expect(find.text('Artist One • Single Release'), findsOneWidget);
+        expect(find.text('Artist Two • Other One-Track'), findsOneWidget);
+        expect(find.text('3:15'), findsOneWidget);
+        expect(find.text('--:--'), findsOneWidget);
+        // Header ArtworkBox + 2 per-track ArtworkBox widgets in Отдельное.
+        expect(find.byType(ArtworkBox), findsNWidgets(3));
+      },
+    );
+  });
+
+  group('v2.7 Pure-Dart audio duration parser', () {
+    test('parses WAV, FLAC, MP3 CBR/Xing, and M4A durations accurately', () {
+      final dir = Directory.systemTemp.createTempSync('pyure_dur_test_');
+      try {
+        // 1. WAV (10 seconds at 176400 B/s)
+        final wavBytes = Uint8List(44);
+        _writeAscii(wavBytes, 0, 'RIFF');
+        _writeUint32LE(wavBytes, 4, 36 + 1764000);
+        _writeAscii(wavBytes, 8, 'WAVE');
+        _writeAscii(wavBytes, 12, 'fmt ');
+        _writeUint32LE(wavBytes, 16, 16);
+        _writeUint16LE(wavBytes, 20, 1);
+        _writeUint16LE(wavBytes, 22, 2);
+        _writeUint32LE(wavBytes, 24, 44100);
+        _writeUint32LE(wavBytes, 28, 176400);
+        _writeUint16LE(wavBytes, 32, 4);
+        _writeUint16LE(wavBytes, 34, 16);
+        _writeAscii(wavBytes, 36, 'data');
+        _writeUint32LE(wavBytes, 40, 1764000);
+        final wavFile = File('${dir.path}${Platform.pathSeparator}sample.wav')
+          ..writeAsBytesSync(wavBytes);
+        expect(readAudioDurationMsSync(wavFile), 10000);
+
+        // 2. FLAC (120 seconds at 44100 Hz)
+        final flacBytes = Uint8List(42);
+        _writeAscii(flacBytes, 0, 'fLaC');
+        flacBytes[4] = 0x80; // last block, STREAMINFO (0)
+        flacBytes[5] = 0x00;
+        flacBytes[6] = 0x00;
+        flacBytes[7] = 34;
+        // 44100 Hz -> 0x0AC44
+        flacBytes[18] = 0x0A;
+        flacBytes[19] = 0xC4;
+        flacBytes[20] = 0x40;
+        // 5292000 samples (120s * 44100)
+        _writeUint32BE(flacBytes, 22, 5292000);
+        final flacFile = File('${dir.path}${Platform.pathSeparator}sample.flac')
+          ..writeAsBytesSync(flacBytes);
+        expect(readAudioDurationMsSync(flacFile), 120000);
+
+        // 3. MP3 CBR with ID3v2 prefix and partial file size estimate (10s @ 128 kbps)
+        final mp3Bytes = Uint8List(20 + 417 * 2);
+        _writeAscii(mp3Bytes, 0, 'ID3');
+        mp3Bytes[3] = 3;
+        mp3Bytes[9] = 10; // 10-byte ID3 body
+        for (final frameStart in [20, 20 + 417]) {
+          mp3Bytes[frameStart] = 0xFF;
+          mp3Bytes[frameStart + 1] = 0xFB;
+          mp3Bytes[frameStart + 2] = 0x90; // 128 kbps, 44100 Hz
+          mp3Bytes[frameStart + 3] = 0x00; // stereo
+        }
+        final mp3CbrFile = File('${dir.path}${Platform.pathSeparator}cbr.mp3')
+          ..writeAsBytesSync(mp3Bytes);
+        expect(
+          readAudioDurationMsSync(
+            mp3CbrFile,
+            fullFileSizeBytes: 20 + 160000,
+          ),
+          10000,
+        );
+        expect(hasValidMp3VbrHeaderSync(mp3CbrFile, mp3Bytes.length), isFalse);
+
+        // 4. MP3 Xing VBR (5000 frames * 1152 samples / 44100 Hz = 130612 ms)
+        final xingBytes = Uint8List(417 * 2);
+        for (final frameStart in [0, 417]) {
+          xingBytes[frameStart] = 0xFF;
+          xingBytes[frameStart + 1] = 0xFB;
+          xingBytes[frameStart + 2] = 0x90;
+          xingBytes[frameStart + 3] = 0x00;
+        }
+        _writeAscii(xingBytes, 4 + 32, 'Xing');
+        _writeUint32BE(xingBytes, 4 + 32 + 4, 0x01);
+        _writeUint32BE(xingBytes, 4 + 32 + 8, 5000);
+        final mp3XingFile = File('${dir.path}${Platform.pathSeparator}vbr.mp3')
+          ..writeAsBytesSync(xingBytes);
+        expect(
+          hasValidMp3VbrHeaderSync(mp3XingFile, xingBytes.length),
+          isTrue,
+        );
+        expect(
+          readAudioDurationMsSync(mp3XingFile, fullFileSizeBytes: 5000000),
+          130612,
+        );
+
+        // 5. M4A (ftyp + moov + mvhd v0 -> 245000 ms)
+        final m4aBytes = Uint8List(60);
+        _writeUint32BE(m4aBytes, 0, 20);
+        _writeAscii(m4aBytes, 4, 'ftyp');
+        _writeAscii(m4aBytes, 8, 'M4A ');
+        _writeUint32BE(m4aBytes, 20, 40);
+        _writeAscii(m4aBytes, 24, 'moov');
+        _writeUint32BE(m4aBytes, 28, 32);
+        _writeAscii(m4aBytes, 32, 'mvhd');
+        _writeUint32BE(m4aBytes, 48, 1000); // timescale
+        _writeUint32BE(m4aBytes, 52, 245000); // duration
+        final m4aFile = File('${dir.path}${Platform.pathSeparator}sample.m4a')
+          ..writeAsBytesSync(m4aBytes);
+        expect(readAudioDurationMsSync(m4aFile), 245000);
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    });
+  });
+
+  group('v2.7 PlayerNotifier duration self-healing', () {
+    test('persists observed durationMs into DB and LibraryNotifier and keeps gapless duration', () async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      const initialTracks = [
+        Track(
+          id: 1,
+          title: 'Zero Duration Track',
+          artist: 'Artist A',
+          album: 'Album X',
+          albumKey: 'album:x',
+          sourceUri: 'sample://zero.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Album X',
+          durationMs: 0,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 4000000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 2,
+          title: 'Next Gapless Track',
+          artist: 'Artist A',
+          album: 'Album X',
+          albumKey: 'album:x',
+          sourceUri: 'sample://next.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Album X',
+          durationMs: 0,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 5000000,
+          lastModifiedMs: 1000,
+        ),
+      ];
+
+      final db = _TestAppDatabase(List<Track>.from(initialTracks));
+      final backend = _TestPlaybackBackend();
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+          appDatabaseProvider.overrideWithValue(db),
+          musicStorageSourceProvider.overrideWithValue(
+            _TestMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(NoopSystemMediaBridge()),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await backend.dispose();
+      });
+
+      // Wait for initial cached library load.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(container.read(libraryProvider).tracks.first.durationMs, 0);
+
+      final playerNotifier = container.read(playerProvider.notifier);
+      await playerNotifier.playQueue(
+        container.read(libraryProvider).tracks,
+        initialIndex: 0,
+        queueAlbumKey: 'album:x',
+      );
+
+      backend.emitDuration(const Duration(seconds: 215));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(
+        container.read(playerProvider).duration,
+        const Duration(seconds: 215),
+      );
+      expect(
+        container.read(libraryProvider).tracks.first.durationMs,
+        215000,
+      );
+      expect(db.tracks.first.durationMs, 215000);
+      expect(db.durationUpdates, [('sample://zero.mp3', 215000)]);
+
+      backend.emitGaplessAdvance(
+        'sample://next.mp3',
+        nextDuration: const Duration(seconds: 184),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(playerProvider).currentTrack?.id, 2);
+      expect(
+        container.read(playerProvider).duration,
+        const Duration(seconds: 184),
+      );
+      expect(container.read(libraryProvider).tracks[1].durationMs, 184000);
+    });
+  });
+}

@@ -11,6 +11,7 @@ import '../../player/presentation/mini_player.dart';
 import '../../player/presentation/now_playing_sheet.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
+import '../data/metadata_fallback_resolver.dart';
 import 'artist_detail_screen.dart';
 import 'library_provider.dart';
 import 'widgets/artwork_box.dart';
@@ -27,6 +28,8 @@ class AlbumDetailScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
     final s = AppStrings.of(context);
+    final isSinglesAlbum = album.key == MetadataFallbackResolver.singlesAlbumKey;
+    final displayTitle = s.albumDisplayTitle(album);
     final tracksAsync = ref.watch(albumTracksProvider(album.key));
     final playback = ref.watch(
       playerProvider.select(
@@ -55,7 +58,7 @@ class AlbumDetailScreen extends ConsumerWidget {
               extendBodyBehindAppBar: true,
               appBar: AppBar(
                 backgroundColor: const Color(0x660C0C0D),
-                title: Text(album.title),
+                title: Text(displayTitle),
               ),
               body: Stack(
                 fit: StackFit.expand,
@@ -108,7 +111,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                               artworkPath: album
                                                                   .artworkPath!,
                                                               title:
-                                                                  album.title,
+                                                                  displayTitle,
                                                             )
                                                       : null,
                                                   child: ArtworkBox(
@@ -163,8 +166,8 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                                 artworkPath:
                                                                     album
                                                                         .artworkPath!,
-                                                                title: album
-                                                                    .title,
+                                                                title:
+                                                                    displayTitle,
                                                               )
                                                         : null,
                                                     child: ArtworkBox(
@@ -232,16 +235,30 @@ class AlbumDetailScreen extends ConsumerWidget {
                                               : 24 + bottomInset,
                                         ),
                                         sliver: SliverFixedExtentList.builder(
-                                        itemExtent: 64,
+                                        itemExtent: isSinglesAlbum ? 68 : 64,
                                         itemCount: tracks.length,
                                         itemBuilder: (context, index) {
                                           final track = tracks[index];
                                           final isActive =
                                               playback.uri == track.sourceUri;
+                                          String? singlesSubtitle;
+                                          if (isSinglesAlbum) {
+                                            final hasDistinctAlbum =
+                                                track.album.isNotEmpty &&
+                                                track.album !=
+                                                    MetadataFallbackResolver
+                                                        .noAlbumTitle &&
+                                                track.album.toLowerCase() !=
+                                                    track.title.toLowerCase();
+                                            singlesSubtitle = hasDistinctAlbum
+                                                ? '${track.artist} • ${track.album}'
+                                                : track.artist;
+                                          }
                                           return TrackTile(
                                             track: track,
                                             showAlbum: false,
-                                            showTrackNumber: true,
+                                            showTrackNumber: !isSinglesAlbum,
+                                            subtitleOverride: singlesSubtitle,
                                             isActive: isActive,
                                             isPlaying:
                                                 isActive &&
@@ -318,6 +335,11 @@ class _AlbumHeaderMeta extends StatelessWidget {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
     final s = AppStrings.of(context);
+    final displayTitle = s.albumDisplayTitle(album);
+    final displayArtist = s.albumDisplayArtist(album);
+    final canOpenArtist =
+        album.artist.trim().isNotEmpty &&
+        album.artist != MetadataFallbackResolver.variousArtists;
 
     return Column(
       crossAxisAlignment: centered
@@ -325,7 +347,7 @@ class _AlbumHeaderMeta extends StatelessWidget {
           : CrossAxisAlignment.start,
       children: [
         Text(
-          album.title,
+          displayTitle,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -339,30 +361,40 @@ class _AlbumHeaderMeta extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 6,
           children: [
-            InkWell(
-              onTap: album.artist.trim().isEmpty
-                  ? null
-                  : () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            ArtistDetailScreen(artistName: album.artist),
+            if (canOpenArtist)
+              InkWell(
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ArtistDetailScreen(artistName: album.artist),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    displayArtist,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: theme.colorScheme.primary.withValues(
+                        alpha: 0.4,
                       ),
-                    ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(
-                  album.artist,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.underline,
-                    decorationColor: theme.colorScheme.primary.withValues(
-                      alpha: 0.4,
                     ),
                   ),
                 ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  displayArtist,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: pyure.subtleText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
             Text(
               '• ${s.trackCount(trackCount)}',
               style: theme.textTheme.bodyMedium?.copyWith(

@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/library/data/metadata_fallback_resolver.dart';
 import '../../features/library/presentation/library_provider.dart';
 import '../../features/navigation/presentation/navigation_provider.dart';
+import '../models/album.dart';
 import '../models/album_sort_order.dart';
 import '../models/audio_output_device.dart';
 import '../models/track_sort_order.dart';
@@ -314,6 +316,20 @@ class AppStrings {
 
   String get albumsTitle => _pick('Альбомы', 'Albums', 'Album');
   String get tracksTitle => _pick('Треки', 'Tracks', 'Spor');
+  String get singlesAlbumTitle => _pick('Отдельное', 'Singles', 'Enkeltspor');
+  String get variousArtistsLabel => _pick(
+    'Разные исполнители',
+    'Various Artists',
+    'Diverse artister',
+  );
+  String albumDisplayTitle(Album album) =>
+      album.key == MetadataFallbackResolver.singlesAlbumKey
+      ? singlesAlbumTitle
+      : album.title;
+  String albumDisplayArtist(Album album) =>
+      album.artist == MetadataFallbackResolver.variousArtists
+      ? variousArtistsLabel
+      : album.artist;
   String get noAudioFoundTitle => _pick(
     'Аудиофайлы не найдены',
     'No audio files found',

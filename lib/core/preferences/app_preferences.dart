@@ -67,6 +67,7 @@ class AppPreferences {
   static const _kAlbumSortOrder = 'album_sort_order';
   static const _kReplayGainMode = 'replay_gain_mode';
   static const _kAudioDeviceId = 'audio_device_id';
+  static const _kDurationRepairVersion = 'duration_repair_version';
 
   List<MusicFolderRef> getSelectedFolders() {
     final raw = _store.getString(_kSelectedFoldersJson);
@@ -321,5 +322,11 @@ class AppPreferences {
       _kAudioDeviceId,
       deviceId.trim().isEmpty ? 'auto' : deviceId.trim(),
     );
+  }
+
+  int getDurationRepairVersion() => _store.getInt(_kDurationRepairVersion) ?? 0;
+
+  Future<void> setDurationRepairVersion(int version) async {
+    await _store.setInt(_kDurationRepairVersion, version);
   }
 }

@@ -53,8 +53,8 @@ class AlbumsTab extends ConsumerWidget {
             ? buildAlphabetIndex([
                 for (final a in lib.albums)
                   lib.albumSortOrder == AlbumSortOrder.artist
-                      ? a.artist
-                      : a.title,
+                      ? s.albumDisplayArtist(a)
+                      : s.albumDisplayTitle(a),
               ])
             : const <({String letter, int itemIndex})>[];
         final showAlpha = alphaEntries.length >= 3;
@@ -305,6 +305,7 @@ class _AlbumTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -328,7 +329,7 @@ class _AlbumTile extends StatelessWidget {
               ),
               SizedBox(height: compact ? 7 : 10),
               Text(
-                album.title,
+                s.albumDisplayTitle(album),
                 style:
                     (compact
                             ? theme.textTheme.bodySmall?.copyWith(
@@ -342,7 +343,7 @@ class _AlbumTile extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                album.artist,
+                s.albumDisplayArtist(album),
                 style:
                     (compact
                             ? theme.textTheme.labelSmall?.copyWith(

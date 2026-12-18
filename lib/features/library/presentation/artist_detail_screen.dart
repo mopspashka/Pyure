@@ -441,7 +441,7 @@ class _ArtistAlbumCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  album.title,
+                  s.albumDisplayTitle(album),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),

@@ -41,7 +41,7 @@ Minimalist offline audio player for Android, Windows, and Linux. Strictly local 
 
 ### Features
 
-- **Library:** multiple music folders, fast silent auto-sync on startup, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing.
+- **Library:** multiple music folders, fast silent auto-sync on startup, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing, automatic grouping of single-track albums into "Singles" while preserving per-track artist and artwork.
 - **Navigation:** Albums, Tracks, and More (Folders, Playlists, Search, folder management), customizable menu (pin Folders, Playlists, or Search via More → Add), artist screen on artist name tap, fast `A–Z / А–Я` alphabet scrollbar, full-resolution artwork viewer.
 - **Search & playlists:** instant local search with case-insensitive artist and title filters, local playlists with drag reordering, `.m3u` / `.m3u8` import and export.
 - **Audio & controls:** True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), output device selection (`libmpv`), track format/sample rate/bitrate display in the player, sleep timer, Linux MPRIS v2 media controls, auto-pause on headphone/Bluetooth disconnect, and proper handling of wireless earbud wear sensors.
@@ -93,7 +93,7 @@ Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyur
 
 ### Возможности
 
-- **Библиотека:** несколько папок с музыкой, быстрый тихий автоподхват новых файлов при запуске, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`), чтение артиста и названия из имени файла при пустых тегах.
+- **Библиотека:** несколько папок с музыкой, быстрый тихий автоподхват новых файлов при запуске, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`), чтение артиста и названия из имени файла при пустых тегах, объединение одиночных треков из альбомов с 1 песней в альбом «Отдельное» с сохранением обложки и исполнителя каждого трека.
 - **Навигация:** Альбомы, Треки и «Ещё» (Папки, Плейлисты, Поиск, управление папками), настройка меню (закрепление Папок, Плейлистов или Поиска через «Ещё → Добавить»), переход к исполнителю по нажатию на имя, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек в оригинальном качестве.
 - **Поиск и плейлисты:** мгновенный поиск по своей библиотеке (по исполнителю и названию, без учёта регистра и `ё/е`), локальные плейлисты с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
 - **Звук и управление:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода (`libmpv`), отображение формата, частоты и битрейта трека в плеере, таймер сна, MPRIS v2 на Linux, автопауза при отключении наушников и корректная работа с датчиками снятия беспроводных наушников.
@@ -145,7 +145,7 @@ Minimalistisk, lokal musikkspiller for Android, Windows og Linux. Kun lokal avsp
 
 ### Funksjoner
 
-- **Bibliotek:** flere musikkmapper, rask stille autosynkronisering ved oppstart, lokal SQLite-database, `.cue`-ark (`UTF-8`, `UTF-16`, `Windows-1251`), innebygde og lokale omslag (`cover.jpg` / `folder.jpg`), lesing fra filnavn når tagger mangler.
+- **Bibliotek:** flere musikkmapper, rask stille autosynkronisering ved oppstart, lokal SQLite-database, `.cue`-ark (`UTF-8`, `UTF-16`, `Windows-1251`), innebygde og lokale omslag (`cover.jpg` / `folder.jpg`), lesing fra filnavn når tagger mangler, automatisk samling av ettsporsalbum i «Enkeltspor» med egen artist og omslag for hvert spor.
 - **Navigasjon:** Album, Spor og Mer (Mapper, Spillelister, Søk, mappeinnstillinger), tilpassbar meny (fest Mapper, Spillelister eller Søk via Mer → Legg til), artistvisning ved trykk på artistnavn, rask alfabetisk rulling `A–Z / А–Я`, fullskjermsvisning av omslag i original kvalitet.
 - **Søk og spillelister:** raskt lokalt søk med artist- og tittelfilter, lokale spillelister med dra-og-slipp-sortering samt import og eksport av `.m3u` / `.m3u8`.
 - **Lyd og styring:** True Gapless Playback, ReplayGain (`Album` / `Spor` / `Av`), valg av lydenhet (`libmpv`), visning av lydformat, samplingsfrekvens og bitrate i spilleren, søvntimer, Linux MPRIS v2-mediekontroller, automatisk pause ved frakobling av hodetelefoner/Bluetooth og riktig håndtering av børesensorer på trådløse ørepropper.

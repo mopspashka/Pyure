@@ -25,6 +25,8 @@ class ResolvedMetadata {
 abstract final class MetadataFallbackResolver {
   static const String noAlbumTitle = 'Без альбома';
   static const String noAlbumKey = '__no_album__';
+  static const String singlesAlbumTitle = 'Отдельное';
+  static const String singlesAlbumKey = '__singles__';
   static const String unknownArtist = 'Неизвестный исполнитель';
   static const String variousArtists = 'Разные исполнители';
 
@@ -105,6 +107,7 @@ abstract final class MetadataFallbackResolver {
   }
 
   /// Группирует список треков в список альбомов для вкладки «Альбомы».
+  /// Альбомы, состоящие только из одного трека, объединяются в общий альбом «Отдельное».
   static List<Album> aggregateAlbums(
     List<Track> tracks, {
     AlbumSortOrder sortOrder = AlbumSortOrder.artist,
@@ -115,15 +118,26 @@ abstract final class MetadataFallbackResolver {
     }
 
     final albums = <Album>[];
+    final singlesTracks = <Track>[];
+
     for (final entry in grouped.entries) {
       final albumTracks = entry.value;
-      final first = albumTracks.first;
+      if (albumTracks.length == 1) {
+        singlesTracks.add(albumTracks.first);
+        continue;
+      }
 
+      final first = albumTracks.first;
       final distinctArtists = <String>{};
       String? artwork;
       for (final track in albumTracks) {
         distinctArtists.add(track.artist);
-        artwork ??= track.artworkPath;
+        if (artwork == null || artwork.isEmpty) {
+          final path = track.artworkPath;
+          if (path != null && path.isNotEmpty) {
+            artwork = path;
+          }
+        }
       }
 
       final albumArtist = distinctArtists.length == 1
@@ -142,7 +156,76 @@ abstract final class MetadataFallbackResolver {
       );
     }
 
+    if (singlesTracks.isNotEmpty) {
+      singlesTracks.sort((a, b) {
+        final artistCmp = compareLatinThenCyrillic(a.artist, b.artist);
+        if (artistCmp != 0) return artistCmp;
+        return compareLatinThenCyrillic(a.title, b.title);
+      });
+
+      final distinctArtists = <String>{};
+      String? singlesArtwork;
+      for (final track in singlesTracks) {
+        distinctArtists.add(track.artist);
+        if (singlesArtwork == null || singlesArtwork.isEmpty) {
+          final path = track.artworkPath;
+          if (path != null && path.isNotEmpty) {
+            singlesArtwork = path;
+          }
+        }
+      }
+
+      final singlesArtist = distinctArtists.length == 1
+          ? distinctArtists.first
+          : variousArtists;
+
+      albums.add(
+        Album(
+          key: singlesAlbumKey,
+          title: singlesAlbumTitle,
+          artist: singlesArtist,
+          trackCount: singlesTracks.length,
+          folderUri: singlesTracks.first.folderUri,
+          artworkPath: singlesArtwork,
+        ),
+      );
+    }
+
     return sortAlbums(albums, sortOrder);
+  }
+
+  /// Возвращает треки для выбранного альбома (включая виртуальный альбом «Отдельное»).
+  static List<Track> resolveTracksForAlbum(
+    List<Track> allTracks,
+    String albumKey,
+  ) {
+    if (albumKey == singlesAlbumKey) {
+      final counts = <String, int>{};
+      for (final track in allTracks) {
+        counts[track.albumKey] = (counts[track.albumKey] ?? 0) + 1;
+      }
+      final singles = allTracks
+          .where((t) => counts[t.albumKey] == 1)
+          .toList();
+      singles.sort((a, b) {
+        final artistCmp = compareLatinThenCyrillic(a.artist, b.artist);
+        if (artistCmp != 0) return artistCmp;
+        return compareLatinThenCyrillic(a.title, b.title);
+      });
+      return List<Track>.unmodifiable(singles);
+    }
+
+    final albumTracks = allTracks
+        .where((t) => t.albumKey == albumKey)
+        .toList();
+    albumTracks.sort((a, b) {
+      final numCmp = (a.trackNumber ?? 999999).compareTo(
+        b.trackNumber ?? 999999,
+      );
+      if (numCmp != 0) return numCmp;
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return List<Track>.unmodifiable(albumTracks);
   }
 
   /// Сортирует альбомы по выбранному порядку:

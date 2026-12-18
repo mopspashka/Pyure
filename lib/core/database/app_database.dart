@@ -27,6 +27,7 @@ class ExistingTrackRecord {
     required this.fileSizeBytes,
     required this.lastModifiedMs,
     required this.addedAtEpochMs,
+    this.durationMs = 0,
     this.artworkPath,
     this.relativeFolderPath = '',
     this.cueStartMs,
@@ -37,6 +38,7 @@ class ExistingTrackRecord {
   final int fileSizeBytes;
   final int lastModifiedMs;
   final int addedAtEpochMs;
+  final int durationMs;
   final String? artworkPath;
   final String relativeFolderPath;
   final int? cueStartMs;
@@ -230,6 +232,7 @@ class AppDatabase {
         'file_size_bytes',
         'last_modified_ms',
         'added_at_epoch_ms',
+        'duration_ms',
         'artwork_path',
         'relative_folder_path',
         'cue_start_ms',
@@ -245,6 +248,7 @@ class AppDatabase {
         fileSizeBytes: row['file_size_bytes'] as int,
         lastModifiedMs: row['last_modified_ms'] as int,
         addedAtEpochMs: row['added_at_epoch_ms'] as int,
+        durationMs: (row['duration_ms'] as int?) ?? 0,
         artworkPath: row['artwork_path'] as String?,
         relativeFolderPath: (row['relative_folder_path'] as String?) ?? '',
         cueStartMs: row['cue_start_ms'] as int?,
@@ -346,6 +350,24 @@ class AppDatabase {
   Future<void> deleteAllTracks() async {
     final db = await _getDb();
     await db.delete('tracks');
+  }
+
+  /// Обновляет длительность трека в базе библиотеки и снимках плейлистов.
+  Future<void> updateTrackDuration(String sourceUri, int durationMs) async {
+    if (durationMs <= 0 || sourceUri.isEmpty) return;
+    final db = await _getDb();
+    await db.update(
+      'tracks',
+      {'duration_ms': durationMs},
+      where: 'source_uri = ?',
+      whereArgs: [sourceUri],
+    );
+    await db.update(
+      'playlist_tracks',
+      {'duration_ms': durationMs},
+      where: 'source_uri = ?',
+      whereArgs: [sourceUri],
+    );
   }
 
   Future<List<Track>> getAllTracks({

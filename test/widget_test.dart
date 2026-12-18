@@ -71,6 +71,16 @@ class _FakeAppDatabase implements AppDatabase {
   }
 
   @override
+  Future<void> updateTrackDuration(String sourceUri, int durationMs) async {
+    if (durationMs <= 0) return;
+    for (var i = 0; i < tracks.length; i++) {
+      if (tracks[i].sourceUri == sourceUri) {
+        tracks[i] = tracks[i].copyWith(durationMs: durationMs);
+      }
+    }
+  }
+
+  @override
   Future<Track?> findTrackByIdOrUri({int? id, String? sourceUri}) async {
     for (final t in tracks) {
       if ((id != null && t.id == id) ||
@@ -331,6 +341,15 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   @override
   List<AudioOutputDevice> get currentAudioDevices => devices;
 
+  Duration _currentDuration = Duration.zero;
+  @override
+  Duration get currentDuration => _currentDuration;
+
+  void emitDuration(Duration dur) {
+    _currentDuration = dur;
+    _duration.add(dur);
+  }
+
   void emitCompleted() {
     _completed.add(true);
   }
@@ -574,6 +593,34 @@ void main() {
         fileSizeBytes: 4000,
         lastModifiedMs: 1000,
       ),
+      Track(
+        id: 3,
+        title: 'Группа крови',
+        artist: 'Кино',
+        album: 'Alpha',
+        albumKey: 'album:alpha',
+        sourceUri: 'sample://3.mp3',
+        folderUri: 'sample://root',
+        parentFolderName: 'Alpha',
+        durationMs: 280000,
+        addedAtEpochMs: 3000,
+        fileSizeBytes: 4500,
+        lastModifiedMs: 1000,
+      ),
+      Track(
+        id: 4,
+        title: 'Faint',
+        artist: 'Linkin Park',
+        album: 'Яблоко',
+        albumKey: 'album:яблоко',
+        sourceUri: 'sample://4.mp3',
+        folderUri: 'sample://root',
+        parentFolderName: 'Яблоко',
+        durationMs: 162000,
+        addedAtEpochMs: 4000,
+        fileSizeBytes: 3900,
+        lastModifiedMs: 1000,
+      ),
     ];
 
     tester.view.physicalSize = const Size(412, 915);
@@ -696,21 +743,36 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
 
     final fourAlbumTracks = [
-      for (var i = 1; i <= 4; i++)
+      for (var i = 1; i <= 4; i++) ...[
         Track(
-          id: i,
-          title: 'Track $i',
+          id: i * 10 + 1,
+          title: 'Track ${i}a',
           artist: 'Artist A',
           album: 'Album $i',
           albumKey: 'album:$i',
-          sourceUri: 'sample://album_$i.mp3',
+          sourceUri: 'sample://album_${i}_a.mp3',
           folderUri: 'sample://root',
           parentFolderName: 'Album $i',
           durationMs: 180000,
-          addedAtEpochMs: 1000 + i,
+          addedAtEpochMs: 1000 + i * 2,
           fileSizeBytes: 3000,
           lastModifiedMs: 1000,
         ),
+        Track(
+          id: i * 10 + 2,
+          title: 'Track ${i}b',
+          artist: 'Artist A',
+          album: 'Album $i',
+          albumKey: 'album:$i',
+          sourceUri: 'sample://album_${i}_b.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Album $i',
+          durationMs: 180000,
+          addedAtEpochMs: 1000 + i * 2 + 1,
+          fileSizeBytes: 3000,
+          lastModifiedMs: 1000,
+        ),
+      ],
     ];
 
     tester.view.physicalSize = const Size(360, 780);
@@ -1101,7 +1163,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.6.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.7.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -1484,6 +1546,48 @@ void main() {
           durationMs: 180000,
           addedAtEpochMs: 3000,
           fileSizeBytes: 3000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 4,
+          title: 'Satanic Lust',
+          artist: 'Sarcófago',
+          album: 'I.N.R.I.',
+          albumKey: 'album:inri',
+          sourceUri: 'sample://4.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Sarcofago',
+          durationMs: 190000,
+          addedAtEpochMs: 4000,
+          fileSizeBytes: 4200,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 5,
+          title: 'Bonus Track',
+          artist: 'Nocturnal',
+          album: 'Sarcofago Tribute',
+          albumKey: 'album:tribute',
+          sourceUri: 'sample://5.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Nocturnal',
+          durationMs: 200000,
+          addedAtEpochMs: 5000,
+          fileSizeBytes: 4100,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 6,
+          title: 'Интро',
+          artist: 'Свидетельство О Смерти',
+          album: 'Петля',
+          albumKey: 'album:petlya',
+          sourceUri: 'sample://6.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Петля',
+          durationMs: 120000,
+          addedAtEpochMs: 6000,
+          fileSizeBytes: 2500,
           lastModifiedMs: 1000,
         ),
       ];
