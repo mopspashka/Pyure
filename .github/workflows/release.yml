@@ -12,6 +12,7 @@ on:
       - "assets/**"
       - "installer/**"
       - "pubspec.yaml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       tag:
@@ -270,7 +271,10 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - run: flutter pub get
-      - run: flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
+      - name: Build Linux release
+        run: |
+          flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }} || \
+            flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
 
       - name: Package Linux releases (.deb, .rpm, .pkg.tar.zst, .tar.gz)
         run: |
