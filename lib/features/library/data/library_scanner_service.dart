@@ -80,8 +80,14 @@ class LibraryScannerService {
     return ((8.0 * totalAudioBytes / bitrateBps) * 1000.0).round();
   }
 
-  static bool _needsDurationRepair(int durationMs, int fileSizeBytes) {
-    return durationMs <= 0 || (durationMs < 1000 && fileSizeBytes >= 32768);
+  /// Проверяет, выглядит ли длительность трека отсутствующей или обрезанной
+  /// (например `0:01` на файле в несколько мегабайт после префиксного чтения).
+  static bool isSuspiciousDuration(int durationMs, int fileSizeBytes) {
+    if (durationMs <= 0) return true;
+    if (durationMs < 1000 && fileSizeBytes >= 32768) return true;
+    if (durationMs < 5000 && fileSizeBytes >= 384 * 1024) return true;
+    if (durationMs < 10000 && fileSizeBytes >= 1024 * 1024) return true;
+    return false;
   }
 
   static bool _needsFullFileForDuration(String fileName) {
@@ -262,7 +268,7 @@ class LibraryScannerService {
           existing.lastModifiedMs == entry.modifiedMs &&
           existing.relativeFolderPath == entry.relativeFolderPath &&
           existing.cueStartMs == null &&
-          !_needsDurationRepair(existing.durationMs, entry.sizeBytes) &&
+          !isSuspiciousDuration(existing.durationMs, entry.sizeBytes) &&
           hasValidArt(existing);
 
       if (isUnchanged) {
@@ -317,7 +323,7 @@ class LibraryScannerService {
               entry.sizeBytes <= 96 * 1024 * 1024 &&
               (raw == null ||
                   (raw.isPartialRead &&
-                      (raw.durationMs < 1000 ||
+                      (isSuspiciousDuration(raw.durationMs, entry.sizeBytes) ||
                           _needsFullFileForDuration(entry.fileName) ||
                           (!raw.hasLeadingId3v2 &&
                               raw.title == null &&
@@ -482,7 +488,7 @@ class LibraryScannerService {
       final prev = existingByBase[baseUri];
       final recNeedsRepair = isCue
           ? kv.value.durationMs <= 0
-          : _needsDurationRepair(kv.value.durationMs, kv.value.fileSizeBytes);
+          : isSuspiciousDuration(kv.value.durationMs, kv.value.fileSizeBytes);
       existingByBase[baseUri] = (
         sizeBytes: kv.value.fileSizeBytes,
         lastModifiedMs: kv.value.lastModifiedMs,
@@ -775,32 +781,48 @@ _RawId3Payload? _parseTrackSync({
       }
     } catch (_) {}
 
-    if (ext == '.mp3' &&
-        isPartialRead &&
-        durationMs > 0 &&
-        tagBitrate != null &&
-        tagBitrate > 0) {
-      final hasVbrHeader = hasValidMp3VbrHeaderSync(file, actualLen);
-      if (!hasVbrHeader) {
-        durationMs = LibraryScannerService.estimatePartialCbrDurationMs(
-          prefixDurationMs: durationMs,
-          prefixLengthBytes: actualLen,
-          fullFileSizeBytes: effectiveFullSize,
-          bitrateBps: tagBitrate,
-        );
+    if (isPartialRead) {
+      final parsedMs = readAudioDurationMsSync(
+        file,
+        fullFileSizeBytes: effectiveFullSize,
+      );
+      if (ext == '.mp3') {
+        if (parsedMs >= 1000) {
+          durationMs = parsedMs;
+        } else if (durationMs > 0 && tagBitrate != null && tagBitrate > 0) {
+          final hasVbrHeader = hasValidMp3VbrHeaderSync(file, actualLen);
+          if (!hasVbrHeader) {
+            final normalizedBps = tagBitrate < 1000
+                ? tagBitrate * 1000
+                : tagBitrate;
+            durationMs = LibraryScannerService.estimatePartialCbrDurationMs(
+              prefixDurationMs: durationMs,
+              prefixLengthBytes: actualLen,
+              fullFileSizeBytes: effectiveFullSize,
+              bitrateBps: normalizedBps,
+            );
+          }
+        }
+      } else if (parsedMs >= 1000 &&
+          (durationMs <= 0 ||
+              LibraryScannerService.isSuspiciousDuration(
+                durationMs,
+                effectiveFullSize,
+              ) ||
+              parsedMs > durationMs * 2)) {
+        durationMs = parsedMs;
       }
-    }
-
-    if (durationMs < 1000 ||
-        (isPartialRead &&
-            ext == '.mp3' &&
-            durationMs < 3000 &&
-            effectiveFullSize > actualLen * 4)) {
+    } else if (durationMs <= 0 ||
+        LibraryScannerService.isSuspiciousDuration(
+          durationMs,
+          effectiveFullSize,
+        )) {
       final fallbackMs = readAudioDurationMsSync(
         file,
         fullFileSizeBytes: effectiveFullSize,
       );
-      if (fallbackMs >= 1000 || (durationMs <= 0 && fallbackMs > 0)) {
+      if (fallbackMs > durationMs &&
+          (fallbackMs >= 1000 || (durationMs <= 0 && fallbackMs > 0))) {
         durationMs = fallbackMs;
       }
     }

@@ -372,6 +372,9 @@ int readAudioDurationMsSync(File file, {int? fullFileSizeBytes}) {
     if (_matchesAscii(head, 0, 'DSD ')) {
       return readDsfMetadataSync(file)?.durationMs ?? 0;
     }
+    if (_matchesGuid(head, 0, _asfHeaderGuid)) {
+      return _readAsfDurationMs(raf, actualLen);
+    }
 
     final id3 = _skipId3v2AndExtractTlen(raf, actualLen);
     if (id3.offset + 4 <= actualLen) {
@@ -401,6 +404,16 @@ int readAudioDurationMsSync(File file, {int? fullFileSizeBytes}) {
         return _readDffDurationMs(raf, actualLen);
       case '.dsf':
         return readDsfMetadataSync(file)?.durationMs ?? 0;
+      case '.wma':
+        return _readAsfDurationMs(raf, actualLen);
+      case '.aac':
+        return _readAdtsDurationMs(
+          raf,
+          actualLen: actualLen,
+          fullSize: fullSize,
+          isPartial: isPartial,
+          id3EndOffset: id3.offset,
+        );
       case '.mp3':
         return _readMp3DurationMs(
           raf,
@@ -695,7 +708,7 @@ int _readMp3DurationMs(
     return tlenMs ?? 0;
   }
 
-  final scanLen = math.min(actualLen - id3EndOffset, 65536);
+  final scanLen = math.min(actualLen - id3EndOffset, 131072);
   if (scanLen < 4) return tlenMs ?? 0;
 
   raf.setPositionSync(id3EndOffset);
@@ -711,7 +724,16 @@ int _readMp3DurationMs(
 
   final vbrFrames = _readVbrFrameCount(buf, first.offset, header);
   if (vbrFrames != null && vbrFrames > 0) {
-    return (vbrFrames * header.samplesPerFrame * 1000) ~/ header.sampleRate;
+    final vbrMs =
+        (vbrFrames * header.samplesPerFrame * 1000) ~/ header.sampleRate;
+    final approxAudioBytes = (fullSize - firstFramePos).clamp(0, fullSize);
+    final looksCorrupt =
+        approxAudioBytes > 65536 &&
+        vbrMs > 0 &&
+        (approxAudioBytes * 1000) ~/ vbrMs > 80000;
+    if (vbrMs > 0 && !looksCorrupt) {
+      return vbrMs;
+    }
   }
 
   if (!isPartial && actualLen <= 48 * 1024 * 1024) {
@@ -739,7 +761,21 @@ int _readMp3DurationMs(
     0,
     fullSize,
   );
-  final bitrateBps = header.bitrateKbps * 1000;
+  var cbrBitrateKbps = header.bitrateKbps;
+  if (vbrFrames != null) {
+    final nextOff = first.offset + header.frameLength;
+    if (nextOff + 4 <= buf.length) {
+      final nextHdr = _parseMpegFrameHeader(buf, nextOff);
+      if (nextHdr != null &&
+          nextHdr.version == header.version &&
+          nextHdr.layer == header.layer &&
+          nextHdr.sampleRate == header.sampleRate &&
+          nextHdr.bitrateKbps > 0) {
+        cbrBitrateKbps = nextHdr.bitrateKbps;
+      }
+    }
+  }
+  final bitrateBps = cbrBitrateKbps * 1000;
   if (bitrateBps > 0 && audioBytes > 0) {
     return (audioBytes * 8 * 1000) ~/ bitrateBps;
   }
@@ -1180,4 +1216,173 @@ int _readDffDurationMs(RandomAccessFile raf, int actualLen) {
     pos += size + (size & 1);
   }
   return 0;
+}
+
+const List<int> _asfHeaderGuid = [
+  0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11,
+  0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C,
+];
+
+const List<int> _asfFilePropsGuid = [
+  0xA1, 0xDC, 0xAB, 0x8C, 0x47, 0xA9, 0xCF, 0x11,
+  0x8E, 0xE4, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65,
+];
+
+bool _matchesGuid(Uint8List bytes, int offset, List<int> guid) {
+  if (offset < 0 || offset + 16 > bytes.length) return false;
+  for (var i = 0; i < 16; i++) {
+    if (bytes[offset + i] != guid[i]) return false;
+  }
+  return true;
+}
+
+int _readUint64LE(Uint8List b, int o) {
+  final lo = _readUint32LE(b, o);
+  final hi = _readUint32LE(b, o + 4);
+  if (hi > 0x1FFFFF) return -1;
+  return (hi << 32) | lo;
+}
+
+int _readAsfDurationMs(RandomAccessFile raf, int actualLen) {
+  if (actualLen < 30) return 0;
+  raf.setPositionSync(0);
+  final hdr = raf.readSync(30);
+  if (hdr.length < 30 || !_matchesGuid(hdr, 0, _asfHeaderGuid)) return 0;
+
+  final headerObjSize = _readUint64LE(hdr, 16);
+  final objectCount = _readUint32LE(hdr, 24);
+  if (headerObjSize < 30 || objectCount <= 0) return 0;
+
+  final limit = math.min(actualLen, headerObjSize);
+  var pos = 30;
+  for (var i = 0; i < objectCount && pos + 24 <= limit; i++) {
+    raf.setPositionSync(pos);
+    final objHdr = raf.readSync(24);
+    if (objHdr.length < 24) break;
+    final objSize = _readUint64LE(objHdr, 16);
+    if (objSize < 24 || pos + objSize > limit) break;
+
+    if (_matchesGuid(objHdr, 0, _asfFilePropsGuid) && objSize >= 88) {
+      raf.setPositionSync(pos);
+      final props = raf.readSync(88);
+      if (props.length >= 88) {
+        final playDuration = _readUint64LE(props, 64);
+        final preroll = _readUint64LE(props, 80);
+        if (playDuration > 0 && preroll >= 0) {
+          final ms = (playDuration ~/ 10000) - preroll;
+          return ms > 0 ? ms : 0;
+        }
+      }
+      break;
+    }
+    pos += objSize;
+  }
+  return 0;
+}
+
+const List<int> _adtsSampleRates = [
+  96000, 88200, 64000, 48000, 44100, 32000, 24000,
+  22050, 16000, 12000, 11025, 8000, 7350,
+];
+
+({int sampleRate, int frameLength})? _parseAdtsHeader(Uint8List buf, int o) {
+  if (o < 0 || o + 7 > buf.length) return null;
+  if (buf[o] != 0xFF || (buf[o + 1] & 0xF6) != 0xF0) return null;
+  final srIdx = (buf[o + 2] >> 2) & 0x0F;
+  if (srIdx >= _adtsSampleRates.length) return null;
+  final frameLen =
+      ((buf[o + 3] & 0x03) << 11) |
+      (buf[o + 4] << 3) |
+      ((buf[o + 5] >> 5) & 0x07);
+  if (frameLen < 7) return null;
+  return (sampleRate: _adtsSampleRates[srIdx], frameLength: frameLen);
+}
+
+int _readAdtsDurationMs(
+  RandomAccessFile raf, {
+  required int actualLen,
+  required int fullSize,
+  required bool isPartial,
+  required int id3EndOffset,
+}) {
+  if (id3EndOffset + 7 > actualLen) return 0;
+  final scanLen = math.min(actualLen - id3EndOffset, 65536);
+  raf.setPositionSync(id3EndOffset);
+  final buf = raf.readSync(scanLen);
+
+  int? firstOffset;
+  int? sampleRate;
+  int? firstFrameLen;
+  for (var i = 0; i <= buf.length - 7; i++) {
+    if (buf[i] != 0xFF) continue;
+    final h = _parseAdtsHeader(buf, i);
+    if (h == null) continue;
+    final nextOff = i + h.frameLength;
+    if (nextOff + 7 <= buf.length) {
+      final next = _parseAdtsHeader(buf, nextOff);
+      if (next != null && next.sampleRate == h.sampleRate) {
+        firstOffset = i;
+        sampleRate = h.sampleRate;
+        firstFrameLen = h.frameLength;
+        break;
+      }
+      continue;
+    }
+    if (!isPartial && id3EndOffset + buf.length >= actualLen) {
+      firstOffset = i;
+      sampleRate = h.sampleRate;
+      firstFrameLen = h.frameLength;
+      break;
+    }
+  }
+  if (firstOffset == null || sampleRate == null || firstFrameLen == null) {
+    return 0;
+  }
+
+  final firstAbs = id3EndOffset + firstOffset;
+  if (!isPartial && actualLen <= 48 * 1024 * 1024) {
+    const chunkSize = 65536;
+    var bufferStart = firstAbs;
+    raf.setPositionSync(bufferStart);
+    var buffer = raf.readSync(math.min(chunkSize, actualLen - bufferStart));
+    var absPos = firstAbs;
+    var frameCount = 0;
+    while (absPos + 7 <= actualLen) {
+      var rel = absPos - bufferStart;
+      if (rel < 0 || rel + 7 > buffer.length) {
+        bufferStart = absPos;
+        raf.setPositionSync(bufferStart);
+        buffer = raf.readSync(math.min(chunkSize, actualLen - bufferStart));
+        rel = 0;
+        if (buffer.length < 7) break;
+      }
+      final h = _parseAdtsHeader(buffer, rel);
+      if (h == null || h.sampleRate != sampleRate) break;
+      if (absPos + h.frameLength > actualLen) break;
+      frameCount++;
+      absPos += h.frameLength;
+    }
+    if (frameCount > 0) {
+      return (frameCount * 1024 * 1000) ~/ sampleRate;
+    }
+  }
+
+  var sampleBytes = 0;
+  var sampleFrames = 0;
+  var probe = firstOffset;
+  while (probe + 7 <= buf.length && sampleFrames < 64) {
+    final h = _parseAdtsHeader(buf, probe);
+    if (h == null || h.sampleRate != sampleRate) break;
+    sampleBytes += h.frameLength;
+    sampleFrames++;
+    probe += h.frameLength;
+  }
+  final avgFrameLen = sampleFrames > 0
+      ? sampleBytes / sampleFrames
+      : firstFrameLen.toDouble();
+  if (avgFrameLen <= 0) return 0;
+
+  final audioBytes = (fullSize - firstAbs).clamp(0, fullSize);
+  final estimatedFrames = audioBytes / avgFrameLen;
+  return ((estimatedFrames * 1024 * 1000) / sampleRate).round();
 }

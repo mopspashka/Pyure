@@ -18,6 +18,7 @@ import 'package:pyure/core/models/track_sort_order.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
 import 'package:pyure/core/utils/audio_formats.dart';
+import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/album_detail_screen.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
@@ -286,6 +287,11 @@ void _writeUint32LE(Uint8List b, int offset, int v) {
   b[offset + 3] = (v >> 24) & 0xFF;
 }
 
+void _writeUint64LE(Uint8List b, int offset, int v) {
+  _writeUint32LE(b, offset, v & 0xFFFFFFFF);
+  _writeUint32LE(b, offset + 4, (v >> 32) & 0xFFFFFFFF);
+}
+
 void _writeUint32BE(Uint8List b, int offset, int v) {
   b[offset] = (v >> 24) & 0xFF;
   b[offset + 1] = (v >> 16) & 0xFF;
@@ -545,6 +551,97 @@ void main() {
         final m4aFile = File('${dir.path}${Platform.pathSeparator}sample.m4a')
           ..writeAsBytesSync(m4aBytes);
         expect(readAudioDurationMsSync(m4aFile), 245000);
+
+        // 6. Suspicious duration check (0:01 on 5 MB file vs normal 3:00 on 5 MB)
+        expect(
+          LibraryScannerService.isSuspiciousDuration(1200, 5 * 1024 * 1024),
+          isTrue,
+        );
+        expect(
+          LibraryScannerService.isSuspiciousDuration(180000, 5 * 1024 * 1024),
+          isFalse,
+        );
+
+        // 7. Corrupt tiny Xing header (40 frames = 1.04s) on 6 MB MP3 falls back to CBR (375000 ms)
+        final corruptXing = Uint8List(417 * 2);
+        for (final frameStart in [0, 417]) {
+          corruptXing[frameStart] = 0xFF;
+          corruptXing[frameStart + 1] = 0xFB;
+          corruptXing[frameStart + 2] = 0x90; // 128 kbps, 44100 Hz
+          corruptXing[frameStart + 3] = 0x00; // stereo
+        }
+        _writeAscii(corruptXing, 4 + 32, 'Xing');
+        _writeUint32BE(corruptXing, 4 + 32 + 4, 0x01);
+        _writeUint32BE(corruptXing, 4 + 32 + 8, 40);
+        final corruptXingFile = File(
+          '${dir.path}${Platform.pathSeparator}corrupt_xing.mp3',
+        )..writeAsBytesSync(corruptXing);
+        expect(
+          readAudioDurationMsSync(
+            corruptXingFile,
+            fullFileSizeBytes: 6000000,
+          ),
+          375000,
+        );
+
+        // 8. Valid LAME Info MP3 header (6000 frames @ 44100 Hz = 156734 ms)
+        final infoBytes = Uint8List(417 * 2);
+        for (final frameStart in [0, 417]) {
+          infoBytes[frameStart] = 0xFF;
+          infoBytes[frameStart + 1] = 0xFB;
+          infoBytes[frameStart + 2] = 0x90;
+          infoBytes[frameStart + 3] = 0x00;
+        }
+        _writeAscii(infoBytes, 4 + 32, 'Info');
+        _writeUint32BE(infoBytes, 4 + 32 + 4, 0x01);
+        _writeUint32BE(infoBytes, 4 + 32 + 8, 6000);
+        final infoFile = File('${dir.path}${Platform.pathSeparator}info.mp3')
+          ..writeAsBytesSync(infoBytes);
+        expect(
+          readAudioDurationMsSync(infoFile, fullFileSizeBytes: 2500000),
+          156734,
+        );
+
+        // 9. ADTS AAC (44100 Hz, 200-byte frames, partial estimate for 200000 bytes -> 23220 ms)
+        const adtsFrameLen = 200;
+        final adtsBytes = Uint8List(adtsFrameLen * 4);
+        for (var i = 0; i < 4; i++) {
+          final off = i * adtsFrameLen;
+          adtsBytes[off] = 0xFF;
+          adtsBytes[off + 1] = 0xF1;
+          adtsBytes[off + 2] = 0x50; // AAC-LC, 44100 Hz
+          adtsBytes[off + 3] = 0x80 | ((adtsFrameLen >> 11) & 0x03);
+          adtsBytes[off + 4] = (adtsFrameLen >> 3) & 0xFF;
+          adtsBytes[off + 5] = ((adtsFrameLen & 0x07) << 5) | 0x1F;
+          adtsBytes[off + 6] = 0xFC;
+        }
+        final aacFile = File('${dir.path}${Platform.pathSeparator}sample.aac')
+          ..writeAsBytesSync(adtsBytes);
+        expect(
+          readAudioDurationMsSync(aacFile, fullFileSizeBytes: 200000),
+          23220,
+        );
+
+        // 10. ASF WMA (playDuration 185000 ms, preroll 3000 ms -> 182000 ms)
+        const asfHeaderGuid = [
+          0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11,
+          0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C,
+        ];
+        const asfFilePropsGuid = [
+          0xA1, 0xDC, 0xAB, 0x8C, 0x47, 0xA9, 0xCF, 0x11,
+          0x8E, 0xE4, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65,
+        ];
+        final wmaBytes = Uint8List(30 + 88);
+        wmaBytes.setRange(0, 16, asfHeaderGuid);
+        _writeUint64LE(wmaBytes, 16, 118); // header object size
+        _writeUint32LE(wmaBytes, 24, 1); // 1 child object
+        wmaBytes.setRange(30, 46, asfFilePropsGuid);
+        _writeUint64LE(wmaBytes, 46, 88); // file props size
+        _writeUint64LE(wmaBytes, 30 + 64, 185000 * 10000); // playDuration (100ns)
+        _writeUint64LE(wmaBytes, 30 + 80, 3000); // preroll (ms)
+        final wmaFile = File('${dir.path}${Platform.pathSeparator}sample.wma')
+          ..writeAsBytesSync(wmaBytes);
+        expect(readAudioDurationMsSync(wmaFile), 182000);
       } finally {
         dir.deleteSync(recursive: true);
       }

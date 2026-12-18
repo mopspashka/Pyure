@@ -332,12 +332,12 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Fixed missing / `0:00` track durations in album and track lists: added a pure-Dart duration parser (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `WavPack`, `APE`, `DFF`), accurate Android SAF full-file fallback, automatic one-time duration repair for existing libraries, live self-healing on playback, and proper duration sync during gapless transitions.
-            - Automatic grouping of single-track albums into a dedicated "Singles" ("Отдельное") album while preserving each track's own artist, cover art, and original metadata.
+            - Fixed Android `0:01` / truncated track durations on partial SAF scans: MP3 duration is now always computed from the full file size or validated `Xing`/`Info`/`VBRI` headers, rejecting corrupt VBR headers and falling back to full-file reads on suspicious durations.
+            - Automatic repair of existing `0:01` tracks in the library on startup and via "Rescan library", plus added duration parsing for `.aac` (ADTS) and `.wma` (ASF).
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Исправлена длительность `0:00` / `--:--` у треков в меню альбома и списках: добавлен встроенный парсер длительности (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `WavPack`, `APE`, `DFF`), точный дочит файла через Android SAF, автоматическая разовая починка уже проиндексированной библиотеки, автообновление длительности при запуске трека и синхронизация длительности при gapless-переходе.
-            - Альбомы, в которых только 1 трек, теперь автоматически собираются в общий альбом «Отдельное» (в английской локализации — `Singles`), при этом у каждого трека сохраняются свой исполнитель, обложка и название альбома.
+            - Исправлена обрезанная длительность `0:01` на Android при частичном сканировании через SAF: длительность MP3 теперь всегда считается по полному размеру файла или проверенным заголовкам `Xing`/`Info`/`VBRI`, с отбраковкой битых VBR-заголовков и полным дочитом файла при подозрительной длительности.
+            - Автоматическая починка уже сохранённых треков с длительностью `0:01` при запуске и по кнопке «Обновить библиотеку», а также добавлен парсинг длительности для `.aac` (ADTS) и `.wma` (ASF).
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

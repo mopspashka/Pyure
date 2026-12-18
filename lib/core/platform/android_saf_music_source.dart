@@ -38,7 +38,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
 
   static const int _maxPlaybackCacheEntries = 4;
   static const int _prefixChunkBytes = 65536;
-  static const int _headerTailPaddingBytes = 24576;
+  static const int _headerTailPaddingBytes = 65536;
   static const int _maxPrefixScanBytes = 16 * 1024 * 1024;
   static const int _noId3v2PrefixBytes = 32768;
   static const int _containerPrefixBytes = 1024 * 1024;
@@ -297,6 +297,13 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     ScannedAudioEntry entry,
     Future<T> Function(File file, int fullFileSizeBytes) action,
   ) async {
+    if (entry.sizeBytes <= 0) {
+      return withReadableFile(
+        entry.sourceUri,
+        (file) async => action(file, file.lengthSync()),
+      );
+    }
+
     final tempDir = await _getTempDir();
     final ext = _extForUri(entry.sourceUri, fileNameHint: entry.fileName);
     final tempFile = File(

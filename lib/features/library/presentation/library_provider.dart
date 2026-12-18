@@ -166,8 +166,10 @@ class LibraryNotifier extends Notifier<LibraryState> {
     if (folders.isEmpty) return;
 
     try {
+      const targetRepairVersion = 2;
       final prefs = ref.read(appPreferencesProvider);
-      final needsDurationRepair = prefs.getDurationRepairVersion() < 1;
+      final needsDurationRepair =
+          prefs.getDurationRepairVersion() < targetRepairVersion;
       final storage = ref.read(musicStorageSourceProvider);
       final accessible = <MusicFolderRef>[];
       for (final folder in folders) {
@@ -185,7 +187,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
         onProgress: (_) {},
       );
       if (needsDurationRepair && ref.mounted) {
-        await prefs.setDurationRepairVersion(1);
+        await prefs.setDurationRepairVersion(targetRepairVersion);
       }
       if (!changed || !ref.mounted) return;
 
