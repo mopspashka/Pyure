@@ -403,7 +403,8 @@ class LibraryNotifier extends Notifier<LibraryState> {
     );
   }
 
-  /// Обновляет длительность одного трека в состоянии библиотеки без пересканирования.
+  /// Обновляет длительность одного трека в состоянии библиотеки без пересканирования
+  /// (используется для самовосстановления длительности во время воспроизведения).
   void updateTrackDurationLocally(String sourceUri, int durationMs) {
     if (durationMs <= 0 || sourceUri.isEmpty) return;
     final idx = state.tracks.indexWhere((t) => t.sourceUri == sourceUri);

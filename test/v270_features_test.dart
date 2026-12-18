@@ -604,8 +604,14 @@ void main() {
         await backend.dispose();
       });
 
+      final libSub = container.listen(libraryProvider, (_, _) {});
+      final playerSub = container.listen(playerProvider, (_, _) {});
+      addTearDown(libSub.close);
+      addTearDown(playerSub.close);
+
       // Wait for initial cached library load.
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(container.read(libraryProvider).tracks.length, 2);
       expect(container.read(libraryProvider).tracks.first.durationMs, 0);
 
       final playerNotifier = container.read(playerProvider.notifier);
