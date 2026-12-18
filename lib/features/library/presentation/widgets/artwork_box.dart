@@ -11,7 +11,7 @@ import '../../../../core/utils/audio_formats.dart';
 /// прокрутке длинных списков, чтобы не перегружать пул декодеров и GPU-текстуры
 /// (и пропускать плитки, которые уже ушли за пределы экрана).
 abstract final class _ArtworkDecodeQueue {
-  static const int maxConcurrent = 6;
+  static const int maxConcurrent = 4;
   static int _active = 0;
   static bool _pumping = false;
   static final Queue<VoidCallback> _waiters = Queue<VoidCallback>();
@@ -146,7 +146,7 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   bool _isResolvingSync = false;
   bool _builtWithoutImage = false;
   bool _holdsDecodeSlot = false;
-  bool _retriedAfterStall = false;
+  int _stallRetries = 0;
 
   @override
   void initState() {
@@ -160,7 +160,12 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _scheduleOrResolve(inBuildPhase: true);
+    if (_imageStream == null &&
+        _queuedCallback == null &&
+        _imageInfo == null &&
+        !_failed) {
+      _scheduleOrResolve(inBuildPhase: true);
+    }
   }
 
   @override
@@ -169,9 +174,13 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
     if (oldWidget.path != widget.path ||
         oldWidget.cacheWidth != widget.cacheWidth) {
       _cancelPendingWork();
+      if (_listener != null) {
+        _imageStream?.removeListener(_listener!);
+      }
+      _imageStream = null;
       _failed = false;
       _useFullResolutionFallback = false;
-      _retriedAfterStall = false;
+      _stallRetries = 0;
       _scheduleOrResolve(inBuildPhase: true);
     }
   }
@@ -235,23 +244,38 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   }
 
   void _resolve(ImageProvider provider, {required bool inBuildPhase}) {
-    final newStream = provider.resolve(createLocalImageConfiguration(context));
-    if (_imageStream?.key == newStream.key) {
-      _releaseDecodeSlot();
-      return;
-    }
-    if (_listener != null) {
-      _imageStream?.removeListener(_listener!);
-    }
-    _imageStream = newStream;
-    _startWatchdog(provider);
-    _isResolvingSync = inBuildPhase;
     try {
-      if (_listener != null) {
-        _imageStream!.addListener(_listener!);
+      final newStream = provider.resolve(createLocalImageConfiguration(context));
+      if (_imageStream?.key == newStream.key) {
+        if (_imageInfo != null || _failed) {
+          _releaseDecodeSlot();
+        }
+        return;
       }
-    } finally {
-      _isResolvingSync = false;
+      if (_listener != null) {
+        _imageStream?.removeListener(_listener!);
+      }
+      _imageStream = newStream;
+      _startWatchdog(provider);
+      _isResolvingSync = inBuildPhase;
+      try {
+        if (_listener != null) {
+          _imageStream!.addListener(_listener!);
+        }
+      } finally {
+        _isResolvingSync = false;
+      }
+    } catch (_) {
+      _releaseDecodeSlot();
+      if (mounted) {
+        if (inBuildPhase) {
+          _failed = true;
+        } else {
+          setState(() {
+            _failed = true;
+          });
+        }
+      }
     }
   }
 
@@ -268,18 +292,23 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
     if (_imageInfo != null || _failed) return;
     final timeout = isRemoteHttpSource(widget.path)
         ? const Duration(seconds: 6)
-        : const Duration(milliseconds: 1800);
+        : const Duration(milliseconds: 4500);
     _watchdogTimer = Timer(timeout, () {
       if (!mounted || _imageInfo != null || _failed) return;
+      if (_listener != null) {
+        _imageStream?.removeListener(_listener!);
+      }
+      _imageStream = null;
       _releaseDecodeSlot();
       _evictProviderSync(provider);
-      if (!_useFullResolutionFallback || !_retriedAfterStall) {
-        _retriedAfterStall = true;
-        if (mounted) {
-          setState(() {
-            _useFullResolutionFallback = true;
-          });
-        }
+      if (_stallRetries == 0) {
+        _stallRetries = 1;
+        _scheduleOrResolve(inBuildPhase: false);
+      } else if (_stallRetries == 1 && !isRemoteHttpSource(widget.path)) {
+        _stallRetries = 2;
+        setState(() {
+          _useFullResolutionFallback = true;
+        });
         _scheduleOrResolve(inBuildPhase: false);
       } else {
         setState(() {
@@ -299,9 +328,7 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
     final oldInfo = _imageInfo;
     _imageInfo = info;
     _failed = false;
-    if (!_builtWithoutImage &&
-        (synchronousCall || _isResolvingSync) &&
-        oldInfo == null) {
+    if (!_builtWithoutImage && _isResolvingSync && oldInfo == null) {
       // Синхронное попадание в ImageCache до первой отрисовки — не нужен лишний setState.
       return;
     }
@@ -315,6 +342,10 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
     _watchdogTimer?.cancel();
     _releaseDecodeSlot();
     if (!mounted) return;
+    if (_listener != null) {
+      _imageStream?.removeListener(_listener!);
+    }
+    _imageStream = null;
     _evictProviderSync(_buildProvider());
     final canRetryFullResolution =
         !_useFullResolutionFallback &&

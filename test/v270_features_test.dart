@@ -746,4 +746,74 @@ void main() {
       expect(container.read(libraryProvider).tracks[1].durationMs, 184000);
     });
   });
+
+  group('v2.8 ArtworkBox decode queue stability', () {
+    testWidgets(
+      'decodes 16 distinct local PNG covers across MediaQuery rebuilds',
+      (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync('pyure_v28_art_');
+        const pngBytes = <int>[
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+          0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+          0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+          0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41,
+          0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
+          0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99,
+          0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+          0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ];
+        try {
+          final paths = <String>[];
+          for (var i = 0; i < 16; i++) {
+            final f = File(
+              '${tempDir.path}${Platform.pathSeparator}track_$i.png',
+            )..writeAsBytesSync(pngBytes);
+            paths.add(f.path);
+          }
+
+          Widget buildGrid(double bottomPadding) {
+            return MediaQuery(
+              data: MediaQueryData(
+                size: const Size(800, 600),
+                padding: EdgeInsets.only(bottom: bottomPadding),
+              ),
+              child: MaterialApp(
+                theme: PyureTheme.dark(),
+                home: Scaffold(
+                  body: Wrap(
+                    children: [
+                      for (final path in paths)
+                        ArtworkBox(artworkPath: path, size: 46),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
+          await tester.pumpWidget(buildGrid(0));
+          // Trigger didChangeDependencies() mid-decode across all 16 items.
+          await tester.pumpWidget(buildGrid(24));
+          await tester.pumpWidget(buildGrid(0));
+
+          for (
+            var i = 0;
+            i < 40 && find.byType(RawImage).evaluate().length < 16;
+            i++
+          ) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await tester.pump();
+          }
+
+          expect(find.byType(RawImage), findsNWidgets(16));
+          expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+        } finally {
+          tempDir.deleteSync(recursive: true);
+        }
+      },
+    );
+  });
 }

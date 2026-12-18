@@ -97,18 +97,10 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - name: Build Android release APK
+      - name: Build Android APK release
         run: |
-          for attempt in 1 2 3; do
-            echo "Android build attempt $attempt/3..."
-            if flutter build apk --release --flavor standard --dart-define=APP_COMMIT_SHA=${{ github.sha }}; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep 10
-            fi
-          done
-          exit 1
+          flutter build apk --release --flavor standard --dart-define=APP_COMMIT_SHA=${{ github.sha }} || \
+            flutter build apk --release --flavor standard --dart-define=APP_COMMIT_SHA=${{ github.sha }}
 
       - name: Verify APK permissions, ABIs, and resources
         run: |
@@ -211,15 +203,11 @@ jobs:
       - name: Build Windows release
         shell: pwsh
         run: |
-          $code = 1
-          for ($attempt = 1; $attempt -le 3; $attempt++) {
-            Write-Host "Windows build attempt $attempt/3..."
+          flutter build windows --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) {
             flutter build windows --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
-            $code = $LASTEXITCODE
-            if ($code -eq 0) { exit 0 }
-            if ($attempt -lt 3) { Start-Sleep -Seconds 10 }
           }
-          exit $code
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify bundled MSVC runtime libraries
         shell: pwsh
@@ -295,16 +283,8 @@ jobs:
       - run: flutter pub get
       - name: Build Linux release
         run: |
-          for attempt in 1 2 3; do
-            echo "Linux build attempt $attempt/3..."
-            if flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep 10
-            fi
-          done
-          exit 1
+          flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }} || \
+            flutter build linux --release --dart-define=APP_COMMIT_SHA=${{ github.sha }}
 
       - name: Package Linux releases (.deb, .rpm, .pkg.tar.zst, .tar.gz)
         run: |
@@ -366,12 +346,14 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Fixed missing / `0:00` / `0:01` track durations on Android SAF, Windows, and Linux: added a pure-Dart duration parser (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `AAC`/`ADTS`, `WMA`/`ASF`, `WavPack`, `APE`, `DFF`), validated `Xing`/`Info`/`VBRI` headers, full-file SAF fallback, automatic repair of existing `0:00`/`0:01` tracks on startup and rescan, live self-healing on playback, and gapless transition duration sync.
             - Automatic grouping of single-track albums into a dedicated "Singles" ("Отдельное") album while preserving each track's own artist, cover art, and original metadata.
+            - Fixed missing / `0:00` / `0:01` track durations on Android SAF, Windows, and Linux: pure-Dart duration parser (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `AAC`/`ADTS`, `WMA`/`ASF`, `WavPack`, `APE`, `DFF`), validated `Xing`/`Info`/`VBRI` headers, full-file SAF fallback, automatic repair of existing tracks on startup and rescan, live self-healing on playback, and gapless transition sync.
+            - Fixed intermittent missing track cover icons in "Singles" ("Отдельное") and track lists (decode queue slot leak on `didChangeDependencies` and stall retry handling).
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Исправлена длительность `0:00` / `0:01` / `--:--` у треков на Android (SAF), Windows и Linux: добавлен встроенный парсер длительности (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `AAC`/`ADTS`, `WMA`/`ASF`, `WavPack`, `APE`, `DFF`), проверка заголовков `Xing`/`Info`/`VBRI`, полный дочит файла через SAF при подозрительной длительности, автоматическая починка уже сохранённых треков с `0:00`/`0:01` при запуске и обновлении библиотеки, автообновление при воспроизведении и синхронизация длительности при gapless-переходе.
-            - Альбомы, в которых только 1 трек, теперь автоматически собираются в общий альбом «Отдельное» (в английской локализации — `Singles`), при этом у каждого трека сохраняются свой исполнитель, обложка и название альбома.
+            - Альбомы, в которых только 1 трек, автоматически собираются в общий альбом «Отдельное» (в английской локализации — `Singles`), при этом у каждого трека сохраняются свой исполнитель, обложка и исходное название альбома.
+            - Исправлена длительность `0:00` / `0:01` / `--:--` у треков на Android (SAF), Windows и Linux: встроенный парсер длительности (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `AAC`/`ADTS`, `WMA`/`ASF`, `WavPack`, `APE`, `DFF`), проверка заголовков `Xing`/`Info`/`VBRI`, полный дочит файла через SAF при подозрительной длительности, автоматическая починка старых треков при запуске и обновлении библиотеки, автообновление при воспроизведении и синхронизация при gapless-переходе.
+            - Исправлено периодическое пропадание обложек у отдельных треков в «Отдельное» и списках (устранена утечка слотов очереди декодирования при `didChangeDependencies` и улучшен повтор при задержке загрузки).
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
