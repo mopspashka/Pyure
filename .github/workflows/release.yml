@@ -360,14 +360,14 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Fixed cold-start freeze on the splash screen / app icon: system media service (`AudioService` / `AudioSession` / MPRIS) now initializes asynchronously after the UI starts with strict timeouts and automatic retry.
-            - Pyure app icon cover art for "Singles" ("Отдельное") and singles-collection albums (e.g. `Artist - Singles` / `Нежеголь - Синглы`), while every track inside keeps its own cover art.
-            - Bug fixes and cleanup: fixed Android CUE start-offset playback, Back-button navigation inside "More → Add", live track duration refresh in playlists, safe M3U file picker error handling, and removed unused legacy online/radio code.
+            - Built-in 10-band Equalizer accessible from a dedicated mini-button right inside the track player, with custom band sliders, auto-preamp, and tailored presets (Standard, Ballads & Acoustic, Heavy Metal & Grindcore, Black / Raw Metal, Rock, Bass & Electronic, Vocal & Speech, Night).
+            - Maximum-quality artwork rendering everywhere, including a crisp 1024x1024 Pyure app icon cover for "Singles" ("Отдельное") and singles-collection albums while keeping individual track covers inside.
+            - Major bug-fix sweep: fixed stale track durations overwriting SQLite on switch, concurrent Android SAF cache race during gapless preload, preserving tracks of temporarily inaccessible folders, Sony `.dsf` duration byte offsets, Android CUE start-offset and backward-seek races, headphone unplug during loading, Slider and audio-device dropdown crashes, audio quality badge consistency, preserving position on notification swipe, `TracksTab` alphabetical sort (`Ё`/`#`), M3U8 export/import, Android foreground scan service & headset fix, Linux MPRIS position/seek, and updater hardening.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Исправлено периодическое зависание при холодном запуске на экране с иконкой приложения: системный медиа-сервис (`AudioService` / `AudioSession` / MPRIS) теперь запускается асинхронно после отрисовки интерфейса с таймаутами и автоматическим повтором.
-            - Для альбома «Отдельное» и сборников синглов (например `Нежеголь - Синглы`, `Singles`) обложкой альбома теперь выступает иконка приложения Pyure, а у каждого трека внутри сохраняется своя обложка.
-            - Исправления и очистка кода: починена начальная позиция воспроизведения CUE на Android, кнопка «Назад» в «Ещё → Добавить», живое обновление длительности треков в плейлистах, обработка ошибок выбора M3U-файлов и удалён неиспользуемый старый код онлайн-поиска/радио.
+            - Встроенный 10-полосный эквалайзер с отдельной мини-кнопкой прямо в плеере трека: ручная настройка всех полос с авто-преампом и готовые пресеты (Обычные треки, Баллады / Акустика, Тяжёлый метал / Грайндкор, Блэк / Сырой метал, Рок, Бас / Электроника, Вокал / Речь, Ночной режим).
+            - Максимальное качество обложек по всему приложению, включая чёткую иконку Pyure `1024×1024` для альбома «Отдельное» и сборников синглов (при сохранении своих обложек у каждого трека внутри).
+            - Масштабное исправление багов: устаревшая длительность больше не перезаписывает следующий трек в БД, устранена гонка кэша Android SAF при gapless-предзагрузке, треки временно недоступных папок больше не стираются, исправлены смещения длительности Sony `.dsf`, гонки старта и перемотки CUE на Android, пауза при отключении наушников во время загрузки, вылеты ползунка и списка аудиоустройств, отображение качества звука, сохранение позиции при смахивании уведомления, алфавитная сортировка (`Ё`/`#`), экспорт/импорт M3U8, Android-сервис сканирования и гарнитура, позиция/перемотка Linux MPRIS и проверки апдейтера.
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

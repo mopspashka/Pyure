@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../platform/portable_storage.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '2.9';
+const String kCurrentAppVersion = '3.0';
 
 /// SHA коммита сборки (передаётся из CI через `--dart-define=APP_COMMIT_SHA=...`)
 /// для обнаружения мелких обновлений (хотфиксов) внутри той же версии.
@@ -248,7 +248,10 @@ bool isReleaseUpdateAvailable(
   if (remoteVer.compareTo(localVer) == 0) {
     final remoteCommit = release.buildCommit?.trim().toLowerCase() ?? '';
     final localCommit = currentBuildCommit.trim().toLowerCase();
-    if (remoteCommit.isNotEmpty && remoteCommit != localCommit) {
+    if (remoteCommit.isNotEmpty &&
+        localCommit.isNotEmpty &&
+        !remoteCommit.startsWith(localCommit) &&
+        !localCommit.startsWith(remoteCommit)) {
       return true;
     }
   }
@@ -678,11 +681,21 @@ class AppUpdaterService {
   Future<void> openExternalTarget(String target) async {
     if (kIsWeb) return;
     if (Platform.isWindows) {
-      await Process.start(
-        'cmd',
-        <String>['/c', 'start', '', target],
-        mode: ProcessStartMode.detached,
-      );
+      final isHttp =
+          target.startsWith('http://') || target.startsWith('https://');
+      if (isHttp) {
+        await Process.start(
+          'rundll32.exe',
+          <String>['url.dll,FileProtocolHandler', target],
+          mode: ProcessStartMode.detached,
+        );
+      } else {
+        await Process.start(
+          'explorer.exe',
+          <String>[target],
+          mode: ProcessStartMode.detached,
+        );
+      }
     } else if (Platform.isLinux) {
       await Process.start(
         'xdg-open',

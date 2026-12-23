@@ -203,8 +203,12 @@ abstract final class M3uCodec {
         continue;
       }
 
+      final cleanLocation = entry.location.replaceFirst(
+        RegExp(r'#cue=\d+$'),
+        '',
+      );
       if (!isRemoteHttpSource(entry.location)) {
-        final base = p.basename(entry.location.replaceAll('\\', '/')).toLowerCase();
+        final base = p.basename(cleanLocation.replaceAll('\\', '/')).toLowerCase();
         final matches = byBasenameLower[base];
         if (matches != null && matches.isNotEmpty) {
           if (entry.cueStartMs != null) {
@@ -224,7 +228,7 @@ abstract final class M3uCodec {
       }
 
       if (isRemoteHttpSource(entry.location) ||
-          isSupportedAudioFileName(entry.location)) {
+          isSupportedAudioFileName(cleanLocation)) {
         final fallbackTitle = entry.title?.isNotEmpty == true
             ? entry.title!
             : p.basenameWithoutExtension(entry.location);

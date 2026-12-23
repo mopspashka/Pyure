@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/player/domain/equalizer_models.dart';
 import '../models/album_sort_order.dart';
 import '../models/track_sort_order.dart';
 import '../platform/music_source.dart';
@@ -68,6 +69,8 @@ class AppPreferences {
   static const _kReplayGainMode = 'replay_gain_mode';
   static const _kAudioDeviceId = 'audio_device_id';
   static const _kDurationRepairVersion = 'duration_repair_version';
+  static const _kEqualizerPreset = 'equalizer_preset';
+  static const _kEqualizerCustomBands = 'equalizer_custom_bands';
 
   List<MusicFolderRef> getSelectedFolders() {
     final raw = _store.getString(_kSelectedFoldersJson);
@@ -328,5 +331,30 @@ class AppPreferences {
 
   Future<void> setDurationRepairVersion(int version) async {
     await _store.setInt(_kDurationRepairVersion, version);
+  }
+
+  EqualizerSettings getEqualizerSettings() {
+    final preset = EqualizerPreset.fromName(_store.getString(_kEqualizerPreset));
+    final rawBands = _store.getString(_kEqualizerCustomBands);
+    var customBands = EqualizerSettings.flatBands;
+    if (rawBands != null && rawBands.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawBands);
+        if (decoded is List) {
+          customBands = EqualizerSettings.normalizeBands(
+            decoded.whereType<num>(),
+          );
+        }
+      } catch (_) {}
+    }
+    return EqualizerSettings(preset: preset, customBandsDb: customBands);
+  }
+
+  Future<void> setEqualizerSettings(EqualizerSettings settings) async {
+    await _store.setString(_kEqualizerPreset, settings.preset.name);
+    await _store.setString(
+      _kEqualizerCustomBands,
+      jsonEncode(settings.customBandsDb),
+    );
   }
 }

@@ -30,6 +30,7 @@ import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/presentation/folders_tab.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
+import 'package:pyure/features/player/domain/equalizer_models.dart';
 import 'package:pyure/features/player/domain/playback_models.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
@@ -858,6 +859,7 @@ class _FakeAppDatabase implements AppDatabase {
     required Set<String> folderUris,
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
+    Set<String>? keepFolderUris,
   }) async {}
 
   @override
@@ -1122,6 +1124,9 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   Future<void> setReplayGainMode(ReplayGainMode mode) async {
     lastReplayGainMode = mode;
   }
+
+  @override
+  Future<void> setEqualizer(EqualizerSettings settings) async {}
 
   @override
   Future<void> setAudioDevice(String deviceId) async {

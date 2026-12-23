@@ -18,6 +18,7 @@ import 'package:pyure/core/models/track_sort_order.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
 import 'package:pyure/core/utils/audio_formats.dart';
+import 'package:pyure/core/utils/cue_parser.dart';
 import 'package:pyure/features/library/data/library_scanner_service.dart';
 import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/album_detail_screen.dart';
@@ -25,7 +26,9 @@ import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
+import 'package:pyure/features/player/domain/equalizer_models.dart';
 import 'package:pyure/features/player/domain/playback_models.dart';
+import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
 
 class _TestAppDatabase implements AppDatabase {
@@ -45,6 +48,7 @@ class _TestAppDatabase implements AppDatabase {
     required Set<String> folderUris,
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
+    Set<String>? keepFolderUris,
   }) async {}
 
   @override
@@ -182,6 +186,7 @@ class _TestPlaybackBackend implements AudioPlaybackBackend {
   final _audioDevices = StreamController<List<AudioOutputDevice>>.broadcast();
 
   Duration _currentDuration = Duration.zero;
+  EqualizerSettings? lastEqualizer;
 
   @override
   Stream<bool> get playingStream => _playing.stream;
@@ -248,6 +253,11 @@ class _TestPlaybackBackend implements AudioPlaybackBackend {
 
   @override
   Future<void> setReplayGainMode(ReplayGainMode mode) async {}
+
+  @override
+  Future<void> setEqualizer(EqualizerSettings settings) async {
+    lastEqualizer = settings;
+  }
 
   @override
   Future<void> setAudioDevice(String deviceId) async {}
@@ -955,6 +965,187 @@ void main() {
 
       await bridge.dispose();
       expect(recording.disposed, isTrue);
+    });
+  });
+
+  group('v3.0 Equalizer, max-quality artwork & bugfixes', () {
+    test('builds lavfi filter strings for presets and custom bands with auto-preamp', () {
+      expect(EqualizerSettings.flat.isActive, isFalse);
+      expect(EqualizerSettings.flat.toMpvAudioFilter(), '');
+
+      const ballads = EqualizerSettings(
+        preset: EqualizerPreset.ballads,
+        customBandsDb: EqualizerSettings.flatBands,
+      );
+      expect(ballads.isActive, isTrue);
+      final balladsFilter = ballads.toMpvAudioFilter();
+      expect(balladsFilter, startsWith('lavfi=['));
+      expect(balladsFilter, contains('volume=-2.3dB'));
+      expect(balladsFilter, contains('equalizer=f=1000:t=q:w=1.41:g=3.0'));
+
+      const metal = EqualizerSettings(
+        preset: EqualizerPreset.heavyMetal,
+        customBandsDb: EqualizerSettings.flatBands,
+      );
+      expect(metal.toMpvAudioFilter(), contains('volume=-3.0dB'));
+      expect(metal.toMpvAudioFilter(), contains('equalizer=f=500:t=q:w=1.41:g=-3.5'));
+      expect(metal.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=4.0'));
+
+      const rawBlack = EqualizerSettings(
+        preset: EqualizerPreset.rawBlackMetal,
+        customBandsDb: EqualizerSettings.flatBands,
+      );
+      expect(rawBlack.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=-2.5'));
+    });
+
+    test('persists EqualizerSettings and forwards updates through PlayerNotifier', () async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      final appPrefs = AppPreferences(prefs);
+      final db = _TestAppDatabase(const []);
+      final backend = _TestPlaybackBackend();
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(appPrefs),
+          appDatabaseProvider.overrideWithValue(db),
+          musicStorageSourceProvider.overrideWithValue(
+            _TestMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(NoopSystemMediaBridge()),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await backend.dispose();
+      });
+
+      final playerSub = container.listen(playerProvider, (_, _) {});
+      addTearDown(playerSub.close);
+      final notifier = container.read(playerProvider.notifier);
+
+      await notifier.setEqualizerPreset(EqualizerPreset.heavyMetal);
+      expect(container.read(playerProvider).equalizer.preset, EqualizerPreset.heavyMetal);
+      expect(backend.lastEqualizer?.preset, EqualizerPreset.heavyMetal);
+      expect(appPrefs.getEqualizerSettings().preset, EqualizerPreset.heavyMetal);
+
+      await notifier.setEqualizerBand(0, 6.5);
+      expect(container.read(playerProvider).equalizer.preset, EqualizerPreset.custom);
+      expect(container.read(playerProvider).equalizer.customBandsDb.first, 6.5);
+      expect(appPrefs.getEqualizerSettings().preset, EqualizerPreset.custom);
+      expect(appPrefs.getEqualizerSettings().customBandsDb.first, 6.5);
+
+      await notifier.resetEqualizer();
+      expect(container.read(playerProvider).equalizer.isActive, isFalse);
+      expect(backend.lastEqualizer?.isActive, isFalse);
+    });
+
+    testWidgets('NowPlayingSheet renders mini Equalizer button and opens preset sheet', (tester) async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      const track = Track(
+        id: 1,
+        title: 'Test Song',
+        artist: 'Artist',
+        album: 'Album',
+        albumKey: 'album:album',
+        sourceUri: 'sample://1.flac',
+        folderUri: 'sample://root',
+        parentFolderName: 'Album',
+        durationMs: 200000,
+        addedAtEpochMs: 1000,
+        fileSizeBytes: 5000000,
+        lastModifiedMs: 1000,
+      );
+      final db = _TestAppDatabase([track]);
+      final backend = _TestPlaybackBackend();
+      addTearDown(backend.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+            appDatabaseProvider.overrideWithValue(db),
+            musicStorageSourceProvider.overrideWithValue(
+              _TestMusicStorageSource(),
+            ),
+            audioPlaybackBackendProvider.overrideWithValue(backend),
+            systemMediaBridgeProvider.overrideWithValue(NoopSystemMediaBridge()),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            supportedLocales: const [Locale('ru'), Locale('en'), Locale('nb')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: PyureTheme.dark(),
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  Future.microtask(() async {
+                    if (!ref.read(playerProvider).hasTrack) {
+                      await ref.read(playerProvider.notifier).playQueue([track]);
+                    }
+                  });
+                  return const NowPlayingSheet();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Эквалайзер'), findsOneWidget);
+      await tester.tap(find.byTooltip('Эквалайзер'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Баллады / Акустика'), findsOneWidget);
+      expect(find.text('Тяжёлый метал / Грайндкор'), findsOneWidget);
+      expect(find.text('Блэк / Сырой метал'), findsOneWidget);
+      expect(find.text('Обычные треки'), findsOneWidget);
+
+      await tester.tap(find.text('Баллады / Акустика'));
+      await tester.pumpAndSettle();
+      expect(backend.lastEqualizer?.preset, EqualizerPreset.ballads);
+    });
+
+    test('reads Sony DSF duration from correct fmt offsets (56 and 64)', () {
+      final dir = Directory.systemTemp.createTempSync('pyure_dsf_test_');
+      try {
+        final dsf = Uint8List(92);
+        _writeAscii(dsf, 0, 'DSD ');
+        _writeUint64LE(dsf, 4, 28);
+        _writeUint64LE(dsf, 12, 92);
+        _writeUint64LE(dsf, 20, 0);
+        _writeAscii(dsf, 28, 'fmt ');
+        _writeUint64LE(dsf, 36, 52);
+        _writeUint32LE(dsf, 44, 1); // format version
+        _writeUint32LE(dsf, 48, 0); // format id
+        _writeUint32LE(dsf, 52, 2); // channel_num (stereo)
+        _writeUint32LE(dsf, 56, 2822400); // DSD64 sample rate
+        _writeUint32LE(dsf, 60, 1); // bits_per_sample
+        _writeUint64LE(dsf, 64, 28224000); // 10 seconds
+        final file = File('${dir.path}${Platform.pathSeparator}track.dsf')
+          ..writeAsBytesSync(dsf);
+        expect(readDsfMetadataSync(file)?.durationMs, 10000);
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    });
+
+    test('CueSheetParser strips Windows backslashes and ArtworkBox uses high-res cacheWidth', () {
+      final cue = CueSheetParser.parse('''
+TITLE "Demo"
+PERFORMER "Band"
+FILE "Subdir\\CDImage.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Intro"
+    INDEX 01 00:00:00
+''');
+      expect(cue?.tracks.first.audioFileName, 'CDImage.flac');
+      expect(ArtworkBox.resolveCacheWidth(46), 256);
+      expect(ArtworkBox.resolveCacheWidth(null), 512);
+      expect(ArtworkBox.resolveCacheWidth(220), 660);
+      expect(ArtworkBox.resolveCacheWidth(400), 1024);
     });
   });
 }

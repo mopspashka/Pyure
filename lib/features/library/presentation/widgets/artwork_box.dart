@@ -65,15 +65,15 @@ class ArtworkBox extends StatelessWidget {
 
   /// Целевой размер декодирования в физических пикселях.
   ///
-  /// Сетка альбомов (`size == null`) использует `256`, а крупная обложка
-  /// внутри альбома/плеера (`size >= 180`) — `360..512`, чтобы они не
-  /// разделяли один ключ кэша и не переполняли память при 400+ альбомах.
+  /// Сетка альбомов (`size == null`) использует `512`, а крупная обложка
+  /// внутри альбома/плеера (`size > 64`) — `640..1024`, чтобы обложки
+  /// оставались максимально резкими на HiDPI/3x-экранах.
   static int resolveCacheWidth(double? size) {
     if (size != null && size.isFinite) {
-      if (size <= 64) return 128;
-      return (size * 2).round().clamp(360, 512);
+      if (size <= 64) return 256;
+      return (size * 3).round().clamp(640, 1024);
     }
-    return 256;
+    return 512;
   }
 
   @override
@@ -84,7 +84,8 @@ class ArtworkBox extends StatelessWidget {
     final Widget content;
     final path = artworkPath;
     if (path != null && path.isNotEmpty) {
-      final cachePx = resolveCacheWidth(size);
+      final isAsset = isAssetArtworkPath(path);
+      final cachePx = isAsset ? 0 : resolveCacheWidth(size);
       content = _DirectFileArtwork(
         key: ValueKey<String>('$path@$cachePx'),
         path: path,
@@ -186,15 +187,16 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   }
 
   ImageProvider _buildProvider() {
+    final isAsset = isAssetArtworkPath(widget.path);
     final ImageProvider base;
-    if (isAssetArtworkPath(widget.path)) {
+    if (isAsset) {
       base = AssetImage(assetArtworkPath(widget.path));
     } else if (isRemoteHttpSource(widget.path)) {
       base = NetworkImage(widget.path);
     } else {
       base = FileImage(File(widget.path));
     }
-    if (_useFullResolutionFallback) {
+    if (_useFullResolutionFallback || isAsset || widget.cacheWidth <= 0) {
       return base;
     }
     return ResizeImage(base, width: widget.cacheWidth);
@@ -423,7 +425,11 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
       image: info.image,
       scale: info.scale,
       fit: BoxFit.cover,
-      filterQuality: FilterQuality.low,
+      filterQuality: (isAssetArtworkPath(widget.path) ||
+              widget.cacheWidth >= 512 ||
+              widget.cacheWidth <= 0)
+          ? FilterQuality.high
+          : FilterQuality.medium,
     );
   }
 }

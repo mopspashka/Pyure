@@ -59,22 +59,20 @@ object MediaSessionHeadsetFix {
         override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
             if (mediaButtonEvent != null) {
                 val event = extractKeyEvent(mediaButtonEvent)
-                if (event != null && event.action == KeyEvent.ACTION_DOWN) {
-                    when (event.keyCode) {
-                        KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                            delegate.onPause()
-                            return true
+                if (event != null) {
+                    val isExplicitTransport =
+                        event.keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
+                        event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
+                        event.keyCode == KeyEvent.KEYCODE_MEDIA_STOP
+                    if (isExplicitTransport) {
+                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                            when (event.keyCode) {
+                                KeyEvent.KEYCODE_MEDIA_PAUSE -> delegate.onPause()
+                                KeyEvent.KEYCODE_MEDIA_PLAY -> delegate.onPlay()
+                                KeyEvent.KEYCODE_MEDIA_STOP -> delegate.onStop()
+                            }
                         }
-
-                        KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                            delegate.onPlay()
-                            return true
-                        }
-
-                        KeyEvent.KEYCODE_MEDIA_STOP -> {
-                            delegate.onStop()
-                            return true
-                        }
+                        return true
                     }
                 }
             }

@@ -107,6 +107,7 @@ class LibraryScannerService {
     required void Function(ScanProgress progress) onProgress,
     bool skipIfUnchanged = false,
     bool repairMissingDurations = false,
+    Set<String>? keepFolderUris,
   }) async {
     onProgress(
       const ScanProgress(totalFound: 0, processed: 0, currentFileName: ''),
@@ -462,6 +463,7 @@ class LibraryScannerService {
       folderUris: <String>{for (final f in folders) f.uri},
       updatedOrNewTracks: updatedOrNewTracks,
       activeSourceUris: activeSourceUris,
+      keepFolderUris: keepFolderUris,
     );
     return true;
   }
@@ -505,11 +507,24 @@ class LibraryScannerService {
       final entry = item.entry;
       final existing = existingByBase[entry.sourceUri];
       if (existing == null) return true;
-      if (existing.sizeBytes != entry.sizeBytes ||
-          existing.lastModifiedMs != entry.modifiedMs) {
+      if (existing.sizeBytes != entry.sizeBytes) {
         return true;
       }
       if (existing.hasCue && entry.siblingCueFiles.isEmpty) {
+        return true;
+      }
+      if (!existing.hasCue && entry.siblingCueFiles.isNotEmpty) {
+        return true;
+      }
+      var expectedModMs = entry.modifiedMs;
+      if (existing.hasCue) {
+        for (final cue in entry.siblingCueFiles) {
+          if (cue.modifiedMs > expectedModMs) {
+            expectedModMs = cue.modifiedMs;
+          }
+        }
+      }
+      if (existing.lastModifiedMs != expectedModMs) {
         return true;
       }
       if (repairMissingDurations && existing.needsDurationRepair) {

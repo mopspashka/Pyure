@@ -109,10 +109,13 @@ DsfMetadataResult? readDsfMetadataSync(File file) {
 
     final bd = ByteData.sublistView(hdr);
     final metadataOffset = bd.getUint64(20, Endian.little);
-    final sampleRate = bd.getUint32(52, Endian.little);
-    final sampleCount = bd.getUint64(60, Endian.little);
+    // Sony DSF "fmt " chunk starts at byte 28:
+    // 52: channel_num (4B), 56: sampling_frequency (4B),
+    // 60: bits_per_sample (4B), 64: sample_count (8B).
+    final sampleRate = bd.getUint32(56, Endian.little);
+    final sampleCount = bd.getUint64(64, Endian.little);
     final durationMs = sampleRate > 0
-        ? ((sampleCount * 1000) ~/ sampleRate)
+        ? ((sampleCount / sampleRate) * 1000.0).round()
         : 0;
 
     String? title;

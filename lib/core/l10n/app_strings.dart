@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/library/data/metadata_fallback_resolver.dart';
 import '../../features/library/presentation/library_provider.dart';
 import '../../features/navigation/presentation/navigation_provider.dart';
+import '../../features/player/domain/equalizer_models.dart';
 import '../models/album.dart';
 import '../models/album_sort_order.dart';
 import '../models/audio_output_device.dart';
@@ -758,5 +759,86 @@ class AppStrings {
       'Downloaded $received of $total ($pct%)',
       'Lastet ned $received av $total ($pct%)',
     );
+  }
+
+  String get equalizer => _pick('Эквалайзер', 'Equalizer', 'Equalizer');
+  String get equalizerReset => _pick('Сбросить', 'Reset', 'Tilbakestill');
+  String equalizerPresetLabel(EqualizerPreset preset) {
+    return switch (preset) {
+      EqualizerPreset.off => _pick('Выкл', 'Off', 'Av'),
+      EqualizerPreset.standard =>
+        _pick('Обычные треки', 'Standard', 'Vanlig'),
+      EqualizerPreset.ballads =>
+        _pick('Баллады / Акустика', 'Ballads & Acoustic', 'Ballader & akustisk'),
+      EqualizerPreset.heavyMetal => _pick(
+        'Тяжёлый метал / Грайндкор',
+        'Heavy Metal & Grindcore',
+        'Tungmetall & grindcore',
+      ),
+      EqualizerPreset.rawBlackMetal =>
+        _pick('Блэк / Сырой метал', 'Black / Raw Metal', 'Svart / rå metall'),
+      EqualizerPreset.rock => _pick('Рок', 'Rock', 'Rock'),
+      EqualizerPreset.bassBoost =>
+        _pick('Бас / Электроника', 'Bass & Electronic', 'Bass & elektronisk'),
+      EqualizerPreset.vocal =>
+        _pick('Вокал / Речь', 'Vocal & Speech', 'Vokal & tale'),
+      EqualizerPreset.night => _pick('Ночной режим', 'Night', 'Natt'),
+      EqualizerPreset.custom => _pick('Свой', 'Custom', 'Egendefinert'),
+    };
+  }
+
+  String equalizerPresetDescription(EqualizerPreset preset) {
+    return switch (preset) {
+      EqualizerPreset.off => _pick(
+        'Чистый исходный звук без обработки',
+        'Flat response with no processing',
+        'Flat gjengivelse uten behandling',
+      ),
+      EqualizerPreset.standard => _pick(
+        'Лёгкий подъём низа и верха для повседневных треков',
+        'Subtle bass and treble lift for everyday listening',
+        'Lett løft i bass og diskant for vanlig lytting',
+      ),
+      EqualizerPreset.ballads => _pick(
+        'Тёплый живой вокал и акустическая гитара без лишнего гула',
+        'Warm live vocals and acoustic guitar without boominess',
+        'Varm vokal og akustisk gitar uten rumling',
+      ),
+      EqualizerPreset.heavyMetal => _pick(
+        'Панчевый бас, чистая середина без каши и злая атака гитар',
+        'Punchy low end, scooped mud, and sharp guitar attack',
+        'Kontant bass, ryddig mellomtone og skarp gitarpunch',
+      ),
+      EqualizerPreset.rawBlackMetal => _pick(
+        'Плотнее низ и тело гитар, мягче резкий песок на высоких',
+        'Fuller bass and guitar body while taming harsh treble hiss',
+        'Fyldigere bass og gitarer med mykere skarp diskant',
+      ),
+      EqualizerPreset.rock => _pick(
+        'Плотный ритм, читаемые гитары и естественный вокал',
+        'Solid rhythm, crisp guitars, and natural vocals',
+        'Solid rytme, klare gitarer og naturlig vokal',
+      ),
+      EqualizerPreset.bassBoost => _pick(
+        'Глубокий саб-бас и акцентированный верх для бита',
+        'Deep sub-bass and crisp highs for electronic beats',
+        'Dyp sub-bass og klar diskant for elektronisk musikk',
+      ),
+      EqualizerPreset.vocal => _pick(
+        'Выделяет разборчивость голоса, убирая лишний гул',
+        'Boosts voice clarity while reducing low-end rumble',
+        'Fremhever stemmeklarhet og demper rumling',
+      ),
+      EqualizerPreset.night => _pick(
+        'Мягче бас и резкие верха для тихого прослушивания ночью',
+        'Softer bass and highs for comfortable late-night listening',
+        'Mykere bass og diskant for rolig lytting om kvelden',
+      ),
+      EqualizerPreset.custom => _pick(
+        'Ручная настройка всех 10 частотных полос',
+        'Manual tuning of all 10 frequency bands',
+        'Manuell justering av alle 10 frekvensbånd',
+      ),
+    };
   }
 }

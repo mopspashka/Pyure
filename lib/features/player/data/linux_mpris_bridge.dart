@@ -94,9 +94,18 @@ class _PyureMprisObject extends DBusObject {
 
   String _playbackStatus = 'Stopped';
   Duration _position = Duration.zero;
+  DateTime _positionUpdatedAt = DateTime.now();
   Map<String, DBusValue> _metadata = const {};
   String? _lastTrackKey;
   Duration? _lastTrackDuration;
+
+  int _currentPositionUs() {
+    var us = _position.inMicroseconds;
+    if (_playbackStatus == 'Playing') {
+      us += DateTime.now().difference(_positionUpdatedAt).inMicroseconds;
+    }
+    return us < 0 ? 0 : us;
+  }
 
   Future<void> updateMetadata(Track? track, Duration duration) async {
     if (track == null) {
@@ -144,15 +153,26 @@ class _PyureMprisObject extends DBusObject {
     required bool isPlaying,
     required Duration position,
   }) async {
-    _position = position;
+    final prevUs = _currentPositionUs();
     final nextStatus = !hasTrack
         ? 'Stopped'
         : (isPlaying ? 'Playing' : 'Paused');
+    final seeked =
+        hasTrack && (prevUs - position.inMicroseconds).abs() > 2000000;
+    _position = position;
+    _positionUpdatedAt = DateTime.now();
     if (nextStatus != _playbackStatus) {
       _playbackStatus = nextStatus;
       await _emitPlayerPropertiesChanged({
         'PlaybackStatus': DBusString(_playbackStatus),
       });
+    }
+    if (seeked) {
+      await emitSignal(
+        _playerInterface,
+        'Seeked',
+        [DBusInt64(position.inMicroseconds)],
+      );
     }
   }
 
@@ -205,9 +225,9 @@ class _PyureMprisObject extends DBusObject {
         ],
         properties: [
           DBusIntrospectProperty('PlaybackStatus', DBusSignature('s'), access: DBusPropertyAccess.read),
-          DBusIntrospectProperty('Rate', DBusSignature('d'), access: DBusPropertyAccess.readwrite),
+          DBusIntrospectProperty('Rate', DBusSignature('d'), access: DBusPropertyAccess.read),
           DBusIntrospectProperty('Metadata', DBusSignature('a{sv}'), access: DBusPropertyAccess.read),
-          DBusIntrospectProperty('Volume', DBusSignature('d'), access: DBusPropertyAccess.readwrite),
+          DBusIntrospectProperty('Volume', DBusSignature('d'), access: DBusPropertyAccess.read),
           DBusIntrospectProperty('Position', DBusSignature('x'), access: DBusPropertyAccess.read),
           DBusIntrospectProperty('MinimumRate', DBusSignature('d'), access: DBusPropertyAccess.read),
           DBusIntrospectProperty('MaximumRate', DBusSignature('d'), access: DBusPropertyAccess.read),
@@ -257,7 +277,7 @@ class _PyureMprisObject extends DBusObject {
         case 'Seek':
           if (cb != null && methodCall.values.isNotEmpty) {
             final offsetUs = methodCall.values.first.asInt64();
-            final targetUs = (_position.inMicroseconds + offsetUs).clamp(
+            final targetUs = (_currentPositionUs() + offsetUs).clamp(
               0,
               1 << 62,
             );
@@ -317,7 +337,7 @@ class _PyureMprisObject extends DBusObject {
         'Rate': const DBusDouble(1.0),
         'Metadata': _buildMetadataDict(),
         'Volume': const DBusDouble(1.0),
-        'Position': DBusInt64(_position.inMicroseconds),
+        'Position': DBusInt64(_currentPositionUs()),
         'MinimumRate': const DBusDouble(1.0),
         'MaximumRate': const DBusDouble(1.0),
         'CanGoNext': const DBusBoolean(true),

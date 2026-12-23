@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../../../core/models/audio_output_device.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
+import '../domain/equalizer_models.dart';
 import '../domain/playback_models.dart';
 
 /// Абстракция над аудиодвижком (упрощает тестирование без нативного libmpv).
@@ -35,6 +36,7 @@ abstract interface class AudioPlaybackBackend {
   Future<void> seek(Duration position);
   Future<void> setVolume(double volumeZeroToOne);
   Future<void> setReplayGainMode(ReplayGainMode mode);
+  Future<void> setEqualizer(EqualizerSettings settings);
   Future<void> setAudioDevice(String deviceId);
   Future<void> dispose();
 }
@@ -85,6 +87,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
   String? _queuedNextSource;
   bool _expectingGaplessAdvance = false;
   ReplayGainMode _replayGainMode = ReplayGainMode.album;
+  EqualizerSettings _equalizer = EqualizerSettings.flat;
   List<AudioOutputDevice> _currentAudioDevices = const [AudioOutputDevice.auto];
 
   void _emitPlaying(bool playing) {
@@ -98,6 +101,31 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     if (_audioQualityController.isClosed || next == _latestQuality) return;
     _latestQuality = next;
     _audioQualityController.add(next);
+  }
+
+  void _snapshotCurrentQuality() {
+    String? codec;
+    for (final t in _player.state.tracks.audio) {
+      if (t.codec != null && t.codec!.trim().isNotEmpty) {
+        codec = t.codec!.trim();
+        break;
+      }
+    }
+    final sr = _player.state.audioParams.sampleRate;
+    final bitDepth = _parseBitDepth(_player.state.audioParams.format);
+    final rawBitrate = _player.state.audioBitrate;
+    final bps = (rawBitrate != null && rawBitrate > 0)
+        ? rawBitrate.round()
+        : null;
+    final next = AudioQualityInfo(
+      codec: codec,
+      sampleRateHz: (sr != null && sr > 0) ? sr : null,
+      bitDepth: bitDepth,
+      bitrateBps: bps,
+    );
+    if (!next.isEmpty) {
+      _emitQuality(next);
+    }
   }
 
   void _onAudioParamsChanged(AudioParams params) {
@@ -178,6 +206,8 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
     final advancedSource = _queuedNextSource!;
     _queuedNextSource = null;
     _expectingGaplessAdvance = false;
+    _latestQuality = const AudioQualityInfo();
+    _snapshotCurrentQuality();
 
     if (!_gaplessController.isClosed) {
       _gaplessController.add(advancedSource);
@@ -210,6 +240,9 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
         await platform.setProperty('gapless-audio', 'yes');
         await platform.setProperty('replaygain', _replayGainMode.mpvValue);
         await platform.setProperty('replaygain-clip', 'no');
+        if (_equalizer.isActive) {
+          await platform.setProperty('af', _equalizer.toMpvAudioFilter());
+        }
 
         if (Platform.isAndroid) {
           // Держим один и тот же AudioTrack открытым с фиксированными параметрами
@@ -309,6 +342,8 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
           platform.current = [media];
           platform.state = platform.state.copyWith(
             playlist: Playlist([media], index: 0),
+            duration: Duration.zero,
+            position: Duration.zero,
           );
           platform.isPlayingStateChangeAllowed = play;
           await platform.setProperty(
@@ -318,15 +353,13 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
                 : 'none',
           );
           await platform.command(['loadfile', media.uri, 'replace']);
-          if (validStart != null) {
-            await platform.setProperty('start', 'none');
-          }
           await platform.setProperty('pause', play ? 'no' : 'yes');
           platform.state = platform.state.copyWith(
             playing: play,
             completed: false,
           );
           _emitPlaying(play);
+          _snapshotCurrentQuality();
           return;
         }
       }
@@ -334,6 +367,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       _hasOpenedInitialMedia = true;
       await _player.open(Media(source, start: validStart), play: play);
       _emitPlaying(play);
+      _snapshotCurrentQuality();
     });
   }
 
@@ -364,6 +398,14 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       final validStart = (initialSeek != null && initialSeek > Duration.zero)
           ? initialSeek
           : null;
+      if (Platform.isAndroid) {
+        final platform = _player.platform;
+        if (platform is NativePlayer) {
+          try {
+            await platform.setProperty('start', 'none');
+          } catch (_) {}
+        }
+      }
       final media = Media(nextSource, start: validStart);
       _queuedNextSource = nextSource;
       _expectingGaplessAdvance = true;
@@ -411,6 +453,18 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       if (platform is NativePlayer) {
         await platform.setProperty('replaygain', mode.mpvValue);
         await platform.setProperty('replaygain-clip', 'no');
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setEqualizer(EqualizerSettings settings) async {
+    _equalizer = settings;
+    await _ensurePipelineConfigured();
+    try {
+      final platform = _player.platform;
+      if (platform is NativePlayer) {
+        await platform.setProperty('af', settings.toMpvAudioFilter());
       }
     } catch (_) {}
   }

@@ -99,11 +99,11 @@ abstract final class CueSheetParser {
       if (upper.startsWith('FILE ')) {
         final qMatch = _fileQuotedRe.firstMatch(line);
         if (qMatch != null) {
-          currentFile = p.basename(qMatch.group(1)!.trim());
+          currentFile = _crossPlatformBasename(qMatch.group(1)!);
         } else {
           final uMatch = _fileUnquotedRe.firstMatch(line);
           if (uMatch != null) {
-            currentFile = p.basename(uMatch.group(1)!.trim());
+            currentFile = _crossPlatformBasename(uMatch.group(1)!);
           }
         }
         continue;
@@ -222,6 +222,11 @@ abstract final class CueSheetParser {
     return (minutes * 60 + seconds) * 1000 + ((frames * 1000) / 75.0).round();
   }
 
+  static String _crossPlatformBasename(String raw) {
+    final normalized = raw.trim().replaceAll('\\', '/');
+    return normalized.split('/').last.trim();
+  }
+
   /// Сопоставляет `FILE "..."` из `.cue` с реальным аудиофайлом в той же папке
   /// (сначала точное имя без учёта регистра, затем совпадающий basename при пережатии WAV->FLAC/APE).
   static T? matchAudioEntry<T>(
@@ -229,7 +234,7 @@ abstract final class CueSheetParser {
     List<T> candidates,
     String Function(T entry) fileNameOf,
   ) {
-    final targetLower = p.basename(cueFileName).trim().toLowerCase();
+    final targetLower = _crossPlatformBasename(cueFileName).toLowerCase();
     if (targetLower.isEmpty) return null;
 
     for (final c in candidates) {

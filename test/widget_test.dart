@@ -30,6 +30,7 @@ import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
+import 'package:pyure/features/player/domain/equalizer_models.dart';
 import 'package:pyure/features/player/domain/playback_models.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
@@ -56,6 +57,7 @@ class _FakeAppDatabase implements AppDatabase {
     required Set<String> folderUris,
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
+    Set<String>? keepFolderUris,
   }) async {}
 
   @override
@@ -382,6 +384,9 @@ class _FakePlaybackBackend implements AudioPlaybackBackend {
   Future<void> setReplayGainMode(ReplayGainMode mode) async {
     lastReplayGainMode = mode;
   }
+
+  @override
+  Future<void> setEqualizer(EqualizerSettings settings) async {}
 
   @override
   Future<void> setAudioDevice(String deviceId) async {
@@ -1125,7 +1130,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.9.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.0.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);

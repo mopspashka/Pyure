@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/models/audio_output_device.dart';
 import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
+import 'equalizer_models.dart';
 
 /// Технические параметры аудиопотока текущего трека (формат, частота, битность, битрейт).
 @immutable
@@ -199,6 +200,7 @@ class PlayerState {
     this.volume = 0.85,
     this.repeatMode = PlaybackRepeatMode.off,
     this.replayGainMode = ReplayGainMode.album,
+    this.equalizer = EqualizerSettings.flat,
     this.audioDevices = const [AudioOutputDevice.auto],
     this.selectedAudioDeviceId = 'auto',
     this.sleepTimerEndsAt,
@@ -217,6 +219,7 @@ class PlayerState {
   final double volume;
   final PlaybackRepeatMode repeatMode;
   final ReplayGainMode replayGainMode;
+  final EqualizerSettings equalizer;
   final List<AudioOutputDevice> audioDevices;
   final String selectedAudioDeviceId;
   final DateTime? sleepTimerEndsAt;
@@ -257,6 +260,7 @@ class PlayerState {
     double? volume,
     PlaybackRepeatMode? repeatMode,
     ReplayGainMode? replayGainMode,
+    EqualizerSettings? equalizer,
     List<AudioOutputDevice>? audioDevices,
     String? selectedAudioDeviceId,
     DateTime? sleepTimerEndsAt,
@@ -279,6 +283,7 @@ class PlayerState {
       volume: volume ?? this.volume,
       repeatMode: repeatMode ?? this.repeatMode,
       replayGainMode: replayGainMode ?? this.replayGainMode,
+      equalizer: equalizer ?? this.equalizer,
       audioDevices: audioDevices ?? this.audioDevices,
       selectedAudioDeviceId:
           selectedAudioDeviceId ?? this.selectedAudioDeviceId,

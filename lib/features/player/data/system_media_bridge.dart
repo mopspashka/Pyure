@@ -23,6 +23,7 @@ class MediaControlCallbacks {
     required this.onDuckChanged,
     required this.onPauseForInterruption,
     required this.onResumeFromInterruption,
+    this.onPermanentInterruption,
   });
 
   final Future<void> Function() onPlay;
@@ -35,6 +36,7 @@ class MediaControlCallbacks {
   final Future<void> Function(bool duck) onDuckChanged;
   final Future<void> Function() onPauseForInterruption;
   final Future<void> Function() onResumeFromInterruption;
+  final Future<void> Function()? onPermanentInterruption;
 }
 
 /// Абстракция интеграции с системным медиаплеером ОС (Android / Windows SMTC).
@@ -160,8 +162,13 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
             case AudioInterruptionType.duck:
               unawaited(cb.onDuckChanged(true));
             case AudioInterruptionType.pause:
-            case AudioInterruptionType.unknown:
               unawaited(cb.onPauseForInterruption());
+            case AudioInterruptionType.unknown:
+              if (cb.onPermanentInterruption != null) {
+                unawaited(cb.onPermanentInterruption!());
+              } else {
+                unawaited(cb.onPauseForInterruption());
+              }
           }
         } else {
           switch (event.type) {

@@ -49,6 +49,9 @@ class ScanForegroundService : Service() {
                 0
             }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgType)
+            synchronized(notificationLock) {
+                isForegroundStarted = true
+            }
         } catch (_: Exception) {
             stopAndRelease()
             return START_NOT_STICKY
@@ -73,7 +76,10 @@ class ScanForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        shouldStayActive = false
+        synchronized(notificationLock) {
+            shouldStayActive = false
+            isForegroundStarted = false
+        }
         releaseWakeLock()
         super.onDestroy()
     }
@@ -102,7 +108,10 @@ class ScanForegroundService : Service() {
     }
 
     private fun stopAndRelease() {
-        shouldStayActive = false
+        synchronized(notificationLock) {
+            shouldStayActive = false
+            isForegroundStarted = false
+        }
         releaseWakeLock()
         try {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -118,8 +127,13 @@ class ScanForegroundService : Service() {
         private const val EXTRA_FOLDER_NAME = "folder_name"
         private const val MAX_WAKE_LOCK_MS = 2L * 60L * 60L * 1000L
 
+        private val notificationLock = Any()
+
         @Volatile
         private var shouldStayActive = false
+
+        @Volatile
+        private var isForegroundStarted = false
 
         @Volatile
         private var currentFolderName = "медиатека"
@@ -135,15 +149,18 @@ class ScanForegroundService : Service() {
 
         fun start(context: Context, folderName: String?) {
             val appContext = context.applicationContext
-            shouldStayActive = true
-            currentFolderName = folderName?.trim()?.takeIf { it.isNotEmpty() } ?: "медиатека"
-            currentProcessed = 0
-            currentTotal = 0
-            currentFileName = ""
+            val cleanFolder = folderName?.trim()?.takeIf { it.isNotEmpty() } ?: "медиатека"
+            synchronized(notificationLock) {
+                shouldStayActive = true
+                currentFolderName = cleanFolder
+                currentProcessed = 0
+                currentTotal = 0
+                currentFileName = ""
+            }
 
             ensureNotificationChannel(appContext)
             val intent = Intent(appContext, ScanForegroundService::class.java).apply {
-                putExtra(EXTRA_FOLDER_NAME, currentFolderName)
+                putExtra(EXTRA_FOLDER_NAME, cleanFolder)
             }
             try {
                 ContextCompat.startForegroundService(appContext, intent)
@@ -157,41 +174,49 @@ class ScanForegroundService : Service() {
             total: Int,
             fileName: String?,
         ) {
-            if (!shouldStayActive) return
             val appContext = context.applicationContext
-            currentProcessed = processed.coerceAtLeast(0)
-            currentTotal = total.coerceAtLeast(0)
-            currentFileName = fileName?.trim() ?: ""
+            synchronized(notificationLock) {
+                if (!shouldStayActive) return
+                currentProcessed = processed.coerceAtLeast(0)
+                currentTotal = total.coerceAtLeast(0)
+                currentFileName = fileName?.trim() ?: ""
 
-            ensureNotificationChannel(appContext)
-            val notification = buildNotification(
-                context = appContext,
-                folderName = currentFolderName,
-                processed = currentProcessed,
-                total = currentTotal,
-                fileName = currentFileName,
-            )
-            val manager =
-                appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                    ?: return
-            try {
-                manager.notify(NOTIFICATION_ID, notification)
-            } catch (_: Exception) {
+                ensureNotificationChannel(appContext)
+                val notification = buildNotification(
+                    context = appContext,
+                    folderName = currentFolderName,
+                    processed = currentProcessed,
+                    total = currentTotal,
+                    fileName = currentFileName,
+                )
+                val manager =
+                    appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        ?: return
+                try {
+                    manager.notify(NOTIFICATION_ID, notification)
+                } catch (_: Exception) {
+                }
             }
         }
 
         fun stop(context: Context) {
             val appContext = context.applicationContext
-            shouldStayActive = false
-            val manager =
-                appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            try {
-                manager?.cancel(NOTIFICATION_ID)
-            } catch (_: Exception) {
+            val canStopService: Boolean
+            synchronized(notificationLock) {
+                shouldStayActive = false
+                canStopService = isForegroundStarted
+                val manager =
+                    appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                try {
+                    manager?.cancel(NOTIFICATION_ID)
+                } catch (_: Exception) {
+                }
             }
-            try {
-                appContext.stopService(Intent(appContext, ScanForegroundService::class.java))
-            } catch (_: Exception) {
+            if (canStopService) {
+                try {
+                    appContext.stopService(Intent(appContext, ScanForegroundService::class.java))
+                } catch (_: Exception) {
+                }
             }
         }
 

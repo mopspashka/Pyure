@@ -25,6 +25,10 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
   final SafUtil _safUtil;
   final SafStream _safStream;
   final Map<String, String> _extByUri = <String, String>{};
+  final Map<String, Future<String>> _inFlightCopies =
+      <String, Future<String>>{};
+  final List<String> _recentKeepPaths = <String>[];
+  int _partSeq = 0;
   Future<Directory>? _cachedTempDir;
 
   static const List<String> _coverCandidates = [
@@ -482,6 +486,24 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     if (isRemoteHttpSource(cleanUri) || !cleanUri.startsWith('content://')) {
       return cleanUri;
     }
+    final inFlight = _inFlightCopies[cleanUri];
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _copyToPlaybackCache(cleanUri);
+    _inFlightCopies[cleanUri] = future;
+    return future.whenComplete(() => _inFlightCopies.remove(cleanUri));
+  }
+
+  void _recordKeepPath(String path) {
+    _recentKeepPaths.removeWhere((p0) => p.equals(p0, path));
+    _recentKeepPaths.add(path);
+    if (_recentKeepPaths.length > 2) {
+      _recentKeepPaths.removeAt(0);
+    }
+  }
+
+  Future<String> _copyToPlaybackCache(String cleanUri) async {
     final tempDir = await _getTempDir();
     final cacheDir = Directory(p.join(tempDir.path, 'pyure_playback_cache'));
     if (!await cacheDir.exists()) {
@@ -497,6 +519,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     if (await targetFile.exists()) {
       final len = await targetFile.length();
       if (len > 0) {
+        _recordKeepPath(targetPath);
         return targetPath;
       }
       try {
@@ -504,13 +527,14 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
       } catch (_) {}
     }
 
-    final tempPart = File('$targetPath.part');
+    final tempPart = File('$targetPath.${++_partSeq}.part');
     try {
       await _safStream.copyToLocalFile(cleanUri, tempPart.path);
       if (!await tempPart.exists() || await tempPart.length() == 0) {
         throw const FileSystemException('Empty audio copy from SAF');
       }
       await tempPart.rename(targetPath);
+      _recordKeepPath(targetPath);
       await _trimPlaybackCache(cacheDir, keepPath: targetPath);
       return targetPath;
     } catch (_) {
@@ -530,7 +554,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
     try {
       final files = await cacheDir
           .list()
-          .where((e) => e is File)
+          .where((e) => e is File && !e.path.endsWith('.part'))
           .cast<File>()
           .toList();
       if (files.length <= _maxPlaybackCacheEntries) return;
@@ -538,6 +562,7 @@ class AndroidSafMusicStorageSource implements MusicStorageSource {
       final withStats = <(File, DateTime)>[];
       for (final file in files) {
         if (p.equals(file.path, keepPath)) continue;
+        if (_recentKeepPaths.any((k) => p.equals(file.path, k))) continue;
         final stat = await file.stat();
         withStats.add((file, stat.modified));
       }

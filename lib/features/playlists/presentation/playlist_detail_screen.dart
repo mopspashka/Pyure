@@ -34,12 +34,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   Future<void> _exportM3u8(UserPlaylist playlist, List<Track> tracks) async {
     final s = AppStrings.of(context);
     try {
-      final baseDir = tracks.isNotEmpty && !tracks.first.folderUri.startsWith('content://')
-          ? tracks.first.folderUri
-          : null;
       final content = await ref
           .read(playlistsProvider.notifier)
-          .exportM3u8Content(playlist, baseDirPath: baseDir);
+          .exportM3u8Content(playlist);
       final safeName = playlist.name
           .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
           .trim();

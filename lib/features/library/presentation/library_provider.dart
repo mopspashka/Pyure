@@ -184,6 +184,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
         accessible,
         skipIfUnchanged: true,
         repairMissingDurations: needsDurationRepair,
+        keepFolderUris: <String>{for (final f in folders) f.uri},
         onProgress: (_) {},
       );
       if (needsDurationRepair && ref.mounted) {
@@ -323,6 +324,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       final scanner = ref.read(libraryScannerProvider);
       await scanner.scanFolders(
         folders,
+        keepFolderUris: <String>{for (final f in state.selectedFolders) f.uri},
         onProgress: (progress) {
           if (!ref.mounted) return;
           state = state.copyWith(
@@ -440,12 +442,32 @@ final albumTracksProvider = FutureProvider.family<List<Track>, String>((
   return db.getTracksByAlbum(albumKey);
 });
 
-/// Провайдер результатов мгновенного поиска в SQLite.
+/// Провайдер результатов мгновенного поиска по библиотеке.
 final searchResultsProvider = FutureProvider.family<
   List<Track>,
   ({String query, SearchByMode by})
 >((ref, args) async {
-  ref.watch(libraryProvider.select((s) => s.tracks.length));
-  if (args.query.trim().isEmpty) return const [];
-  return ref.read(appDatabaseProvider).searchTracks(args.query, by: args.by);
+  final tracks = ref.watch(libraryProvider.select((s) => s.tracks));
+  final normQuery = normalizeSearchText(args.query);
+  if (normQuery.isEmpty) return const [];
+  if (tracks.isEmpty) {
+    return ref.read(appDatabaseProvider).searchTracks(args.query, by: args.by);
+  }
+  final out = <Track>[];
+  for (final track in tracks) {
+    final matches = switch (args.by) {
+      SearchByMode.all =>
+        matchesNormalizedSearch(track.title, normQuery) ||
+            matchesNormalizedSearch(track.artist, normQuery) ||
+            matchesNormalizedSearch(track.album, normQuery),
+      SearchByMode.artist => matchesNormalizedSearch(track.artist, normQuery),
+      SearchByMode.title =>
+        matchesNormalizedSearch(track.title, normQuery) ||
+            matchesNormalizedSearch(track.album, normQuery),
+    };
+    if (matches) {
+      out.add(track);
+    }
+  }
+  return out;
 });

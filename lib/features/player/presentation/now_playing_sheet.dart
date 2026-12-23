@@ -18,6 +18,7 @@ import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
 import '../../playlists/presentation/playlist_picker_sheet.dart';
 import '../domain/playback_models.dart';
+import 'equalizer_sheet.dart';
 import 'player_provider.dart';
 import 'sleep_timer_sheet.dart';
 
@@ -52,6 +53,7 @@ class NowPlayingSheet extends ConsumerWidget {
           audioQuality: s.audioQuality,
           volume: s.volume,
           repeatMode: s.repeatMode,
+          equalizer: s.equalizer,
           sleepEndsAt: s.sleepTimerEndsAt,
           sleepAfterTrack: s.sleepAfterCurrentTrack,
           hasSleepTimer: s.hasSleepTimer,
@@ -156,6 +158,17 @@ class NowPlayingSheet extends ConsumerWidget {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: s.equalizer,
+                                    onPressed: () =>
+                                        showEqualizerSheet(context),
+                                    icon: Icon(
+                                      Icons.equalizer_rounded,
+                                      color: snap.equalizer.isActive
+                                          ? theme.colorScheme.primary
+                                          : null,
+                                    ),
+                                  ),
+                                  IconButton(
                                     tooltip: s.sleepTimer,
                                     onPressed: () =>
                                         showSleepTimerSheet(context),
@@ -170,41 +183,93 @@ class NowPlayingSheet extends ConsumerWidget {
                                   ),
                                 ],
                               ),
-                                if (snap.hasSleepTimer) ...[
+                                if (snap.hasSleepTimer ||
+                                    snap.equalizer.isActive) ...[
                                   const SizedBox(height: 6),
-                                  InkWell(
-                                    onTap: () => showSleepTimerSheet(context),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.14),
-                                      child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.bedtime_rounded,
-                                          size: 13,
-                                          color: theme.colorScheme.primary,
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      if (snap.hasSleepTimer)
+                                        InkWell(
+                                          onTap: () =>
+                                              showSleepTimerSheet(context),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            color: theme.colorScheme.primary
+                                                .withValues(alpha: 0.14),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.bedtime_rounded,
+                                                  size: 13,
+                                                  color: theme
+                                                      .colorScheme.primary,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                SleepTimerCountdownText(
+                                                  endsAt: snap.sleepEndsAt,
+                                                  afterTrack:
+                                                      snap.sleepAfterTrack,
+                                                  style: theme
+                                                      .textTheme.labelSmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .primary,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
-                                        const SizedBox(width: 6),
-                                        SleepTimerCountdownText(
-                                          endsAt: snap.sleepEndsAt,
-                                          afterTrack: snap.sleepAfterTrack,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color:
-                                                    theme.colorScheme.primary,
-                                                fontWeight: FontWeight.w600,
-                                              ),
+                                      if (snap.equalizer.isActive)
+                                        InkWell(
+                                          onTap: () =>
+                                              showEqualizerSheet(context),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            color: theme.colorScheme.primary
+                                                .withValues(alpha: 0.14),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.equalizer_rounded,
+                                                  size: 13,
+                                                  color: theme
+                                                      .colorScheme.primary,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'EQ · ${s.equalizerPresetLabel(snap.equalizer.preset)}',
+                                                  style: theme
+                                                      .textTheme.labelSmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .primary,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
-                                      ],
-                                    ),
+                                    ],
                                   ),
-                                ),
-                              ],
+                                ],
                               const SizedBox(height: 20),
                               Tooltip(
                                 message: s.viewArtworkFullscreen,
@@ -640,6 +705,7 @@ class _SeekSliderSection extends ConsumerStatefulWidget {
 
 class _SeekSliderSectionState extends ConsumerState<_SeekSliderSection> {
   double? _scrubValueMs;
+  String? _lastTrackUri;
 
   @override
   Widget build(BuildContext context) {
@@ -647,15 +713,25 @@ class _SeekSliderSectionState extends ConsumerState<_SeekSliderSection> {
     final pyure = context.pyureTheme;
     final timing = ref.watch(
       playerProvider.select(
-        (s) => (position: s.position, duration: s.duration),
+        (s) => (
+          uri: s.currentTrack?.sourceUri,
+          position: s.position,
+          duration: s.duration,
+        ),
       ),
     );
+    if (_lastTrackUri != timing.uri) {
+      _lastTrackUri = timing.uri;
+      _scrubValueMs = null;
+    }
 
     final durationMs = timing.duration.inMilliseconds;
     final sliderMax = durationMs > 0 ? durationMs.toDouble() : 1.0;
     final currentPosMs =
-        _scrubValueMs ??
-        timing.position.inMilliseconds.toDouble().clamp(0.0, sliderMax);
+        (_scrubValueMs ?? timing.position.inMilliseconds.toDouble()).clamp(
+          0.0,
+          sliderMax,
+        );
 
     return Column(
       mainAxisSize: MainAxisSize.min,

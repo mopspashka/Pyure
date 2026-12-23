@@ -58,7 +58,7 @@ class _MutableFolderNode {
         if (numA != numB) return numA.compareTo(numB);
         final titleCmp = compareLatinThenCyrillic(a.title, b.title);
         if (titleCmp != 0) return titleCmp;
-        return a.cueStartMs?.compareTo(b.cueStartMs ?? 0) ?? 0;
+        return (a.cueStartMs ?? -1).compareTo(b.cueStartMs ?? -1);
       });
 
     var count = sortedTracks.length;

@@ -183,6 +183,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       final keepDownloaded =
           state.downloadedFilePath != null &&
           asset != null &&
+          state.availableRelease?.buildCommit == release.buildCommit &&
           p.basename(state.downloadedFilePath!) == p.basename(asset.name) &&
           await File(state.downloadedFilePath!).exists();
 

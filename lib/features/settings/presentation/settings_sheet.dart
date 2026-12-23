@@ -138,6 +138,10 @@ class _PyureSettingsSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
+                key: ValueKey<String>(
+                  '${state.audioDevices.any((d) => d.id == state.selectedAudioDeviceId) ? state.selectedAudioDeviceId : 'auto'}|'
+                  '${state.audioDevices.map((d) => d.id).join(',')}',
+                ),
                 initialValue: state.audioDevices.any(
                   (d) => d.id == state.selectedAudioDeviceId,
                 )

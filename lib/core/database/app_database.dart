@@ -275,6 +275,7 @@ class AppDatabase {
     required Set<String> folderUris,
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
+    Set<String>? keepFolderUris,
   }) async {
     final db = await _getDb();
     await db.transaction((txn) async {
@@ -284,14 +285,17 @@ class AppDatabase {
       );
       final idsToDelete = <int>[];
       final existingIdByUri = <String, int>{};
+      final protectedFolders = keepFolderUris ?? folderUris;
 
       for (final row in existingRows) {
         final id = row['id'] as int;
         final uri = row['source_uri'] as String;
         final rowFolder = row['folder_uri'] as String;
-        if (!folderUris.contains(rowFolder) || !activeSourceUris.contains(uri)) {
+        final inScanned = folderUris.contains(rowFolder);
+        final inProtected = protectedFolders.contains(rowFolder);
+        if (!inProtected || (inScanned && !activeSourceUris.contains(uri))) {
           idsToDelete.add(id);
-        } else {
+        } else if (inScanned) {
           existingIdByUri[uri] = id;
         }
       }
@@ -381,7 +385,30 @@ class AppDatabase {
     };
 
     final rows = await db.query('tracks', orderBy: orderBy);
-    return rows.map(Track.fromMap).toList(growable: false);
+    final tracks = rows.map(Track.fromMap).toList(growable: false);
+    if (sortOrder == TrackSortOrder.title) {
+      final sorted = List<Track>.from(tracks)
+        ..sort((a, b) {
+          final cmp = compareLatinThenCyrillic(a.title, b.title);
+          if (cmp != 0) return cmp;
+          return compareLatinThenCyrillic(a.artist, b.artist);
+        });
+      return List<Track>.unmodifiable(sorted);
+    }
+    if (sortOrder == TrackSortOrder.album) {
+      final sorted = List<Track>.from(tracks)
+        ..sort((a, b) {
+          final cmp = compareLatinThenCyrillic(a.album, b.album);
+          if (cmp != 0) return cmp;
+          final numCmp = (a.trackNumber ?? 999999).compareTo(
+            b.trackNumber ?? 999999,
+          );
+          if (numCmp != 0) return numCmp;
+          return compareLatinThenCyrillic(a.title, b.title);
+        });
+      return List<Track>.unmodifiable(sorted);
+    }
+    return tracks;
   }
 
   Future<List<Track>> getTracksByAlbum(String albumKey) async {

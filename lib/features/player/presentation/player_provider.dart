@@ -13,6 +13,7 @@ import '../../library/data/metadata_fallback_resolver.dart';
 import '../../library/presentation/library_provider.dart';
 import '../data/audio_playback_backend.dart';
 import '../data/system_media_bridge.dart';
+import '../domain/equalizer_models.dart';
 import '../domain/playback_models.dart';
 
 final audioPlaybackBackendProvider = Provider<AudioPlaybackBackend>((ref) {
@@ -47,6 +48,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _pauseRequestedDuringLoad = false;
   bool _pausedByInterruption = false;
   bool _isCueBoundaryHandling = false;
+  int _cueBoundaryIgnoreUntilMs = 0;
   int _lastHeadsetRemovedAtMs = 0;
   Set<String> _knownAudioDeviceIds = const {};
   String? _openedPhysicalPlayable;
@@ -63,6 +65,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final initialVolume = prefs.getVolume();
     final initialRepeat = prefs.getRepeatMode();
     final initialReplayGain = prefs.getReplayGainMode();
+    final initialEqualizer = prefs.getEqualizerSettings();
     final initialDeviceId = prefs.getAudioDeviceId();
 
     _disposeSubscriptions();
@@ -78,6 +81,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       () => _initializeAndRestore(
         initialVolume: initialVolume,
         replayGainMode: initialReplayGain,
+        equalizer: initialEqualizer,
         audioDeviceId: initialDeviceId,
       ),
     );
@@ -86,6 +90,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       volume: initialVolume,
       repeatMode: initialRepeat,
       replayGainMode: initialReplayGain,
+      equalizer: initialEqualizer,
       audioDevices: _backend.currentAudioDevices,
       selectedAudioDeviceId: initialDeviceId,
     );
@@ -116,6 +121,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
           await _backend.play();
         },
         onPause: () async {
+          if (_isTransitioning) {
+            _pauseRequestedDuringLoad = true;
+          }
           if (!state.hasTrack || !state.isPlaying) return;
           state = state.copyWith(isPlaying: false);
           unawaited(_syncMediaBridgeState());
@@ -125,15 +133,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
         onPrevious: previous,
         onSeek: seek,
         onStop: () async {
+          if (_isTransitioning) {
+            _pauseRequestedDuringLoad = true;
+          }
           if (!state.hasTrack) return;
           state = state.copyWith(isPlaying: false);
           unawaited(_syncMediaBridgeState());
           await _backend.pause();
-          await seek(Duration.zero);
+          unawaited(_persistCurrentState());
         },
         onBecomingNoisy: () async {
           _pausedByInterruption = false;
           _lastHeadsetRemovedAtMs = DateTime.now().millisecondsSinceEpoch;
+          if (_isTransitioning) {
+            _pauseRequestedDuringLoad = true;
+          }
           if (state.isPlaying) {
             state = state.copyWith(isPlaying: false);
             unawaited(_syncMediaBridgeState());
@@ -145,8 +159,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
           await _backend.setVolume(target);
         },
         onPauseForInterruption: () async {
+          if (_isTransitioning) {
+            _pauseRequestedDuringLoad = true;
+          }
           if (state.isPlaying) {
             _pausedByInterruption = true;
+            await _backend.pause();
+          } else {
+            _pausedByInterruption = false;
+          }
+        },
+        onPermanentInterruption: () async {
+          if (_isTransitioning) {
+            _pauseRequestedDuringLoad = true;
+          }
+          _pausedByInterruption = false;
+          if (state.isPlaying) {
+            state = state.copyWith(isPlaying: false);
+            unawaited(_syncMediaBridgeState());
             await _backend.pause();
           }
         },
@@ -196,7 +226,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
           if (endMs != null &&
               rawPos.inMilliseconds >= endMs &&
               state.isPlaying &&
-              !_isCueBoundaryHandling) {
+              !_isCueBoundaryHandling &&
+              DateTime.now().millisecondsSinceEpoch >=
+                  _cueBoundaryIgnoreUntilMs) {
             unawaited(_onCueSegmentEnded());
           }
           final relMs = math.max(0, rawPos.inMilliseconds - startMs);
@@ -266,8 +298,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
         if (removedAny) {
           _lastHeadsetRemovedAtMs = DateTime.now().millisecondsSinceEpoch;
+          _pausedByInterruption = false;
+          if (_isTransitioning) {
+            _pauseRequestedDuringLoad = true;
+          }
           if (state.isPlaying) {
-            _pausedByInterruption = false;
             state = state.copyWith(isPlaying: false);
             unawaited(_syncMediaBridgeState());
             unawaited(_backend.pause());
@@ -353,11 +388,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> _initializeAndRestore({
     required double initialVolume,
     required ReplayGainMode replayGainMode,
+    required EqualizerSettings equalizer,
     required String audioDeviceId,
   }) async {
     try {
       await _backend.setVolume(initialVolume);
       await _backend.setReplayGainMode(replayGainMode);
+      if (equalizer.isActive) {
+        await _backend.setEqualizer(equalizer);
+      }
       if (audioDeviceId != 'auto') {
         await _backend.setAudioDevice(audioDeviceId);
       }
@@ -513,6 +552,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _pauseRequestedDuringLoad = false;
         state = state.copyWith(isPlaying: true);
         unawaited(_syncMediaBridgeState());
+        return;
       }
       await _mediaBridge.activateAudioSession();
       await _backend.play();
@@ -528,6 +568,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
               ? state.duration
               : position);
     _lastUiPositionTimeMs = DateTime.now().millisecondsSinceEpoch;
+    if (track.isCueTrack) {
+      _cueBoundaryIgnoreUntilMs = _lastUiPositionTimeMs + 900;
+    }
     state = state.copyWith(position: clamped);
     final physicalTarget = track.isCueTrack
         ? track.cueStartDuration + clamped
@@ -544,7 +587,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> next() => _advanceNext(fromAutoComplete: false);
 
   Future<void> _advanceNext({required bool fromAutoComplete}) async {
-    if (state.queue.isEmpty || _isTransitioning) return;
+    if (state.queue.isEmpty) return;
+    if (fromAutoComplete && _isTransitioning) return;
     if (state.currentIndex + 1 < state.queue.length) {
       await _loadAndPlayIndex(state.currentIndex + 1, autoplay: true);
     } else if (!fromAutoComplete ||
@@ -557,7 +601,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> previous() async {
-    if (state.queue.isEmpty || _isTransitioning) return;
+    if (state.queue.isEmpty) return;
     if (state.position > const Duration(seconds: 3)) {
       await seek(Duration.zero);
       return;
@@ -593,6 +637,45 @@ class PlayerNotifier extends Notifier<PlayerState> {
     state = state.copyWith(replayGainMode: mode);
     await _backend.setReplayGainMode(mode);
     await ref.read(appPreferencesProvider).setReplayGainMode(mode);
+  }
+
+  Future<void> setEqualizerPreset(EqualizerPreset preset) async {
+    final current = state.equalizer;
+    var nextCustom = current.customBandsDb;
+    if (preset == EqualizerPreset.custom &&
+        current.preset != EqualizerPreset.custom &&
+        current.preset != EqualizerPreset.off &&
+        nextCustom.every((g) => g.abs() < 0.05)) {
+      nextCustom = List<double>.unmodifiable(current.preset.bandsDb);
+    }
+    final next = EqualizerSettings(preset: preset, customBandsDb: nextCustom);
+    state = state.copyWith(equalizer: next);
+    await _backend.setEqualizer(next);
+    await ref.read(appPreferencesProvider).setEqualizerSettings(next);
+  }
+
+  Future<void> setEqualizerBand(int index, double gainDb) async {
+    if (index < 0 || index >= kEqBandFrequenciesHz.length) return;
+    final current = state.equalizer;
+    final base = current.preset == EqualizerPreset.custom
+        ? current.customBandsDb
+        : current.activeBandsDb;
+    final updated = List<double>.from(base);
+    updated[index] = gainDb.clamp(kEqMinDb, kEqMaxDb);
+    final next = EqualizerSettings(
+      preset: EqualizerPreset.custom,
+      customBandsDb: List<double>.unmodifiable(updated),
+    );
+    state = state.copyWith(equalizer: next);
+    unawaited(_backend.setEqualizer(next));
+    unawaited(ref.read(appPreferencesProvider).setEqualizerSettings(next));
+  }
+
+  Future<void> resetEqualizer() async {
+    const next = EqualizerSettings.flat;
+    state = state.copyWith(equalizer: next);
+    await _backend.setEqualizer(next);
+    await ref.read(appPreferencesProvider).setEqualizerSettings(next);
   }
 
   Future<void> setAudioDevice(String deviceId) async {
@@ -664,6 +747,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _isCueBoundaryHandling = true;
     try {
       if (state.repeatMode == PlaybackRepeatMode.one) {
+        _cueBoundaryIgnoreUntilMs = DateTime.now().millisecondsSinceEpoch + 900;
         await seek(Duration.zero);
         await _backend.play();
         return;
@@ -771,11 +855,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (nextIndex == null || nextIndex == state.currentIndex) return;
 
     _openedPhysicalPlayable = advancedSource;
+    final prevRawDur = _lastRawDuration;
     final liveDur = _backend.currentDuration;
     _lastRawDuration = liveDur;
     await _switchMetadataWithoutReopen(nextIndex);
     final nextTrack = state.currentTrack;
-    if (liveDur > Duration.zero && nextTrack != null) {
+    if (liveDur > Duration.zero && liveDur != prevRawDur && nextTrack != null) {
       _applyObservedDuration(nextTrack, liveDur);
     }
   }
@@ -800,6 +885,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _pauseRequestedDuringLoad = !autoplay;
     final track = state.queue[index];
     final initialDur = _resolveVirtualDuration(track, Duration.zero);
+    final prevQuality = state.audioQuality;
 
     _lastUiPositionTimeMs = 0;
     state = state.copyWith(
@@ -808,7 +894,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       isLoadingTrack: true,
       position: Duration.zero,
       duration: initialDur,
-      clearAudioQuality: true,
+      clearAudioQuality: !track.isCueTrack || _openedPhysicalPlayable == null,
       clearError: true,
     );
 
@@ -834,6 +920,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _isOpeningBackend = true;
       try {
         if (canReuseCueFile) {
+          _cueBoundaryIgnoreUntilMs =
+              DateTime.now().millisecondsSinceEpoch + 900;
           await _backend.seek(track.cueStartDuration);
           if (shouldPlay) {
             await _backend.play();
@@ -856,14 +944,20 @@ class PlayerNotifier extends Notifier<PlayerState> {
       }
       if (!ref.mounted || myGen != _transitionGeneration) return;
 
-      final liveDur = _backend.currentDuration;
-      if (liveDur > Duration.zero) {
-        _applyObservedDuration(track, liveDur);
+      if (canReuseCueFile) {
+        final liveDur = _backend.currentDuration;
+        if (liveDur > Duration.zero) {
+          _applyObservedDuration(track, liveDur);
+        }
       }
 
       state = state.copyWith(
         isLoadingTrack: false,
         isPlaying: shouldPlay,
+        audioQuality: (canReuseCueFile && state.audioQuality == null)
+            ? prevQuality
+            : state.audioQuality,
+        clearAudioQuality: !canReuseCueFile && state.audioQuality == null,
       );
       await _syncMediaBridgeState();
       if (shouldPlay) {
