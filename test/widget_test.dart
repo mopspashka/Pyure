@@ -1070,11 +1070,11 @@ void main() {
   });
 
   test('ArtworkBox.resolveCacheWidth разделяет ключи сетки и детального экрана', () {
-    expect(ArtworkBox.resolveCacheWidth(null), 256);
-    expect(ArtworkBox.resolveCacheWidth(46), 128);
-    expect(ArtworkBox.resolveCacheWidth(180), 360);
-    expect(ArtworkBox.resolveCacheWidth(200), 400);
-    expect(ArtworkBox.resolveCacheWidth(320), 512);
+    expect(ArtworkBox.resolveCacheWidth(null), 512);
+    expect(ArtworkBox.resolveCacheWidth(46), 256);
+    expect(ArtworkBox.resolveCacheWidth(180), 640);
+    expect(ArtworkBox.resolveCacheWidth(220), 660);
+    expect(ArtworkBox.resolveCacheWidth(400), 1024);
   });
 
   testWidgets('ArtworkBox корректно декодирует 10+ разных обложек через очередь', (
@@ -1420,11 +1420,15 @@ void main() {
       bd.setUint64(4, 28, Endian.little);
       const metadataOffset = audioStart + 16;
       bd.setUint64(20, metadataOffset, Endian.little);
-      // 'fmt ' chunk at 28
+      // 'fmt ' chunk at 28 (size 52 at 32, version/formatId at 40/44,
+      // channel_type at 48, channel_num at 52, sampleRate at 56,
+      // bits_per_sample at 60, sampleCount at 64).
       header.setAll(28, ascii.encode('fmt '));
       bd.setUint64(32, 52, Endian.little);
-      bd.setUint32(52, sampleRate, Endian.little);
-      bd.setUint64(60, sampleCount, Endian.little);
+      bd.setUint32(52, 2, Endian.little); // stereo
+      bd.setUint32(56, sampleRate, Endian.little);
+      bd.setUint32(60, 1, Endian.little); // 1-bit DSD
+      bd.setUint64(64, sampleCount, Endian.little);
 
       final out = BytesBuilder()
         ..add(header)
