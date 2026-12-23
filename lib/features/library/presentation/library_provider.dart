@@ -12,6 +12,7 @@ import '../../../core/models/track_sort_order.dart';
 import '../../../core/platform/background_scan_guard.dart';
 import '../../../core/platform/music_source.dart';
 import '../../../core/preferences/app_preferences.dart';
+import '../../../core/utils/formatters.dart';
 import '../data/library_scanner_service.dart';
 import '../data/metadata_fallback_resolver.dart';
 
