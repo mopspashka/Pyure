@@ -186,9 +186,14 @@ class _DirectFileArtworkState extends State<_DirectFileArtwork> {
   }
 
   ImageProvider _buildProvider() {
-    final ImageProvider base = isRemoteHttpSource(widget.path)
-        ? NetworkImage(widget.path)
-        : FileImage(File(widget.path));
+    final ImageProvider base;
+    if (isAssetArtworkPath(widget.path)) {
+      base = AssetImage(assetArtworkPath(widget.path));
+    } else if (isRemoteHttpSource(widget.path)) {
+      base = NetworkImage(widget.path);
+    } else {
+      base = FileImage(File(widget.path));
+    }
     if (_useFullResolutionFallback) {
       return base;
     }

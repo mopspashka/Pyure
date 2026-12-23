@@ -250,8 +250,9 @@ void main() {
       expect(prefs.getPinnedMoreSections(), ['search', 'playlists']);
     });
 
-    test('SemVer treats 2.8 as newer than 2.7 and detects same-version hotfixes', () {
-      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.8.0');
+    test('SemVer treats 2.9 as newer than 2.8 and detects same-version hotfixes', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.9.0');
+      expect(SemVer.isNewer('v2.9', '2.8'), isTrue);
       expect(SemVer.isNewer('v2.8', '2.7'), isTrue);
       expect(SemVer.isNewer('v2.7', '2.6'), isTrue);
       expect(SemVer.isNewer('v2.6', '2.5'), isTrue);

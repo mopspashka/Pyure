@@ -6,6 +6,7 @@ import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/track.dart';
+import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../../core/widgets/smooth_scroll.dart';
@@ -60,14 +61,39 @@ class ArtistDetailScreen extends ConsumerWidget {
 
     String? heroArtwork;
     for (final a in artistAlbums) {
-      if (a.artworkPath != null && a.artworkPath!.isNotEmpty) {
-        heroArtwork = a.artworkPath;
+      final path = a.artworkPath;
+      if (path != null && path.isNotEmpty && !isAssetArtworkPath(path)) {
+        heroArtwork = path;
         break;
       }
     }
-    heroArtwork ??= artistTracks
-        .map((t) => t.artworkPath)
-        .firstWhere((p) => p != null && p.isNotEmpty, orElse: () => null);
+    if (heroArtwork == null) {
+      for (final t in artistTracks) {
+        final path = t.artworkPath;
+        if (path != null && path.isNotEmpty && !isAssetArtworkPath(path)) {
+          heroArtwork = path;
+          break;
+        }
+      }
+    }
+    if (heroArtwork == null) {
+      for (final a in artistAlbums) {
+        final path = a.artworkPath;
+        if (path != null && path.isNotEmpty) {
+          heroArtwork = path;
+          break;
+        }
+      }
+    }
+    if (heroArtwork == null) {
+      for (final t in artistTracks) {
+        final path = t.artworkPath;
+        if (path != null && path.isNotEmpty) {
+          heroArtwork = path;
+          break;
+        }
+      }
+    }
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{

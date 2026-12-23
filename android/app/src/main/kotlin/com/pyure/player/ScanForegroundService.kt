@@ -234,7 +234,7 @@ class ScanForegroundService : Service() {
             val indeterminate = total <= 0
             val clampedProcessed = if (total > 0) processed.coerceIn(0, total) else 0
             val contentText = when {
-                total <= 0 -> "Поиск MP3-файлов в папке «$folderName»…"
+                total <= 0 -> "Поиск аудиофайлов в папке «$folderName»…"
                 fileName.isNotEmpty() -> "$clampedProcessed из $total • $fileName"
                 else -> "Обработано $clampedProcessed из $total"
             }

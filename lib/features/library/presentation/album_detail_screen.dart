@@ -29,6 +29,8 @@ class AlbumDetailScreen extends ConsumerWidget {
     final pyure = context.pyureTheme;
     final s = AppStrings.of(context);
     final isSinglesAlbum = album.key == MetadataFallbackResolver.singlesAlbumKey;
+    final showTrackArtworks =
+        MetadataFallbackResolver.isSinglesCollectionAlbum(album);
     final displayTitle = s.albumDisplayTitle(album);
     final tracksAsync = ref.watch(albumTracksProvider(album.key));
     final playback = ref.watch(
@@ -235,7 +237,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                                               : 24 + bottomInset,
                                         ),
                                         sliver: SliverFixedExtentList.builder(
-                                        itemExtent: isSinglesAlbum ? 68 : 64,
+                                        itemExtent: showTrackArtworks ? 68 : 64,
                                         itemCount: tracks.length,
                                         itemBuilder: (context, index) {
                                           final track = tracks[index];
@@ -257,7 +259,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                                           return TrackTile(
                                             track: track,
                                             showAlbum: false,
-                                            showTrackNumber: !isSinglesAlbum,
+                                            showTrackNumber: !showTrackArtworks,
                                             subtitleOverride: singlesSubtitle,
                                             isActive: isActive,
                                             isPlaying:

@@ -346,14 +346,14 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Automatic grouping of single-track albums into a dedicated "Singles" ("Отдельное") album while preserving each track's own artist, cover art, and original metadata.
-            - Fixed missing / `0:00` / `0:01` track durations on Android SAF, Windows, and Linux: pure-Dart duration parser (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `AAC`/`ADTS`, `WMA`/`ASF`, `WavPack`, `APE`, `DFF`), validated `Xing`/`Info`/`VBRI` headers, full-file SAF fallback, automatic repair of existing tracks on startup and rescan, live self-healing on playback, and gapless transition sync.
-            - Fixed intermittent missing track cover icons in "Singles" ("Отдельное") and track lists (decode queue slot leak on `didChangeDependencies` and stall retry handling).
+            - Fixed cold-start freeze on the splash screen / app icon: system media service (`AudioService` / `AudioSession` / MPRIS) now initializes asynchronously after the UI starts with strict timeouts and automatic retry.
+            - Pyure app icon cover art for "Singles" ("Отдельное") and singles-collection albums (e.g. `Artist - Singles` / `Нежеголь - Синглы`), while every track inside keeps its own cover art.
+            - Bug fixes and cleanup: fixed Android CUE start-offset playback, Back-button navigation inside "More → Add", live track duration refresh in playlists, safe M3U file picker error handling, and removed unused legacy online/radio code.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Альбомы, в которых только 1 трек, автоматически собираются в общий альбом «Отдельное» (в английской локализации — `Singles`), при этом у каждого трека сохраняются свой исполнитель, обложка и исходное название альбома.
-            - Исправлена длительность `0:00` / `0:01` / `--:--` у треков на Android (SAF), Windows и Linux: встроенный парсер длительности (`MP3`, `FLAC`, `WAV`, `AIFF`, `M4A`/`ALAC`, `OGG`/`Opus`, `AAC`/`ADTS`, `WMA`/`ASF`, `WavPack`, `APE`, `DFF`), проверка заголовков `Xing`/`Info`/`VBRI`, полный дочит файла через SAF при подозрительной длительности, автоматическая починка старых треков при запуске и обновлении библиотеки, автообновление при воспроизведении и синхронизация при gapless-переходе.
-            - Исправлено периодическое пропадание обложек у отдельных треков в «Отдельное» и списках (устранена утечка слотов очереди декодирования при `didChangeDependencies` и улучшен повтор при задержке загрузки).
+            - Исправлено периодическое зависание при холодном запуске на экране с иконкой приложения: системный медиа-сервис (`AudioService` / `AudioSession` / MPRIS) теперь запускается асинхронно после отрисовки интерфейса с таймаутами и автоматическим повтором.
+            - Для альбома «Отдельное» и сборников синглов (например `Нежеголь - Синглы`, `Singles`) обложкой альбома теперь выступает иконка приложения Pyure, а у каждого трека внутри сохраняется своя обложка.
+            - Исправления и очистка кода: починена начальная позиция воспроизведения CUE на Android, кнопка «Назад» в «Ещё → Добавить», живое обновление длительности треков в плейлистах, обработка ошибок выбора M3U-файлов и удалён неиспользуемый старый код онлайн-поиска/радио.
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

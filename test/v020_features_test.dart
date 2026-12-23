@@ -612,7 +612,6 @@ FILE "AlbumImage.wav" WAVE
         final resolved = M3uCodec.resolveEntries(
           parsed: parsed,
           libraryTracks: [loaded.first, addedTrack],
-          onlineTracks: const [],
         );
         expect(resolved.length, 2);
         expect(resolved.first.title, 'Second Track');
@@ -844,10 +843,8 @@ class _FakeAppDatabase implements AppDatabase {
   _FakeAppDatabase(this.tracks);
 
   final List<Track> tracks;
-  final List<Track> onlineTracks = [];
   final List<UserPlaylist> _playlists = [];
   final Map<int, List<Track>> _playlistTracks = {};
-  int _nextOnlineId = 1;
   int _nextPlaylistId = 1;
 
   @override
@@ -919,26 +916,6 @@ class _FakeAppDatabase implements AppDatabase {
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
   }) async {}
-
-  @override
-  Future<List<Track>> getOnlineTracks() async =>
-      List<Track>.unmodifiable(onlineTracks);
-
-  @override
-  Future<Track> upsertOnlineTrack(Track track) async {
-    final created = track.copyWith(id: _nextOnlineId++);
-    onlineTracks.insert(0, created);
-    return created;
-  }
-
-  @override
-  Future<void> deleteOnlineTrack(String sourceUri) async {
-    onlineTracks.removeWhere((t) => t.sourceUri == sourceUri);
-  }
-
-  @override
-  Future<List<Track>> searchOnlineTracks(String query) async =>
-      getOnlineTracks();
 
   @override
   Future<List<UserPlaylist>> getPlaylists() async {

@@ -20,11 +20,14 @@ class LinuxMprisMediaBridge implements SystemMediaBridge {
   final _PyureMprisObject _object;
 
   static Future<SystemMediaBridge> initialize() async {
+    DBusClient? client;
     try {
-      final client = DBusClient.session();
+      client = DBusClient.session();
       final obj = _PyureMprisObject();
-      await client.registerObject(obj);
-      final reply = await client.requestName(_busName);
+      await client.registerObject(obj).timeout(const Duration(seconds: 3));
+      final reply = await client
+          .requestName(_busName)
+          .timeout(const Duration(seconds: 3));
       if (reply != DBusRequestNameReply.primaryOwner &&
           reply != DBusRequestNameReply.alreadyOwner) {
         await client.close();
@@ -32,6 +35,9 @@ class LinuxMprisMediaBridge implements SystemMediaBridge {
       }
       return LinuxMprisMediaBridge._(client, obj);
     } catch (_) {
+      try {
+        await client?.close();
+      } catch (_) {}
       return NoopSystemMediaBridge();
     }
   }
@@ -122,7 +128,7 @@ class _PyureMprisObject extends DBusObject {
       map['mpris:length'] = DBusInt64(validDur.inMicroseconds);
     }
     final art = track.artworkPath;
-    if (art != null && art.isNotEmpty) {
+    if (art != null && art.isNotEmpty && !isAssetArtworkPath(art)) {
       final artUri = isRemoteHttpSource(art)
           ? art
           : Uri.file(art).toString();

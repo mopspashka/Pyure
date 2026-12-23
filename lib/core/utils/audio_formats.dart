@@ -67,6 +67,15 @@ bool isRemoteHttpSource(String sourceUri) {
   return lower.startsWith('https://') || lower.startsWith('http://');
 }
 
+/// Встроенная обложка — иконка приложения Pyure (для альбома «Отдельное» и сборников синглов).
+const String kAppIconArtworkUri = 'asset:assets/images/app_icon.png';
+
+bool isAssetArtworkPath(String? path) =>
+    path != null && path.startsWith('asset:');
+
+String assetArtworkPath(String uri) =>
+    uri.startsWith('asset:') ? uri.substring('asset:'.length) : uri;
+
 /// Результат разбора заголовка Sony DSF (`DSD `) и встроенного ID3v2-тега.
 typedef DsfMetadataResult = ({
   String? title,

@@ -37,39 +37,48 @@ class PlaylistsTab extends ConsumerWidget {
 
   Future<void> _importM3u(BuildContext context, WidgetRef ref) async {
     final s = AppStrings.of(context);
-    final picked = await FilePicker.pickFile(
-      dialogTitle: s.importM3uDialogTitle,
-      type: (!kIsWeb && Platform.isAndroid) ? FileType.any : FileType.custom,
-      allowedExtensions: (!kIsWeb && Platform.isAndroid)
-          ? null
-          : const ['m3u', 'm3u8'],
-    );
-    if (picked == null) return;
-
-    final Uint8List bytes = await picked.readAsBytes();
-    final baseDirPath = picked.path != null ? p.dirname(picked.path!) : null;
-    final res = await ref
-        .read(playlistsProvider.notifier)
-        .importM3uBytes(
-          bytes: bytes,
-          fileName: picked.name,
-          baseDirPath: baseDirPath,
-        );
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            s.importedPlaylistSnack(
-              res.playlist.name,
-              res.matchedCount,
-              res.totalEntries,
-            ),
-          ),
-          duration: const Duration(seconds: 3),
-        ),
+    try {
+      final picked = await FilePicker.pickFile(
+        dialogTitle: s.importM3uDialogTitle,
+        type: (!kIsWeb && Platform.isAndroid) ? FileType.any : FileType.custom,
+        allowedExtensions: (!kIsWeb && Platform.isAndroid)
+            ? null
+            : const ['m3u', 'm3u8'],
       );
+      if (picked == null) return;
+
+      final Uint8List bytes = await picked.readAsBytes();
+      final baseDirPath = picked.path != null ? p.dirname(picked.path!) : null;
+      final res = await ref
+          .read(playlistsProvider.notifier)
+          .importM3uBytes(
+            bytes: bytes,
+            fileName: picked.name,
+            baseDirPath: baseDirPath,
+          );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              s.importedPlaylistSnack(
+                res.playlist.name,
+                res.matchedCount,
+                res.totalEntries,
+              ),
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.loadError(e))),
+        );
+    }
   }
 
   Future<void> _exportM3u8(
@@ -78,28 +87,37 @@ class PlaylistsTab extends ConsumerWidget {
     UserPlaylist playlist,
   ) async {
     final s = AppStrings.of(context);
-    final content = await ref
-        .read(playlistsProvider.notifier)
-        .exportM3u8Content(playlist);
-    final safeName = playlist.name
-        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
-        .trim();
-    final fileName = '${safeName.isEmpty ? 'playlist' : safeName}.m3u8';
-    final saved = await FilePicker.saveFile(
-      dialogTitle: s.exportM3u8DialogTitle,
-      fileName: fileName,
-      bytes: Uint8List.fromList(utf8.encode(content)),
-      mimeType: 'audio/x-mpegurl',
-    );
-    if (saved == null || !context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(s.exportedFileSnack(p.basename(saved.path))),
-          duration: const Duration(seconds: 2),
-        ),
+    try {
+      final content = await ref
+          .read(playlistsProvider.notifier)
+          .exportM3u8Content(playlist);
+      final safeName = playlist.name
+          .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+          .trim();
+      final fileName = '${safeName.isEmpty ? 'playlist' : safeName}.m3u8';
+      final saved = await FilePicker.saveFile(
+        dialogTitle: s.exportM3u8DialogTitle,
+        fileName: fileName,
+        bytes: Uint8List.fromList(utf8.encode(content)),
+        mimeType: 'audio/x-mpegurl',
       );
+      if (saved == null || !context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(s.exportedFileSnack(p.basename(saved.path))),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.loadError(e))),
+        );
+    }
   }
 
   Future<void> _playPlaylist(

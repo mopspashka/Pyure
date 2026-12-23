@@ -530,10 +530,11 @@ Future<void> showFullscreenArtwork(
     barrierColor: Colors.black.withValues(alpha: 0.96),
     builder: (ctx) {
       final s = AppStrings.of(ctx);
+      final isAsset = isAssetArtworkPath(artworkPath);
       final isRemote = isRemoteHttpSource(artworkPath);
-      final Widget fullImage = isRemote
-          ? Image.network(
-              artworkPath,
+      final Widget fullImage = isAsset
+          ? Image.asset(
+              assetArtworkPath(artworkPath),
               fit: BoxFit.contain,
               filterQuality: FilterQuality.high,
               gaplessPlayback: true,
@@ -543,17 +544,29 @@ Future<void> showFullscreenArtwork(
                 iconSize: 96,
               ),
             )
-          : Image.file(
-              File(artworkPath),
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => ArtworkBox(
-                artworkPath: artworkPath,
-                borderRadius: 0,
-                iconSize: 96,
-              ),
-            );
+          : (isRemote
+                ? Image.network(
+                    artworkPath,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => ArtworkBox(
+                      artworkPath: artworkPath,
+                      borderRadius: 0,
+                      iconSize: 96,
+                    ),
+                  )
+                : Image.file(
+                    File(artworkPath),
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => ArtworkBox(
+                      artworkPath: artworkPath,
+                      borderRadius: 0,
+                      iconSize: 96,
+                    ),
+                  ));
 
       return Dialog.fullscreen(
         backgroundColor: Colors.black,

@@ -172,30 +172,24 @@ abstract final class M3uCodec {
     );
   }
 
-  /// Сопоставляет записи M3U с имеющимися локальными/онлайн треками
+  /// Сопоставляет записи M3U с имеющимися локальными треками
   /// или формирует корректные [Track] записи для прямых URL и локальных путей.
   static List<Track> resolveEntries({
     required ParsedM3uPlaylist parsed,
     required List<Track> libraryTracks,
-    required List<Track> onlineTracks,
   }) {
     final byUriLower = <String, Track>{};
     final byMediaUriLower = <String, Track>{};
     final byBasenameLower = <String, List<Track>>{};
 
-    void indexTracks(List<Track> list) {
-      for (final t in list) {
-        byUriLower.putIfAbsent(t.sourceUri.toLowerCase(), () => t);
-        byMediaUriLower.putIfAbsent(t.mediaSourceUri.toLowerCase(), () => t);
-        final base = p.basename(t.mediaSourceUri).toLowerCase();
-        if (base.isNotEmpty) {
-          byBasenameLower.putIfAbsent(base, () => <Track>[]).add(t);
-        }
+    for (final t in libraryTracks) {
+      byUriLower.putIfAbsent(t.sourceUri.toLowerCase(), () => t);
+      byMediaUriLower.putIfAbsent(t.mediaSourceUri.toLowerCase(), () => t);
+      final base = p.basename(t.mediaSourceUri).toLowerCase();
+      if (base.isNotEmpty) {
+        byBasenameLower.putIfAbsent(base, () => <Track>[]).add(t);
       }
     }
-
-    indexTracks(libraryTracks);
-    indexTracks(onlineTracks);
 
     final resolved = <Track>[];
     final nowMs = DateTime.now().millisecondsSinceEpoch;

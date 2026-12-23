@@ -41,10 +41,8 @@ class _FakeAppDatabase implements AppDatabase {
   _FakeAppDatabase(this.tracks);
 
   final List<Track> tracks;
-  final List<Track> onlineTracks = [];
   final List<UserPlaylist> _playlists = [];
   final Map<int, List<Track>> _playlistTracks = {};
-  int _nextOnlineId = 1;
   int _nextPlaylistId = 1;
 
   @override
@@ -144,42 +142,6 @@ class _FakeAppDatabase implements AppDatabase {
     required List<Track> updatedOrNewTracks,
     required Set<String> activeSourceUris,
   }) async {}
-
-  @override
-  Future<List<Track>> getOnlineTracks() async =>
-      List<Track>.unmodifiable(onlineTracks);
-
-  @override
-  Future<Track> upsertOnlineTrack(Track track) async {
-    final idx = onlineTracks.indexWhere((t) => t.sourceUri == track.sourceUri);
-    if (idx >= 0) {
-      final updated = track.copyWith(id: onlineTracks[idx].id);
-      onlineTracks[idx] = updated;
-      return updated;
-    }
-    final created = track.copyWith(id: _nextOnlineId++);
-    onlineTracks.insert(0, created);
-    return created;
-  }
-
-  @override
-  Future<void> deleteOnlineTrack(String sourceUri) async {
-    onlineTracks.removeWhere((t) => t.sourceUri == sourceUri);
-  }
-
-  @override
-  Future<List<Track>> searchOnlineTracks(String query) async {
-    final q = normalizeSearchText(query);
-    if (q.isEmpty) return getOnlineTracks();
-    return onlineTracks
-        .where(
-          (t) =>
-              matchesNormalizedSearch(t.title, q) ||
-              matchesNormalizedSearch(t.artist, q) ||
-              matchesNormalizedSearch(t.album, q),
-        )
-        .toList(growable: false);
-  }
 
   @override
   Future<List<UserPlaylist>> getPlaylists() async {
@@ -1163,7 +1125,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.8.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '2.9.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);

@@ -4,8 +4,8 @@
     <!-- Фоновое воспроизведение, уведомление в шторке и медиа-сессия.
          Доступ к музыке идёт исключительно через системный Storage Access Framework (SAF),
          поэтому приложению не нужны широкие разрешения на память устройства.
-         INTERNET используется только для опционального онлайн-поиска музыки
-         (и встроенных обновлений в стандартной сборке). -->
+         INTERNET используется только для проверки и загрузки обновлений
+         из GitHub Releases в стандартной сборке. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

@@ -33,31 +33,40 @@ class PlaylistDetailScreen extends ConsumerStatefulWidget {
 class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   Future<void> _exportM3u8(UserPlaylist playlist, List<Track> tracks) async {
     final s = AppStrings.of(context);
-    final baseDir = tracks.isNotEmpty && !tracks.first.folderUri.startsWith('content://')
-        ? tracks.first.folderUri
-        : null;
-    final content = await ref
-        .read(playlistsProvider.notifier)
-        .exportM3u8Content(playlist, baseDirPath: baseDir);
-    final safeName = playlist.name
-        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
-        .trim();
-    final fileName = '${safeName.isEmpty ? 'playlist' : safeName}.m3u8';
-    final savedUri = await FilePicker.saveFile(
-      dialogTitle: s.exportM3u8DialogTitle,
-      fileName: fileName,
-      bytes: Uint8List.fromList(utf8.encode(content)),
-      mimeType: 'audio/x-mpegurl',
-    );
-    if (savedUri == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(s.playlistSavedSnack(p.basename(savedUri.path))),
-          duration: const Duration(seconds: 2),
-        ),
+    try {
+      final baseDir = tracks.isNotEmpty && !tracks.first.folderUri.startsWith('content://')
+          ? tracks.first.folderUri
+          : null;
+      final content = await ref
+          .read(playlistsProvider.notifier)
+          .exportM3u8Content(playlist, baseDirPath: baseDir);
+      final safeName = playlist.name
+          .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+          .trim();
+      final fileName = '${safeName.isEmpty ? 'playlist' : safeName}.m3u8';
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: s.exportM3u8DialogTitle,
+        fileName: fileName,
+        bytes: Uint8List.fromList(utf8.encode(content)),
+        mimeType: 'audio/x-mpegurl',
       );
+      if (savedUri == null || !mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(s.playlistSavedSnack(p.basename(savedUri.path))),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.loadError(e))),
+        );
+    }
   }
 
   Future<void> _renamePlaylist(UserPlaylist playlist) async {

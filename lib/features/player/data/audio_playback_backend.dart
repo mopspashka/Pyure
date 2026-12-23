@@ -270,27 +270,11 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
         if (isRemote) {
           await platform.setProperty('cache', 'yes');
           await platform.setProperty('demuxer-max-bytes', '16MiB');
-          await platform.setProperty(
-            'referrer',
-            source.toLowerCase().contains('ccmixter.org')
-                ? 'https://ccmixter.org/'
-                : '',
-          );
-        } else {
-          await platform.setProperty('referrer', '');
-          if (Platform.isAndroid) {
-            await platform.setProperty('cache', 'no');
-          }
+        } else if (Platform.isAndroid) {
+          await platform.setProperty('cache', 'no');
         }
       }
     } catch (_) {}
-  }
-
-  Map<String, String>? _headersForSource(String source) {
-    if (source.toLowerCase().contains('ccmixter.org')) {
-      return const {'Referer': 'https://ccmixter.org/'};
-    }
-    return null;
   }
 
   @override
@@ -321,17 +305,22 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
             }
           } catch (_) {}
 
-          final media = Media(
-            source,
-            httpHeaders: _headersForSource(source),
-            start: validStart,
-          );
+          final media = Media(source, start: validStart);
           platform.current = [media];
           platform.state = platform.state.copyWith(
             playlist: Playlist([media], index: 0),
           );
           platform.isPlayingStateChangeAllowed = play;
+          await platform.setProperty(
+            'start',
+            validStart != null
+                ? (validStart.inMilliseconds / 1000.0).toStringAsFixed(3)
+                : 'none',
+          );
           await platform.command(['loadfile', media.uri, 'replace']);
+          if (validStart != null) {
+            await platform.setProperty('start', 'none');
+          }
           await platform.setProperty('pause', play ? 'no' : 'yes');
           platform.state = platform.state.copyWith(
             playing: play,
@@ -343,14 +332,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       }
 
       _hasOpenedInitialMedia = true;
-      await _player.open(
-        Media(
-          source,
-          httpHeaders: _headersForSource(source),
-          start: validStart,
-        ),
-        play: play,
-      );
+      await _player.open(Media(source, start: validStart), play: play);
       _emitPlaying(play);
     });
   }
@@ -382,11 +364,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       final validStart = (initialSeek != null && initialSeek > Duration.zero)
           ? initialSeek
           : null;
-      final media = Media(
-        nextSource,
-        httpHeaders: _headersForSource(nextSource),
-        start: validStart,
-      );
+      final media = Media(nextSource, start: validStart);
       _queuedNextSource = nextSource;
       _expectingGaplessAdvance = true;
       await _player.add(media);

@@ -96,12 +96,16 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
           // ForegroundServiceStartNotAllowedException при переходе на следующий трек.
           androidStopForegroundOnPause: false,
         ),
-      );
+      ).timeout(const Duration(seconds: 6));
 
       AudioSession? session;
       try {
-        session = await AudioSession.instance;
-        await session.configure(const AudioSessionConfiguration.music());
+        session = await AudioSession.instance.timeout(
+          const Duration(seconds: 3),
+        );
+        await session
+            .configure(const AudioSessionConfiguration.music())
+            .timeout(const Duration(seconds: 3));
       } catch (_) {
         session = null;
       }
@@ -224,7 +228,9 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
       _lastMediaItemDuration = validDuration;
 
       final artPath = track.artworkPath;
-      final artUri = (artPath != null && artPath.isNotEmpty)
+      final artUri = (artPath != null &&
+              artPath.isNotEmpty &&
+              !isAssetArtworkPath(artPath))
           ? (isRemoteHttpSource(artPath)
                 ? Uri.tryParse(artPath)
                 : Uri.file(artPath))
@@ -348,6 +354,149 @@ class _PyureAudioHandler extends BaseAudioHandler with SeekHandler {
     if (!isPlaying) {
       await stop();
     }
+  }
+}
+
+/// Ленивая обёртка над [SystemMediaBridge], запускающая системный сервис
+/// асинхронно после старта UI, чтобы холодный запуск Android никогда не зависал
+/// на сплэш-экране с иконкой приложения.
+class DeferredSystemMediaBridge implements SystemMediaBridge {
+  DeferredSystemMediaBridge({
+    Future<SystemMediaBridge> Function()? initializer,
+  }) : _initializer = initializer ?? AudioServiceMediaBridge.initialize;
+
+  final Future<SystemMediaBridge> Function() _initializer;
+
+  SystemMediaBridge? _delegate;
+  Future<void>? _initFuture;
+  bool _disposed = false;
+  bool _initFailed = false;
+  bool _retriedAfterFailure = false;
+
+  MediaControlCallbacks? _pendingCallbacks;
+  bool _hasPendingMetadata = false;
+  Track? _pendingTrack;
+  Duration _pendingDuration = Duration.zero;
+  ({bool hasTrack, bool isPlaying, bool isLoading, Duration position})?
+  _pendingPlaybackState;
+  bool _pendingActivate = false;
+
+  /// Запускает фоновую инициализацию без блокировки `runApp()`.
+  void start() {
+    if (_disposed || _delegate != null || _initFuture != null) return;
+    Future<void>.microtask(_ensureInitialized);
+  }
+
+  Future<void> _ensureInitialized() {
+    if (_disposed || _delegate != null) return Future<void>.value();
+    final existing = _initFuture;
+    if (existing != null) return existing;
+
+    final future = () async {
+      try {
+        final bridge = await _initializer();
+        if (_disposed) {
+          await bridge.dispose();
+          return;
+        }
+        if (bridge is NoopSystemMediaBridge) {
+          _initFailed = true;
+          return;
+        }
+        _delegate = bridge;
+        _initFailed = false;
+
+        final cb = _pendingCallbacks;
+        if (cb != null) {
+          bridge.bindCallbacks(cb);
+        }
+        if (_hasPendingMetadata) {
+          await bridge.updateTrackMetadata(_pendingTrack, _pendingDuration);
+        }
+        final pb = _pendingPlaybackState;
+        if (pb != null) {
+          await bridge.updatePlaybackState(
+            hasTrack: pb.hasTrack,
+            isPlaying: pb.isPlaying,
+            isLoading: pb.isLoading,
+            position: pb.position,
+          );
+        }
+        if (_pendingActivate) {
+          await bridge.activateAudioSession();
+        }
+      } catch (_) {
+        _initFailed = true;
+      } finally {
+        _initFuture = null;
+      }
+    }();
+    _initFuture = future;
+    return future;
+  }
+
+  @override
+  void bindCallbacks(MediaControlCallbacks callbacks) {
+    _pendingCallbacks = callbacks;
+    _delegate?.bindCallbacks(callbacks);
+  }
+
+  @override
+  Future<void> activateAudioSession() async {
+    _pendingActivate = true;
+    final delegate = _delegate;
+    if (delegate != null) {
+      await delegate.activateAudioSession();
+      return;
+    }
+    if (_initFailed && !_retriedAfterFailure && !_disposed) {
+      _retriedAfterFailure = true;
+      _initFuture = null;
+      unawaited(_ensureInitialized());
+    }
+  }
+
+  @override
+  Future<void> updateTrackMetadata(Track? track, Duration duration) async {
+    _hasPendingMetadata = true;
+    _pendingTrack = track;
+    _pendingDuration = duration;
+    final delegate = _delegate;
+    if (delegate != null) {
+      await delegate.updateTrackMetadata(track, duration);
+    }
+  }
+
+  @override
+  Future<void> updatePlaybackState({
+    required bool hasTrack,
+    required bool isPlaying,
+    required bool isLoading,
+    required Duration position,
+  }) async {
+    _pendingPlaybackState = (
+      hasTrack: hasTrack,
+      isPlaying: isPlaying,
+      isLoading: isLoading,
+      position: position,
+    );
+    final delegate = _delegate;
+    if (delegate != null) {
+      await delegate.updatePlaybackState(
+        hasTrack: hasTrack,
+        isPlaying: isPlaying,
+        isLoading: isLoading,
+        position: position,
+      );
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    _disposed = true;
+    final delegate = _delegate;
+    _delegate = null;
+    await delegate?.dispose();
   }
 }
 

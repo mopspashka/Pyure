@@ -17,28 +17,41 @@ import 'features/player/presentation/player_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
-      ),
-    );
+    try {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+      );
+    } catch (_) {}
   }
   final isDesktop =
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
   PaintingBinding.instance.imageCache
     ..maximumSize = isDesktop ? 2500 : 1200
     ..maximumSizeBytes = (isDesktop ? 384 : 192) << 20;
-  MediaKit.ensureInitialized();
-  initDesktopDatabaseIfNeeded();
+  try {
+    MediaKit.ensureInitialized();
+  } catch (_) {}
+  try {
+    initDesktopDatabaseIfNeeded();
+  } catch (_) {}
 
-  final store = await PortableStorage.openPreferencesStore();
-  final mediaBridge = await AudioServiceMediaBridge.initialize();
+  KeyValueStore store;
+  try {
+    store = await PortableStorage.openPreferencesStore().timeout(
+      const Duration(seconds: 4),
+    );
+  } catch (_) {
+    store = InMemoryKeyValueStore();
+  }
+  final mediaBridge = DeferredSystemMediaBridge()..start();
 
   runApp(
     ProviderScope(

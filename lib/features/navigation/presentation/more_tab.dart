@@ -12,15 +12,8 @@ import 'navigation_provider.dart';
 
 /// Вкладка «Ещё»: дополнительные разделы (Папки, Плейлисты, Поиск),
 /// настройка закреплённых вкладок («Добавить») и управление папками с музыкой.
-class MoreTab extends ConsumerStatefulWidget {
+class MoreTab extends ConsumerWidget {
   const MoreTab({super.key});
-
-  @override
-  ConsumerState<MoreTab> createState() => _MoreTabState();
-}
-
-class _MoreTabState extends ConsumerState<MoreTab> {
-  bool _showPinEditor = false;
 
   String _sectionTitle(AppStrings s, MoreSection section) {
     return switch (section) {
@@ -31,8 +24,9 @@ class _MoreTabState extends ConsumerState<MoreTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final activeSection = ref.watch(moreSectionProvider);
+    final showPinEditor = ref.watch(morePinEditorOpenProvider);
     final pinnedSections = ref.watch(pinnedSectionsProvider);
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
@@ -82,7 +76,7 @@ class _MoreTabState extends ConsumerState<MoreTab> {
       );
     }
 
-    if (_showPinEditor) {
+    if (showPinEditor) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -95,7 +89,8 @@ class _MoreTabState extends ConsumerState<MoreTab> {
             child: Row(
               children: [
                 TextButton.icon(
-                  onPressed: () => setState(() => _showPinEditor = false),
+                  onPressed: () =>
+                      ref.read(morePinEditorOpenProvider.notifier).close(),
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: Text(s.moreTitle),
                 ),
@@ -259,7 +254,8 @@ class _MoreTabState extends ConsumerState<MoreTab> {
                           Icons.chevron_right_rounded,
                           color: pyure.subtleText,
                         ),
-                        onTap: () => setState(() => _showPinEditor = true),
+                        onTap: () =>
+                            ref.read(morePinEditorOpenProvider.notifier).open(),
                       ),
                     ],
                   ),

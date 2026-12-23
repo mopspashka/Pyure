@@ -112,7 +112,6 @@ class PlaylistsNotifier extends Notifier<PlaylistsState> {
     final tracks = M3uCodec.resolveEntries(
       parsed: parsed,
       libraryTracks: libraryTracks,
-      onlineTracks: const [],
     );
 
     final fallbackName = p.basenameWithoutExtension(fileName).trim();
@@ -153,6 +152,6 @@ final playlistTracksProvider = FutureProvider.family<List<Track>, int>((
   playlistId,
 ) async {
   ref.watch(playlistsProvider);
-  ref.watch(libraryProvider.select((s) => s.tracks.length));
+  ref.watch(libraryProvider.select((s) => s.tracks));
   return ref.read(appDatabaseProvider).getPlaylistTracks(playlistId);
 });

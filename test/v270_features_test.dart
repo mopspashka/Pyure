@@ -105,18 +105,6 @@ class _TestAppDatabase implements AppDatabase {
   }) async => const [];
 
   @override
-  Future<List<Track>> getOnlineTracks() async => const [];
-
-  @override
-  Future<Track> upsertOnlineTrack(Track track) async => track;
-
-  @override
-  Future<void> deleteOnlineTrack(String sourceUri) async {}
-
-  @override
-  Future<List<Track>> searchOnlineTracks(String query) async => const [];
-
-  @override
   Future<List<UserPlaylist>> getPlaylists() async => const [];
 
   @override
@@ -385,9 +373,11 @@ void main() {
       );
 
       expect(lp.trackCount, 2);
+      expect(lp.artworkPath, 'C:/art/lp.jpg');
       expect(singles.title, 'Отдельное');
       expect(singles.artist, MetadataFallbackResolver.variousArtists);
       expect(singles.trackCount, 2);
+      expect(singles.artworkPath, kAppIconArtworkUri);
 
       final singleTracks = MetadataFallbackResolver.resolveTracksForAlbum(
         tracks,
@@ -401,6 +391,85 @@ void main() {
       expect(singleTracks[0].artworkPath, 'C:/art/s1.jpg');
       expect(singleTracks[1].artist, 'Artist Two');
       expect(singleTracks[1].artworkPath, 'C:/art/s2.jpg');
+    });
+
+    test('assigns app icon cover to singles collections while keeping per-track artwork', () {
+      const collectionTracks = [
+        Track(
+          id: 10,
+          title: 'Track 1',
+          artist: 'Нежеголь',
+          album: 'Нежеголь - Синглы',
+          albumKey: 'album:нежеголь - синглы',
+          sourceUri: 'sample://n1.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Нежеголь - Синглы',
+          durationMs: 180000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 5000,
+          lastModifiedMs: 1000,
+          artworkPath: 'C:/art/n1.jpg',
+        ),
+        Track(
+          id: 11,
+          title: 'Track 2',
+          artist: 'Нежеголь',
+          album: 'Нежеголь - Синглы',
+          albumKey: 'album:нежеголь - синглы',
+          sourceUri: 'sample://n2.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Нежеголь - Синглы',
+          durationMs: 200000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 5100,
+          lastModifiedMs: 1000,
+          artworkPath: 'C:/art/n2.jpg',
+        ),
+        Track(
+          id: 12,
+          title: 'Single A',
+          artist: 'Burzum',
+          album: 'Burzum - Singles',
+          albumKey: 'album:burzum - singles',
+          sourceUri: 'sample://b1.flac',
+          folderUri: 'sample://root',
+          parentFolderName: 'Burzum - Singles',
+          durationMs: 210000,
+          addedAtEpochMs: 3000,
+          fileSizeBytes: 9000,
+          lastModifiedMs: 1000,
+          artworkPath: 'C:/art/b1.jpg',
+        ),
+        Track(
+          id: 13,
+          title: 'Single B',
+          artist: 'Burzum',
+          album: 'Burzum - Singles',
+          albumKey: 'album:burzum - singles',
+          sourceUri: 'sample://b2.flac',
+          folderUri: 'sample://root',
+          parentFolderName: 'Burzum - Singles',
+          durationMs: 220000,
+          addedAtEpochMs: 4000,
+          fileSizeBytes: 9200,
+          lastModifiedMs: 1000,
+          artworkPath: 'C:/art/b2.jpg',
+        ),
+      ];
+
+      final albums = MetadataFallbackResolver.aggregateAlbums(
+        collectionTracks,
+        sortOrder: AlbumSortOrder.title,
+      );
+      expect(albums.length, 2);
+      for (final album in albums) {
+        expect(album.artworkPath, kAppIconArtworkUri);
+        expect(MetadataFallbackResolver.isSinglesCollectionAlbum(album), isTrue);
+      }
+      expect(collectionTracks[0].artworkPath, 'C:/art/n1.jpg');
+      expect(collectionTracks[1].artworkPath, 'C:/art/n2.jpg');
+      expect(collectionTracks[2].artworkPath, 'C:/art/b1.jpg');
+      expect(collectionTracks[3].artworkPath, 'C:/art/b2.jpg');
     });
 
     testWidgets(
@@ -816,4 +885,114 @@ void main() {
       },
     );
   });
+
+  group('v2.9 DeferredSystemMediaBridge non-blocking startup', () {
+    test('replays buffered callbacks, metadata, and playback state and retries after failure', () async {
+      final initCompleter = Completer<SystemMediaBridge>();
+      final recording = _RecordingBridge();
+      var attempts = 0;
+
+      final bridge = DeferredSystemMediaBridge(
+        initializer: () async {
+          attempts++;
+          if (attempts == 1) {
+            return NoopSystemMediaBridge();
+          }
+          return initCompleter.future;
+        },
+      );
+
+      final callbacks = MediaControlCallbacks(
+        onPlay: () async {},
+        onPause: () async {},
+        onNext: () async {},
+        onPrevious: () async {},
+        onSeek: (_) async {},
+        onStop: () async {},
+        onBecomingNoisy: () async {},
+        onDuckChanged: (_) async {},
+        onPauseForInterruption: () async {},
+        onResumeFromInterruption: () async {},
+      );
+      const track = Track(
+        id: 1,
+        title: 'Test Track',
+        artist: 'Artist',
+        album: 'Singles',
+        albumKey: 'album:singles',
+        sourceUri: 'sample://1.mp3',
+        folderUri: 'sample://root',
+        parentFolderName: 'Singles',
+        durationMs: 180000,
+        addedAtEpochMs: 1000,
+        fileSizeBytes: 5000,
+        lastModifiedMs: 1000,
+        artworkPath: kAppIconArtworkUri,
+      );
+
+      bridge.start();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(attempts, 1);
+
+      bridge.bindCallbacks(callbacks);
+      await bridge.updateTrackMetadata(track, const Duration(seconds: 180));
+      await bridge.updatePlaybackState(
+        hasTrack: true,
+        isPlaying: true,
+        isLoading: false,
+        position: const Duration(seconds: 12),
+      );
+      await bridge.activateAudioSession();
+      expect(attempts, 2);
+
+      initCompleter.complete(recording);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(recording.boundCallbacks, same(callbacks));
+      expect(recording.lastTrack?.sourceUri, track.sourceUri);
+      expect(recording.lastPlaying, isTrue);
+      expect(recording.activatedCount, 1);
+
+      await bridge.dispose();
+      expect(recording.disposed, isTrue);
+    });
+  });
+}
+
+class _RecordingBridge implements SystemMediaBridge {
+  MediaControlCallbacks? boundCallbacks;
+  Track? lastTrack;
+  bool? lastPlaying;
+  int activatedCount = 0;
+  bool disposed = false;
+
+  @override
+  void bindCallbacks(MediaControlCallbacks callbacks) {
+    boundCallbacks = callbacks;
+  }
+
+  @override
+  Future<void> activateAudioSession() async {
+    activatedCount++;
+  }
+
+  @override
+  Future<void> updateTrackMetadata(Track? track, Duration duration) async {
+    lastTrack = track;
+  }
+
+  @override
+  Future<void> updatePlaybackState({
+    required bool hasTrack,
+    required bool isPlaying,
+    required bool isLoading,
+    required Duration position,
+  }) async {
+    lastPlaying = isPlaying;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
 }

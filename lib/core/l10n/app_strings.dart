@@ -111,8 +111,6 @@ class AppStrings {
     'View artwork fullscreen',
     'Vis omslag i fullskjerm',
   );
-  String get openArtistTooltip =>
-      _pick('Перейти к исполнителю', 'Go to artist', 'Gå til artist');
   String get artistNoTracks => _pick(
     'У этого исполнителя нет треков в библиотеке',
     'No tracks by this artist in your library',
@@ -423,10 +421,6 @@ class AppStrings {
   String get addToPlaylist =>
       _pick('Добавить в плейлист', 'Add to playlist', 'Legg til i spilleliste');
   String get sleepTimer => _pick('Таймер сна', 'Sleep timer', 'Søvntimer');
-  String get removeFromOnline =>
-      _pick('Убрать из «Онлайн»', 'Remove from Online', 'Fjern fra På nett');
-  String get addToOnline =>
-      _pick('Добавить в «Онлайн»', 'Add to Online', 'Legg til i På nett');
   String get goToAlbum => _pick('На альбом', 'Go to album', 'Gå til album');
 
   // --- Sleep Timer ---
@@ -449,51 +443,6 @@ class AppStrings {
     'Осталось: $formatted',
     'Remaining: $formatted',
     'Gjenstår: $formatted',
-  );
-
-  // --- Online Tab ---
-
-  String get onlineTitle => _pick('Онлайн', 'Online', 'På nett');
-  String get onlineSubtitleEmpty => _pick(
-    'Добавленные онлайн-треки',
-    'Saved online tracks',
-    'Lagrede nettspor',
-  );
-  String get findTracks => _pick('Найти треки', 'Find tracks', 'Finn spor');
-  String get filterSavedTracksHint => _pick(
-    'Фильтр по добавленным трекам...',
-    'Filter saved tracks...',
-    'Filtrer lagrede spor...',
-  );
-  String get onlineEmptyTitle => _pick(
-    'Онлайн-библиотека пока пуста',
-    'Your online library is empty',
-    'Nettbiblioteket er tomt',
-  );
-  String get onlineEmptySubtitle => _pick(
-    'Ищите музыку на YouTube — добавленные треки появятся здесь.',
-    'Search music on YouTube — saved tracks will appear here.',
-    'Søk etter musikk på YouTube – lagrede spor vises her.',
-  );
-  String get goToOnlineSearch => _pick(
-    'Перейти к онлайн-поиску',
-    'Go to online search',
-    'Gå til nettsøk',
-  );
-  String onlineFilterEmpty(String query) => _pick(
-    'Ничего не найдено в «Онлайн» по запросу «$query»',
-    'No matches in Online for "$query"',
-    'Ingen treff i På nett for «$query»',
-  );
-  String removedFromOnlineSnack(String title) => _pick(
-    'Удалено из «Онлайн»: $title',
-    'Removed from Online: $title',
-    'Fjernet fra På nett: $title',
-  );
-  String addedToOnlineSnack(String title) => _pick(
-    'Добавлено во вкладку «Онлайн»: $title',
-    'Added to Online: $title',
-    'Lagt til i På nett: $title',
   );
 
   // --- Playlists ---
@@ -617,7 +566,6 @@ class AppStrings {
   String get searchByArtist =>
       _pick('По исполнителю', 'By artist', 'Etter artist');
   String get searchByTitle => _pick('По названию', 'By title', 'Etter tittel');
-  String get quickTagPopular => _pick('Популярное', 'Popular', 'Populært');
   String get offlineSearchEmptyTitle => _pick(
     'Мгновенный оффлайн-поиск',
     'Instant offline search',
@@ -683,33 +631,11 @@ class AppStrings {
     'Track, artist, or album...',
     'Spor, artist eller album...',
   );
-  String get onlineHintArtist => _pick(
-    'Исполнитель онлайн...',
-    'Artist online...',
-    'Artist på nett...',
-  );
-  String get onlineHintTitle => _pick(
-    'Название трека или альбома онлайн...',
-    'Online track or album title...',
-    'Sportittel eller album på nett...',
-  );
-  String get onlineHintAll => _pick(
-    'Трек или исполнитель...',
-    'Track or artist...',
-    'Spor eller artist...',
-  );
-  String get searchOnlineTooltip =>
-      _pick('Найти онлайн', 'Search online', 'Søk på nett');
 
   // --- Settings Sheet ---
 
   String get musicFoldersSection =>
       _pick('Папки с музыкой', 'Music folders', 'Musikkmapper');
-  String get musicFoldersHint => _pick(
-    'Вы можете добавить несколько папок — все треки объединяются в общую библиотеку.',
-    'Add one or more folders — all tracks are combined into a single library.',
-    'Legg til én eller flere mapper – alle spor samles i ett felles bibliotek.',
-  );
   String get removeFolderTooltip =>
       _pick('Удалить папку', 'Remove folder', 'Fjern mappe');
   String get languageSection =>
@@ -735,21 +661,6 @@ class AppStrings {
     'Velg lydkort, hodetelefoner eller ekstern DAC direkte via libmpv.',
   );
   String get updates => _pick('Обновления', 'Updates', 'Oppdateringer');
-  String get aboutPortableSubtitle => _pick(
-    'Данные и настройки хранятся в pyure_data рядом с exe • Проверка SHA-256',
-    'Data and settings are stored in pyure_data next to the exe • SHA-256 verified',
-    'Data og innstillinger lagres i pyure_data ved siden av exe • SHA-256-verifisert',
-  );
-  String get aboutStandardSubtitle => _pick(
-    'True Gapless • CUE • ReplayGain • M3U8 • SHA-256 обновления',
-    'True Gapless • CUE • ReplayGain • M3U8 • SHA-256 updates',
-    'True Gapless • CUE • ReplayGain • M3U8 • SHA-256-oppdateringer',
-  );
-  String get aboutMinimalSubtitle => _pick(
-    'True Gapless • CUE • ReplayGain • M3U8',
-    'True Gapless • CUE • ReplayGain • M3U8',
-    'True Gapless • CUE • ReplayGain • M3U8',
-  );
 
   // --- Update Dialog ---
 

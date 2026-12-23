@@ -8,7 +8,6 @@ import '../models/search_by_mode.dart';
 import '../models/track.dart';
 import '../models/track_sort_order.dart';
 import '../platform/portable_storage.dart';
-import '../utils/audio_formats.dart';
 import '../utils/formatters.dart';
 
 /// Инициализирует FFI-драйвер SQLite для десктопных платформ.
@@ -398,18 +397,7 @@ class AppDatabase {
 
   Future<Track?> findTrackByIdOrUri({int? id, String? sourceUri}) async {
     final db = await _getDb();
-    if (sourceUri != null &&
-        sourceUri.isNotEmpty &&
-        isRemoteHttpSource(sourceUri)) {
-      final onlineRows = await db.query(
-        'online_tracks',
-        where: 'source_uri = ?',
-        whereArgs: [sourceUri],
-        limit: 1,
-      );
-      if (onlineRows.isNotEmpty) return Track.fromMap(onlineRows.first);
-    }
-    if (id != null && !(sourceUri != null && isRemoteHttpSource(sourceUri))) {
+    if (id != null) {
       final rows = await db.query(
         'tracks',
         where: 'id = ?',
@@ -426,80 +414,8 @@ class AppDatabase {
         limit: 1,
       );
       if (rows.isNotEmpty) return Track.fromMap(rows.first);
-      final onlineRows = await db.query(
-        'online_tracks',
-        where: 'source_uri = ?',
-        whereArgs: [sourceUri],
-        limit: 1,
-      );
-      if (onlineRows.isNotEmpty) return Track.fromMap(onlineRows.first);
     }
     return null;
-  }
-
-  Future<List<Track>> getOnlineTracks() async {
-    final db = await _getDb();
-    final rows = await db.query(
-      'online_tracks',
-      orderBy: 'added_at_epoch_ms DESC, id DESC',
-    );
-    return rows.map(Track.fromMap).toList(growable: false);
-  }
-
-  Future<Track> upsertOnlineTrack(Track track) async {
-    final db = await _getDb();
-    final values = track.toInsertMap();
-    final existing = await db.query(
-      'online_tracks',
-      columns: const ['id'],
-      where: 'source_uri = ?',
-      whereArgs: [track.sourceUri],
-      limit: 1,
-    );
-    if (existing.isNotEmpty) {
-      final existingId = existing.first['id'] as int;
-      await db.update(
-        'online_tracks',
-        values,
-        where: 'id = ?',
-        whereArgs: [existingId],
-      );
-      return track.copyWith(id: existingId);
-    }
-    final newId = await db.insert('online_tracks', values);
-    return track.copyWith(id: newId);
-  }
-
-  Future<void> deleteOnlineTrack(String sourceUri) async {
-    final db = await _getDb();
-    await db.delete(
-      'online_tracks',
-      where: 'source_uri = ?',
-      whereArgs: [sourceUri],
-    );
-  }
-
-  Future<List<Track>> searchOnlineTracks(String query) async {
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) return getOnlineTracks();
-
-    final escaped = normalized
-        .replaceAll(r'\', r'\\')
-        .replaceAll('%', r'\%')
-        .replaceAll('_', r'\_');
-    final pattern = '%$escaped%';
-
-    final db = await _getDb();
-    final rows = await db.query(
-      'online_tracks',
-      where:
-          "title_norm LIKE ? ESCAPE '\\' "
-          "OR artist_norm LIKE ? ESCAPE '\\' "
-          "OR album_norm LIKE ? ESCAPE '\\'",
-      whereArgs: [pattern, pattern, pattern],
-      orderBy: 'added_at_epoch_ms DESC, id DESC',
-    );
-    return rows.map(Track.fromMap).toList(growable: false);
   }
 
   /// Мгновенный регистронезависимый поиск (кириллица/латиница/ё→е)
@@ -670,15 +586,6 @@ class AppDatabase {
       for (final lr in libRows) {
         final t = Track.fromMap(lr);
         liveByUri[t.sourceUri] = t;
-      }
-      final onlineRows = await db.query(
-        'online_tracks',
-        where: 'source_uri IN ($placeholders)',
-        whereArgs: slice,
-      );
-      for (final orow in onlineRows) {
-        final t = Track.fromMap(orow);
-        liveByUri.putIfAbsent(t.sourceUri, () => t);
       }
     }
 

@@ -379,42 +379,30 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final savedMode = prefs.getLastQueueMode();
       final savedAlbumKey = prefs.getLastQueueAlbumKey();
       late final List<Track> allTracks;
-      if (isRemoteHttpSource(track.sourceUri)) {
-        _queueMode = 'online';
-        _queueAlbumKey = null;
-        allTracks = await db.getOnlineTracks();
-      } else {
-        final targetAlbumKey =
-            (savedAlbumKey != null && savedAlbumKey.isNotEmpty)
-                ? savedAlbumKey
-                : track.albumKey;
-        final shouldRestoreAlbum =
-            savedMode == 'album' ||
-            (savedMode == null && targetAlbumKey.isNotEmpty);
-        if (shouldRestoreAlbum && targetAlbumKey.isNotEmpty) {
-          final List<Track> albumTracks;
-          if (targetAlbumKey == MetadataFallbackResolver.singlesAlbumKey) {
-            final all = await db.getAllTracks(
-              sortOrder: prefs.getTrackSortOrder(),
-            );
-            albumTracks = MetadataFallbackResolver.resolveTracksForAlbum(
-              all,
-              targetAlbumKey,
-            );
-          } else {
-            albumTracks = await db.getTracksByAlbum(targetAlbumKey);
-          }
-          if (albumTracks.isNotEmpty) {
-            _queueMode = 'album';
-            _queueAlbumKey = targetAlbumKey;
-            allTracks = albumTracks;
-          } else {
-            _queueMode = 'library';
-            _queueAlbumKey = null;
-            allTracks = await db.getAllTracks(
-              sortOrder: prefs.getTrackSortOrder(),
-            );
-          }
+      final targetAlbumKey =
+          (savedAlbumKey != null && savedAlbumKey.isNotEmpty)
+          ? savedAlbumKey
+          : track.albumKey;
+      final shouldRestoreAlbum =
+          savedMode == 'album' ||
+          (savedMode == null && targetAlbumKey.isNotEmpty);
+      if (shouldRestoreAlbum && targetAlbumKey.isNotEmpty) {
+        final List<Track> albumTracks;
+        if (targetAlbumKey == MetadataFallbackResolver.singlesAlbumKey) {
+          final all = await db.getAllTracks(
+            sortOrder: prefs.getTrackSortOrder(),
+          );
+          albumTracks = MetadataFallbackResolver.resolveTracksForAlbum(
+            all,
+            targetAlbumKey,
+          );
+        } else {
+          albumTracks = await db.getTracksByAlbum(targetAlbumKey);
+        }
+        if (albumTracks.isNotEmpty) {
+          _queueMode = 'album';
+          _queueAlbumKey = targetAlbumKey;
+          allTracks = albumTracks;
         } else {
           _queueMode = 'library';
           _queueAlbumKey = null;
@@ -422,6 +410,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
             sortOrder: prefs.getTrackSortOrder(),
           );
         }
+      } else {
+        _queueMode = 'library';
+        _queueAlbumKey = null;
+        allTracks = await db.getAllTracks(
+          sortOrder: prefs.getTrackSortOrder(),
+        );
       }
       if (!ref.mounted || _transitionGeneration > 0) return;
 
@@ -488,10 +482,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (tracks.isEmpty) return;
     final safeIndex = initialIndex.clamp(0, tracks.length - 1);
 
-    if (tracks.every((t) => isRemoteHttpSource(t.sourceUri))) {
-      _queueMode = 'online';
-      _queueAlbumKey = null;
-    } else if (queueAlbumKey != null && queueAlbumKey.isNotEmpty) {
+    if (queueAlbumKey != null && queueAlbumKey.isNotEmpty) {
       _queueMode = 'album';
       _queueAlbumKey = queueAlbumKey;
     } else {
@@ -996,8 +987,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
+    final isAsset = isAssetArtworkPath(artworkPath);
     final isRemote = isRemoteHttpSource(artworkPath);
-    if (!isRemote) {
+    if (!isAsset && !isRemote) {
       final file = File(artworkPath);
       if (!await file.exists()) {
         _cacheAmbientColor(artworkPath, null);
@@ -1006,9 +998,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
 
     try {
-      final ImageProvider baseProvider = isRemote
-          ? NetworkImage(artworkPath)
-          : FileImage(File(artworkPath));
+      final ImageProvider baseProvider = isAsset
+          ? AssetImage(assetArtworkPath(artworkPath))
+          : (isRemote
+                ? NetworkImage(artworkPath)
+                : FileImage(File(artworkPath)));
       final scheme = await ColorScheme.fromImageProvider(
         provider: ResizeImage(baseProvider, width: 64),
         brightness: Brightness.dark,

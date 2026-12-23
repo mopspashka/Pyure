@@ -48,6 +48,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final pinnedSections = ref.watch(pinnedSectionsProvider);
     final activePinned = ref.watch(activePinnedSectionProvider);
     final moreSection = ref.watch(moreSectionProvider);
+    final isPinEditorOpen = ref.watch(morePinEditorOpenProvider);
     final isScanning = ref.watch(libraryProvider.select((st) => st.isScanning));
     final updateSummary = ref.watch(
       updateProvider.select(
@@ -180,6 +181,8 @@ class _AppShellState extends ConsumerState<AppShell> {
               ref.read(navigationProvider.notifier).selectTab(AppTab.albums);
             } else if (currentTab == AppTab.more && moreSection != null) {
               ref.read(moreSectionProvider.notifier).close();
+            } else if (currentTab == AppTab.more && isPinEditorOpen) {
+              ref.read(morePinEditorOpenProvider.notifier).close();
             } else if (currentTab != AppTab.albums) {
               ref.read(navigationProvider.notifier).selectTab(AppTab.albums);
             }

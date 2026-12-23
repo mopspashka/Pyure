@@ -127,6 +127,24 @@ final moreSectionProvider =
       MoreSectionNotifier.new,
     );
 
+class MorePinEditorOpenNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void open() {
+    state = true;
+  }
+
+  void close() {
+    state = false;
+  }
+}
+
+final morePinEditorOpenProvider =
+    NotifierProvider<MorePinEditorOpenNotifier, bool>(
+      MorePinEditorOpenNotifier.new,
+    );
+
 class NavigationNotifier extends Notifier<AppTab> {
   @override
   AppTab build() {
@@ -142,6 +160,7 @@ class NavigationNotifier extends Notifier<AppTab> {
     if (tab == AppTab.more && state == AppTab.more) {
       // Повторное нажатие на «Ещё» возвращает в корень раздела «Ещё».
       ref.read(moreSectionProvider.notifier).close();
+      ref.read(morePinEditorOpenProvider.notifier).close();
       return;
     }
     state = tab;
@@ -168,6 +187,7 @@ class NavigationNotifier extends Notifier<AppTab> {
 
   void openMoreSection(MoreSection section) {
     ref.read(activePinnedSectionProvider.notifier).clear();
+    ref.read(morePinEditorOpenProvider.notifier).close();
     ref.read(moreSectionProvider.notifier).open(section);
     state = AppTab.more;
     unawaited(

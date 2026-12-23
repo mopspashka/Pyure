@@ -2,6 +2,7 @@ import '../../../core/models/album.dart';
 import '../../../core/models/album_sort_order.dart';
 import '../../../core/models/track.dart';
 import '../../../core/platform/music_source.dart';
+import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 
 /// Результат нормализации метаданных одного MP3-файла.
@@ -29,6 +30,28 @@ abstract final class MetadataFallbackResolver {
   static const String singlesAlbumKey = '__singles__';
   static const String unknownArtist = 'Неизвестный исполнитель';
   static const String variousArtists = 'Разные исполнители';
+
+  static final RegExp _singlesWordPattern = RegExp(
+    r'(?:^|[^a-zа-я0-9])(синглы|сингл|отдельное|отдельные|singles|enkeltspor)(?:$|[^a-zа-я0-9])',
+  );
+  static final RegExp _trailingSinglePattern = RegExp(
+    r'(?:^|[\s\-–—(\[•/|])single(?:[\s)\]]*$)',
+  );
+
+  /// Возвращает `true`, если название альбома обозначает сборник синглов
+  /// (например «Нежеголь - Синглы», «Синглы», «Singles», «Artist - Single»).
+  static bool isSinglesCollectionTitle(String title) {
+    final norm = normalizeSearchText(title);
+    if (norm.isEmpty) return false;
+    return _singlesWordPattern.hasMatch(norm) ||
+        _trailingSinglePattern.hasMatch(norm);
+  }
+
+  /// Возвращает `true` для виртуального альбома «Отдельное» и альбомов-сборников синглов.
+  static bool isSinglesCollectionAlbum(Album album) {
+    return album.key == singlesAlbumKey ||
+        isSinglesCollectionTitle(album.title);
+  }
 
   static ResolvedMetadata resolve({
     required ScannedAudioEntry entry,
@@ -129,10 +152,11 @@ abstract final class MetadataFallbackResolver {
 
       final first = albumTracks.first;
       final distinctArtists = <String>{};
-      String? artwork;
+      final useAppIconCover = isSinglesCollectionTitle(first.album);
+      String? artwork = useAppIconCover ? kAppIconArtworkUri : null;
       for (final track in albumTracks) {
         distinctArtists.add(track.artist);
-        if (artwork == null || artwork.isEmpty) {
+        if (!useAppIconCover && (artwork == null || artwork.isEmpty)) {
           final path = track.artworkPath;
           if (path != null && path.isNotEmpty) {
             artwork = path;
@@ -164,15 +188,8 @@ abstract final class MetadataFallbackResolver {
       });
 
       final distinctArtists = <String>{};
-      String? singlesArtwork;
       for (final track in singlesTracks) {
         distinctArtists.add(track.artist);
-        if (singlesArtwork == null || singlesArtwork.isEmpty) {
-          final path = track.artworkPath;
-          if (path != null && path.isNotEmpty) {
-            singlesArtwork = path;
-          }
-        }
       }
 
       final singlesArtist = distinctArtists.length == 1
@@ -186,7 +203,7 @@ abstract final class MetadataFallbackResolver {
           artist: singlesArtist,
           trackCount: singlesTracks.length,
           folderUri: singlesTracks.first.folderUri,
-          artworkPath: singlesArtwork,
+          artworkPath: kAppIconArtworkUri,
         ),
       );
     }
