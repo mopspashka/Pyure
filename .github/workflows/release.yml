@@ -30,6 +30,7 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -178,6 +179,7 @@ jobs:
 
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -256,17 +258,29 @@ jobs:
 
   build-linux:
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Linux build and packaging tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libmpv-dev \
-            rpm fakeroot dpkg libarchive-tools zstd desktop-file-utils
+          APT_OPTS="-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+          for attempt in 1 2 3; do
+            echo "apt attempt $attempt..."
+            if timeout 300 sudo -E apt-get $APT_OPTS update && \
+               timeout 300 sudo -E apt-get $APT_OPTS install -y --no-install-recommends \
+                 clang cmake ninja-build pkg-config \
+                 libgtk-3-dev liblzma-dev libmpv-dev \
+                 rpm fakeroot dpkg libarchive-tools zstd desktop-file-utils; then
+              exit 0
+            fi
+            echo "apt attempt $attempt failed, retrying in 10s..."
+            sleep 10
+          done
+          exit 1
 
       - uses: subosito/flutter-action@v2
         with:
