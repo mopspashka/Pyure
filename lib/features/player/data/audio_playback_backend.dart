@@ -88,6 +88,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
   bool _expectingGaplessAdvance = false;
   ReplayGainMode _replayGainMode = ReplayGainMode.album;
   EqualizerSettings _equalizer = EqualizerSettings.flat;
+  double _userVolumeZeroToOne = 1.0;
   List<AudioOutputDevice> _currentAudioDevices = const [AudioOutputDevice.auto];
 
   void _emitPlaying(bool playing) {
@@ -242,6 +243,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
         await platform.setProperty('replaygain-clip', 'no');
         if (_equalizer.isActive) {
           await platform.setProperty('af', _equalizer.toMpvAudioFilter());
+          await _applyEffectiveVolume();
         }
 
         if (Platform.isAndroid) {
@@ -252,7 +254,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
           await platform.setProperty('audio-stream-silence', 'yes');
           await platform.setProperty('audio-samplerate', '48000');
           await platform.setProperty('audio-channels', 'stereo');
-          await platform.setProperty('audio-buffer', '1.5');
+          await platform.setProperty('audio-buffer', '0.4');
           await platform.setProperty('cache', 'no');
         }
       }
@@ -438,10 +440,16 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
   @override
   Future<void> seek(Duration position) => _player.seek(position);
 
+  Future<void> _applyEffectiveVolume() {
+    final effective = (_userVolumeZeroToOne * _equalizer.preampGainFactor)
+        .clamp(0.0, 1.0);
+    return _player.setVolume(effective * 100.0);
+  }
+
   @override
   Future<void> setVolume(double volumeZeroToOne) {
-    final scaled = (volumeZeroToOne.clamp(0.0, 1.0)) * 100.0;
-    return _player.setVolume(scaled);
+    _userVolumeZeroToOne = volumeZeroToOne.clamp(0.0, 1.0);
+    return _applyEffectiveVolume();
   }
 
   @override
@@ -466,6 +474,7 @@ class MediaKitPlaybackBackend implements AudioPlaybackBackend {
       if (platform is NativePlayer) {
         await platform.setProperty('af', settings.toMpvAudioFilter());
       }
+      await _applyEffectiveVolume();
     } catch (_) {}
   }
 

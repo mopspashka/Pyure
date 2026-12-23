@@ -969,9 +969,10 @@ void main() {
   });
 
   group('v3.0 Equalizer, max-quality artwork & bugfixes', () {
-    test('builds lavfi filter strings for presets and custom bands with auto-preamp', () {
+    test('builds format=floatp lavfi filter strings for presets without missing volume filter', () {
       expect(EqualizerSettings.flat.isActive, isFalse);
       expect(EqualizerSettings.flat.toMpvAudioFilter(), '');
+      expect(EqualizerSettings.flat.preampGainFactor, 1.0);
 
       const ballads = EqualizerSettings(
         preset: EqualizerPreset.ballads,
@@ -979,23 +980,26 @@ void main() {
       );
       expect(ballads.isActive, isTrue);
       final balladsFilter = ballads.toMpvAudioFilter();
-      expect(balladsFilter, startsWith('lavfi=['));
-      expect(balladsFilter, contains('volume=-2.3dB'));
-      expect(balladsFilter, contains('equalizer=f=1000:t=q:w=1.41:g=3.0'));
+      expect(balladsFilter, startsWith('format=floatp,lavfi=['));
+      expect(balladsFilter, isNot(contains('volume=')));
+      expect(balladsFilter, contains('equalizer=f=1000:t=q:w=1.41:g=4.5'));
+      expect(ballads.preampGainFactor, lessThan(1.0));
 
       const metal = EqualizerSettings(
         preset: EqualizerPreset.heavyMetal,
         customBandsDb: EqualizerSettings.flatBands,
       );
-      expect(metal.toMpvAudioFilter(), contains('volume=-3.0dB'));
-      expect(metal.toMpvAudioFilter(), contains('equalizer=f=500:t=q:w=1.41:g=-3.5'));
-      expect(metal.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=4.0'));
+      final metalFilter = metal.toMpvAudioFilter();
+      expect(metalFilter, startsWith('format=floatp,lavfi=['));
+      expect(metalFilter, isNot(contains('volume=')));
+      expect(metalFilter, contains('equalizer=f=500:t=q:w=1.41:g=-5.0'));
+      expect(metalFilter, contains('equalizer=f=4000:t=q:w=1.41:g=5.0'));
 
       const rawBlack = EqualizerSettings(
         preset: EqualizerPreset.rawBlackMetal,
         customBandsDb: EqualizerSettings.flatBands,
       );
-      expect(rawBlack.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=-2.5'));
+      expect(rawBlack.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=-4.5'));
     });
 
     test('persists EqualizerSettings and forwards updates through PlayerNotifier', () async {

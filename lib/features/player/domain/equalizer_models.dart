@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 /// Частоты 10-полосного графического эквалайзера (Гц).
@@ -34,14 +36,14 @@ const double kEqMaxDb = 12.0;
 /// Готовые профили эквалайзера и пользовательский режим.
 enum EqualizerPreset {
   off([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-  standard([1.5, 1.0, 0.5, 0.0, 0.0, 0.5, 1.0, 1.5, 1.5, 1.0]),
-  ballads([-1.5, -0.5, 1.0, 2.0, 2.5, 3.0, 2.5, 1.5, 1.0, 0.5]),
-  heavyMetal([2.5, 4.0, 2.0, -2.5, -3.5, -1.0, 2.5, 4.0, 3.5, 2.0]),
-  rawBlackMetal([3.0, 3.5, 2.5, 1.0, 0.0, 1.0, -1.5, -2.5, -1.0, 0.5]),
-  rock([2.5, 2.0, 1.0, -0.5, -1.0, 0.0, 1.5, 2.5, 2.5, 1.5]),
-  bassBoost([5.0, 4.5, 3.0, 1.0, -0.5, 0.0, 0.5, 1.5, 2.0, 1.5]),
-  vocal([-3.0, -2.0, -0.5, 1.5, 3.0, 3.5, 3.0, 1.5, -0.5, -1.5]),
-  night([-2.5, -1.5, 0.5, 1.5, 1.5, 1.5, 0.5, -1.0, -2.0, -2.5]),
+  standard([2.5, 2.0, 1.0, 0.0, 0.0, 0.5, 1.5, 2.5, 2.5, 2.0]),
+  ballads([-3.5, -2.0, 0.5, 2.5, 3.5, 4.5, 3.5, 2.0, 1.0, 0.0]),
+  heavyMetal([4.0, 5.5, 2.5, -3.5, -5.0, -1.5, 3.0, 5.0, 4.5, 2.5]),
+  rawBlackMetal([4.5, 5.0, 3.5, 1.5, 0.0, 1.0, -2.5, -4.5, -3.0, -1.0]),
+  rock([3.5, 3.0, 1.5, -1.0, -1.5, 0.0, 2.0, 3.5, 3.0, 2.0]),
+  bassBoost([7.0, 6.0, 4.0, 1.0, -1.0, 0.0, 1.0, 2.0, 3.0, 2.0]),
+  vocal([-5.0, -3.5, -1.0, 2.0, 4.5, 5.5, 4.5, 2.0, -1.5, -3.0]),
+  night([-4.0, -2.5, 0.5, 2.0, 2.5, 2.0, 0.5, -2.0, -3.5, -4.0]),
   custom([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
   const EqualizerPreset(this.bandsDb);
@@ -93,21 +95,26 @@ class EqualizerSettings {
     return List<double>.unmodifiable(list);
   }
 
-  /// Формирует строку аудиофильтра `libmpv` (`af=lavfi=[...]`) с авто-преампом
-  /// против клиппинга при положительном усилении полос.
+  /// Множитель громкости авто-преампа (`0.35..1.0`) против клиппинга
+  /// при положительном усилении полос (применяется через нативный `volume` mpv,
+  /// т.к. FFmpeg-фильтр `volume` не скомпилирован в сборках `media_kit`).
+  double get preampGainFactor {
+    if (!isActive) return 1.0;
+    var maxBoost = 0.0;
+    for (final g in activeBandsDb) {
+      if (g > maxBoost) maxBoost = g;
+    }
+    if (maxBoost <= 0.5) return 1.0;
+    return math.pow(10.0, -(maxBoost * 0.6) / 20.0).toDouble().clamp(0.35, 1.0);
+  }
+
+  /// Формирует строку аудиофильтра `libmpv` (`format=floatp,lavfi=[...]`).
+  /// Префикс `format=floatp` обязателен, т.к. в бинарниках `media_kit`
+  /// отсутствует FFmpeg-фильтр `aresample` для автоконвертации `s16 -> floatp`.
   String toMpvAudioFilter() {
     if (!isActive) return '';
     final bands = activeBandsDb;
-    var maxBoost = 0.0;
-    for (final g in bands) {
-      if (g > maxBoost) maxBoost = g;
-    }
-
     final filters = <String>[];
-    if (maxBoost > 0.5) {
-      final preampDb = -(maxBoost * 0.75);
-      filters.add('volume=${preampDb.toStringAsFixed(1)}dB');
-    }
     for (var i = 0; i < kEqBandFrequenciesHz.length && i < bands.length; i++) {
       final gain = bands[i];
       if (gain.abs() >= 0.1) {
@@ -117,7 +124,7 @@ class EqualizerSettings {
       }
     }
     if (filters.isEmpty) return '';
-    return 'lavfi=[${filters.join(',')}]';
+    return 'format=floatp,lavfi=[${filters.join(',')}]';
   }
 
   EqualizerSettings copyWith({
