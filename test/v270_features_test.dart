@@ -1310,6 +1310,20 @@ FILE "Subdir\\CDImage.flac" WAVE
       );
       expect(barGradientFinder, findsNothing);
     });
+
+    test('mobile NavigationBar background matches scaffold canvas and contrasts with MiniPlayer', () {
+      final theme = PyureTheme.dark();
+      final pyure = theme.extension<PyureThemeExtension>()!;
+      expect(
+        theme.navigationBarTheme.backgroundColor,
+        theme.scaffoldBackgroundColor,
+      );
+      expect(theme.navigationBarTheme.surfaceTintColor, Colors.transparent);
+      expect(
+        theme.navigationBarTheme.backgroundColor,
+        isNot(pyure.miniPlayerSurface),
+      );
+    });
   });
 }
 

@@ -200,7 +200,8 @@ abstract final class PyureTheme {
         }),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: _surfaceLow,
+        backgroundColor: _canvas,
+        surfaceTintColor: Colors.transparent,
         indicatorColor: _primarySilver.withValues(alpha: 0.14),
         indicatorShape: sharpShape,
         elevation: 0,

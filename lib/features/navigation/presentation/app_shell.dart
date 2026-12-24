@@ -248,6 +248,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 Expanded(child: activePage),
                 const Divider(height: 1),
                 const MiniPlayerBar(isWide: false),
+                const Divider(height: 1),
               ],
             ),
             bottomNavigationBar: NavigationBar(
