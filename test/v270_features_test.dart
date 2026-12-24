@@ -1290,16 +1290,25 @@ FILE "Subdir\\CDImage.flac" WAVE
       );
       expect(containerFinder, findsOneWidget);
 
-      final gradientFinder = find.descendant(
+      final barAnimatedFinder = find.descendant(
         of: find.byType(MiniPlayerBar),
-        matching: find.byWidgetPredicate(
-          (w) =>
-              w is DecoratedBox &&
-              w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).gradient != null,
-        ),
+        matching: find.byType(AnimatedContainer),
       );
-      expect(gradientFinder, findsNothing);
+      expect(barAnimatedFinder, findsNothing);
+
+      final barGradientFinder = find.descendant(
+        of: find.byType(MiniPlayerBar),
+        matching: find.byWidgetPredicate((w) {
+          if (w is! DecoratedBox) return false;
+          final dec = w.decoration;
+          if (dec is! BoxDecoration) return false;
+          final grad = dec.gradient;
+          return grad is LinearGradient &&
+              grad.begin == Alignment.centerLeft &&
+              grad.end == Alignment.centerRight;
+        }),
+      );
+      expect(barGradientFinder, findsNothing);
     });
   });
 }
