@@ -205,7 +205,6 @@ class PlayerState {
     this.selectedAudioDeviceId = 'auto',
     this.sleepTimerEndsAt,
     this.sleepAfterCurrentTrack = false,
-    this.ambientColor,
     this.audioQuality,
     this.errorMessage,
   });
@@ -224,7 +223,6 @@ class PlayerState {
   final String selectedAudioDeviceId;
   final DateTime? sleepTimerEndsAt;
   final bool sleepAfterCurrentTrack;
-  final Color? ambientColor;
   final AudioQualityInfo? audioQuality;
   final String? errorMessage;
 
@@ -266,8 +264,6 @@ class PlayerState {
     DateTime? sleepTimerEndsAt,
     bool clearSleepTimerEndsAt = false,
     bool? sleepAfterCurrentTrack,
-    Color? ambientColor,
-    bool clearAmbientColor = false,
     AudioQualityInfo? audioQuality,
     bool clearAudioQuality = false,
     String? errorMessage,
@@ -292,9 +288,6 @@ class PlayerState {
           : (sleepTimerEndsAt ?? this.sleepTimerEndsAt),
       sleepAfterCurrentTrack:
           sleepAfterCurrentTrack ?? this.sleepAfterCurrentTrack,
-      ambientColor: clearAmbientColor
-          ? null
-          : (ambientColor ?? this.ambientColor),
       audioQuality: clearAudioQuality
           ? null
           : (audioQuality ?? this.audioQuality),

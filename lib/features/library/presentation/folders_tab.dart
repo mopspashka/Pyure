@@ -3,11 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/models/track.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../navigation/presentation/navigation_provider.dart';
 import '../../player/presentation/player_provider.dart';
-import '../../playlists/presentation/playlist_picker_sheet.dart';
 import '../data/folder_tree.dart';
 import 'library_provider.dart';
 import 'widgets/artwork_box.dart';
@@ -128,15 +126,6 @@ class FoldersTab extends ConsumerWidget {
                         ),
                       ),
                       if (recursiveTracks.isNotEmpty) ...[
-                        IconButton(
-                          tooltip: s.addFolderToPlaylist,
-                          onPressed: () => showAddToPlaylistSheet(
-                            context,
-                            tracks: recursiveTracks,
-                          ),
-                          icon: const Icon(Icons.playlist_add_rounded),
-                        ),
-                        const SizedBox(width: 4),
                         FilledButton.icon(
                           onPressed: () => ref
                               .read(playerProvider.notifier)
@@ -272,10 +261,6 @@ class FoldersTab extends ConsumerWidget {
                                     node.directTracks,
                                     initialIndex: trackIdx,
                                   ),
-                              onAddToPlaylist: () => showAddToPlaylistSheet(
-                                context,
-                                tracks: <Track>[track],
-                              ),
                             );
                           },
                         );

@@ -7,7 +7,6 @@ import '../../../core/models/track_sort_order.dart';
 import '../../../core/widgets/alphabet_scrollbar.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/player_provider.dart';
-import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'library_provider.dart';
 import 'widgets/track_tile.dart';
 
@@ -177,10 +176,6 @@ class TracksTab extends ConsumerWidget {
                                   track: track,
                                   isActive: isActive,
                                   isPlaying: isActive && playback.isPlaying,
-                                  onAddToPlaylist: () => showAddToPlaylistSheet(
-                                    context,
-                                    tracks: [track],
-                                  ),
                                   onTap: () => ref
                                       .read(playerProvider.notifier)
                                       .playQueue(

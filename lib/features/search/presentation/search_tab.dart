@@ -13,10 +13,9 @@ import '../../library/presentation/widgets/artwork_box.dart';
 import '../../library/presentation/widgets/track_tile.dart';
 import '../../navigation/presentation/navigation_provider.dart';
 import '../../player/presentation/player_provider.dart';
-import '../../playlists/presentation/playlist_picker_sheet.dart';
 
 /// Вкладка «Поиск» по локальной библиотеке с фильтром
-/// «По исполнителю / По названию» без зависимости от регистра.
+/// «По исполнителю / По названию / По альбому» без зависимости от регистра.
 class SearchTab extends ConsumerStatefulWidget {
   const SearchTab({super.key});
 
@@ -116,6 +115,14 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                         onSelected: (_) => ref
                             .read(searchByModeProvider.notifier)
                             .toggleTitle(),
+                      ),
+                      FilterChip(
+                        avatar: const Icon(Icons.album_outlined, size: 16),
+                        label: Text(s.searchByAlbum),
+                        selected: searchBy == SearchByMode.album,
+                        onSelected: (_) => ref
+                            .read(searchByModeProvider.notifier)
+                            .toggleAlbum(),
                       ),
                     ],
                   ),
@@ -220,7 +227,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               displayArtist,
               normQuery,
             ),
-            SearchByMode.title => matchesNormalizedSearch(
+            SearchByMode.title => false,
+            SearchByMode.album => matchesNormalizedSearch(
               displayTitle,
               normQuery,
             ),
@@ -365,10 +373,6 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                           track: track,
                           isActive: isActive,
                           isPlaying: isActive && playback.isPlaying,
-                          onAddToPlaylist: () => showAddToPlaylistSheet(
-                            context,
-                            tracks: [track],
-                          ),
                           onTap: () => ref
                               .read(playerProvider.notifier)
                               .playQueue(tracks, initialIndex: i),
@@ -404,6 +408,7 @@ class _SearchInput extends StatelessWidget {
     final hint = switch (searchBy) {
       SearchByMode.artist => s.offlineHintArtist,
       SearchByMode.title => s.offlineHintTitle,
+      SearchByMode.album => s.offlineHintAlbum,
       SearchByMode.all => s.offlineHintAll,
     };
     return ValueListenableBuilder<TextEditingValue>(

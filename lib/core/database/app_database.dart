@@ -468,9 +468,8 @@ class AppDatabase {
               matchesNormalizedSearch(track.artist, normQuery) ||
               matchesNormalizedSearch(track.album, normQuery),
         SearchByMode.artist => matchesNormalizedSearch(track.artist, normQuery),
-        SearchByMode.title =>
-          matchesNormalizedSearch(track.title, normQuery) ||
-              matchesNormalizedSearch(track.album, normQuery),
+        SearchByMode.title => matchesNormalizedSearch(track.title, normQuery),
+        SearchByMode.album => matchesNormalizedSearch(track.album, normQuery),
       };
       if (matches) {
         out.add(track);

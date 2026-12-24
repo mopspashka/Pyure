@@ -8,7 +8,7 @@ import 'now_playing_sheet.dart';
 import 'player_provider.dart';
 import 'sleep_timer_sheet.dart';
 
-/// Закреплённый мини-плеер внизу экрана с градиентом в тон обложки и быстрым управлением.
+/// Закреплённый мини-плеер внизу экрана в едином цвете приложения с быстрым управлением.
 class MiniPlayerBar extends ConsumerWidget {
   const MiniPlayerBar({required this.isWide, super.key});
 
@@ -26,7 +26,6 @@ class MiniPlayerBar extends ConsumerWidget {
           isPlaying: s.isPlaying,
           isLoading: s.isLoadingTrack,
           volume: s.volume,
-          ambientColor: s.ambientColor,
           hasSleepTimer: s.hasSleepTimer,
           sleepEndsAt: s.sleepTimerEndsAt,
           sleepAfterTrack: s.sleepAfterCurrentTrack,
@@ -34,9 +33,6 @@ class MiniPlayerBar extends ConsumerWidget {
       ),
     );
     final track = snap.track;
-
-    final glowColor =
-        snap.ambientColor?.withValues(alpha: 0.22) ?? pyure.playerGlowColor;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -46,20 +42,10 @@ class MiniPlayerBar extends ConsumerWidget {
           onTap: track == null
               ? null
               : () => showPyureNowPlayingSheet(context),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 350),
+          child: Container(
             height: 70,
             padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 12),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  pyure.miniPlayerSurface,
-                  Color.alphaBlend(glowColor, pyure.miniPlayerSurface),
-                ],
-              ),
-            ),
+            color: pyure.miniPlayerSurface,
             child: Row(
               children: [
                 ArtworkBox(

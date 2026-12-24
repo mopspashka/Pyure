@@ -10,7 +10,6 @@ import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../player/presentation/now_playing_sheet.dart';
 import '../../player/presentation/player_provider.dart';
-import '../../playlists/presentation/playlist_picker_sheet.dart';
 import '../data/metadata_fallback_resolver.dart';
 import 'artist_detail_screen.dart';
 import 'library_provider.dart';
@@ -129,12 +128,6 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                   child: _AlbumHeaderMeta(
                                                     album: album,
                                                     trackCount: tracks.length,
-                                                    onAddToPlaylist: tracks.isEmpty
-                                                        ? null
-                                                        : () => showAddToPlaylistSheet(
-                                                            context,
-                                                            tracks: tracks,
-                                                          ),
                                                     onPlayAll: tracks.isEmpty
                                                         ? null
                                                         : () => ref
@@ -186,12 +179,6 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                   album: album,
                                                   trackCount: tracks.length,
                                                   centered: true,
-                                                  onAddToPlaylist: tracks.isEmpty
-                                                      ? null
-                                                      : () => showAddToPlaylistSheet(
-                                                          context,
-                                                          tracks: tracks,
-                                                        ),
                                                   onPlayAll: tracks.isEmpty
                                                       ? null
                                                       : () => ref
@@ -265,11 +252,6 @@ class AlbumDetailScreen extends ConsumerWidget {
                                             isPlaying:
                                                 isActive &&
                                                 playback.isPlaying,
-                                            onAddToPlaylist: () =>
-                                                showAddToPlaylistSheet(
-                                                  context,
-                                                  tracks: [track],
-                                                ),
                                             onTap: () => ref
                                                 .read(playerProvider.notifier)
                                                 .playQueue(
@@ -322,14 +304,12 @@ class _AlbumHeaderMeta extends StatelessWidget {
     required this.album,
     required this.trackCount,
     required this.onPlayAll,
-    this.onAddToPlaylist,
     this.centered = false,
   });
 
   final Album album;
   final int trackCount;
   final VoidCallback? onPlayAll;
-  final VoidCallback? onAddToPlaylist;
   final bool centered;
 
   @override
@@ -416,12 +396,6 @@ class _AlbumHeaderMeta extends StatelessWidget {
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(s.play),
             ),
-            if (onAddToPlaylist != null)
-              IconButton.outlined(
-                tooltip: s.addAlbumToPlaylist,
-                onPressed: onAddToPlaylist,
-                icon: const Icon(Icons.playlist_add_rounded),
-              ),
           ],
         ),
       ],

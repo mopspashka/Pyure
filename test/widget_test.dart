@@ -126,9 +126,8 @@ class _FakeAppDatabase implements AppDatabase {
         .where((t) {
           return switch (by) {
             SearchByMode.artist => matchesNormalizedSearch(t.artist, q),
-            SearchByMode.title =>
-              matchesNormalizedSearch(t.title, q) ||
-                  matchesNormalizedSearch(t.album, q),
+            SearchByMode.title => matchesNormalizedSearch(t.title, q),
+            SearchByMode.album => matchesNormalizedSearch(t.album, q),
             SearchByMode.all =>
               matchesNormalizedSearch(t.title, q) ||
                   matchesNormalizedSearch(t.artist, q) ||
@@ -1130,7 +1129,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.1.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.2.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);
@@ -1611,16 +1610,24 @@ void main() {
       expect(find.text('Sarcofago Anthem'), findsNothing);
       expect(find.text('Sarcofago Tribute'), findsNothing);
 
-      // Кнопка «По названию»: остаются только альбом и трек с Sarcofago в названии.
+      // Кнопка «По названию»: остаётся только трек с Sarcofago в названии (альбом не показывается).
       await tester.tap(find.text('По названию'));
       await tester.pumpAndSettle();
       expect(find.text('Sarcofago Anthem'), findsOneWidget);
+      expect(find.text('Sarcofago Tribute'), findsNothing);
+      expect(find.text('Nightmare'), findsNothing);
+      expect(find.text('I.N.R.I.'), findsNothing);
+
+      // Кнопка «По альбому»: остаются альбом Sarcofago Tribute и трек из него.
+      await tester.tap(find.text('По альбому'));
+      await tester.pumpAndSettle();
       expect(find.text('Sarcofago Tribute'), findsOneWidget);
+      expect(find.text('Sarcofago Anthem'), findsOneWidget);
       expect(find.text('Nightmare'), findsNothing);
       expect(find.text('I.N.R.I.'), findsNothing);
 
       // Повторное нажатие сбрасывает фильтр на общий поиск + проверка ё/е и кириллицы.
-      await tester.tap(find.text('По названию'));
+      await tester.tap(find.text('По альбому'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'ежик');
       await tester.pumpAndSettle();

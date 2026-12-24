@@ -41,10 +41,6 @@ enum MoreSection {
     icon: Icons.folder_outlined,
     selectedIcon: Icons.folder_rounded,
   ),
-  playlists(
-    icon: Icons.queue_music_outlined,
-    selectedIcon: Icons.queue_music_rounded,
-  ),
   search(
     icon: Icons.search_outlined,
     selectedIcon: Icons.search_rounded,
@@ -234,6 +230,12 @@ class SearchByModeNotifier extends Notifier<SearchByMode> {
     state = state == SearchByMode.title
         ? SearchByMode.all
         : SearchByMode.title;
+  }
+
+  void toggleAlbum() {
+    state = state == SearchByMode.album
+        ? SearchByMode.all
+        : SearchByMode.album;
   }
 
   void setMode(SearchByMode mode) {

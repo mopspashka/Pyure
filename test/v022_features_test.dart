@@ -244,15 +244,16 @@ void main() {
 
       await prefs.setLastTabName('tracks');
       await prefs.setScrollOffset('albums', 420.5);
-      await prefs.setPinnedMoreSections(['search', 'playlists']);
+      await prefs.setPinnedMoreSections(['search', 'folders']);
 
       expect(prefs.getLastTabName(), 'tracks');
       expect(prefs.getScrollOffset('albums'), 420.5);
-      expect(prefs.getPinnedMoreSections(), ['search', 'playlists']);
+      expect(prefs.getPinnedMoreSections(), ['search', 'folders']);
     });
 
-    test('SemVer treats 3.1 as newer than 3.0 and detects same-version hotfixes', () {
-      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.1.0');
+    test('SemVer treats 3.2 as newer than 3.1 and detects same-version hotfixes', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.2.0');
+      expect(SemVer.isNewer('v3.2', '3.1'), isTrue);
       expect(SemVer.isNewer('v3.1', '3.0'), isTrue);
       expect(SemVer.isNewer('v3.0', '2.9'), isTrue);
       expect(SemVer.isNewer('v2.9', '2.8'), isTrue);

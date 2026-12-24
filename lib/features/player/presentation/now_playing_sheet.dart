@@ -16,7 +16,6 @@ import '../../library/presentation/album_detail_screen.dart';
 import '../../library/presentation/artist_detail_screen.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/widgets/artwork_box.dart';
-import '../../playlists/presentation/playlist_picker_sheet.dart';
 import '../domain/playback_models.dart';
 import 'equalizer_sheet.dart';
 import 'player_provider.dart';
@@ -145,16 +144,6 @@ class NowPlayingSheet extends ConsumerWidget {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ],
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: s.addToPlaylist,
-                                    onPressed: () => showAddToPlaylistSheet(
-                                      context,
-                                      tracks: [track],
-                                    ),
-                                    icon: const Icon(
-                                      Icons.playlist_add_rounded,
                                     ),
                                   ),
                                   IconButton(

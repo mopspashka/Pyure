@@ -35,7 +35,6 @@ import 'package:pyure/features/player/domain/playback_models.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
-import 'package:pyure/features/playlists/presentation/playlists_tab.dart';
 import 'package:pyure/features/update/presentation/update_provider.dart';
 
 void main() {
@@ -708,18 +707,10 @@ FILE "AlbumImage.wav" WAVE
       await tester.pumpAndSettle();
       expect(find.text('Freezing Moon'), findsOneWidget);
 
-      // 2. Возвращаемся в «Ещё» -> «Плейлисты», создаём плейлист.
+      // 2. Возвращаемся в «Ещё»: раздела «Плейлисты» больше нет.
       await tester.tap(find.text('Ещё').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Плейлисты'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PlaylistsTab), findsOneWidget);
-      await tester.tap(find.text('Создать'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'Best Black Metal');
-      await tester.tap(find.widgetWithText(FilledButton, 'Создать').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Best Black Metal'), findsOneWidget);
+      expect(find.text('Плейлисты'), findsNothing);
 
       // 3. Открываем «Настройки» и переключаем ReplayGain + Audio Output.
       await tester.tap(find.text('Настройки'));
@@ -732,7 +723,7 @@ FILE "AlbumImage.wav" WAVE
       await tester.tap(find.byTooltip('Закрыть'));
       await tester.pumpAndSettle();
 
-      // 4. Запускаем трек, открываем NowPlayingSheet -> Таймер сна + Добавить в плейлист.
+      // 4. Запускаем трек, открываем NowPlayingSheet -> Таймер сна (кнопки плейлиста нет).
       await tester.tap(find.text('Альбомы'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('De Mysteriis Dom Sathanas'));
@@ -743,16 +734,7 @@ FILE "AlbumImage.wav" WAVE
       await tester.tap(find.text('Freezing Moon').last);
       await tester.pumpAndSettle();
       expect(find.byType(NowPlayingSheet), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Добавить в плейлист'));
-      await tester.pumpAndSettle();
-      expect(find.text('Best Black Metal'), findsOneWidget);
-      await tester.tap(find.text('Best Black Metal'));
-      await tester.pumpAndSettle();
-      expect(
-        (await db.getPlaylistTracks(1)).single.title,
-        'Freezing Moon',
-      );
+      expect(find.byTooltip('Добавить в плейлист'), findsNothing);
 
       await tester.tap(find.byTooltip('Таймер сна'));
       await tester.pumpAndSettle();

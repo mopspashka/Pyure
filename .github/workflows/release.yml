@@ -360,12 +360,14 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Two new high-resolution (`1920x2560`) Alaska photo backdrops (**Alaska — Bear** and **Alaska — Moose**) plus a **No photo** monochrome option, selectable in Settings with visual previews, tuned dark gradients, and desktop framing.
-            - Added 17 new interface languages (20 languages total, sorted alphabetically in Settings): Arabic, Belarusian, Czech, English, Finnish, French, German, Icelandic, Italian, Japanese, Kazakh, Norwegian (Bokmål), Polish, Portuguese, Russian, Spanish, Swedish, Ukrainian, Uzbek, and Vietnamese.
+            - Solid monochrome MiniPlayer background matching the app surface (removed the dynamic artwork color gradient).
+            - Removed the Playlists section and "Add to playlist" actions across the app for a cleaner, more focused library workflow.
+            - Added a **By album** search filter alongside **By artist** and **By title** across all 20 interface languages (**By title** now matches track titles only).
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Два новых фона в высоком разрешении (`1920×2560`) с видами Аляски (**Аляска — Медведь** и **Аляска — Лоси**) и режим **Без фото**: переключение в Настройках с превью, настроенными градиентами и кадрированием для ПК.
-            - Добавлено 17 новых языков интерфейса (всего 20, в алфавитном порядке в Настройках): арабский (Египет), беларуский, чешский, английский, финский, французский, немецкий, исландский, итальянский, японский, казахский, норвежский (букмол), польский, португальский, русский, испанский, шведский, украинский, узбекский и вьетнамский.
+            - Однотонный фон мини-плеера в цвете приложения (убран градиент, подстраивавшийся под цвет обложки).
+            - Раздел «Плейлисты» и кнопки добавления в плейлисты полностью убраны из интерфейса для более чистого и простого управления библиотекой.
+            - В поиск добавлен фильтр **По альбому** рядом с **По исполнителю** и **По названию** на всех 20 языках интерфейса (**По названию** теперь ищет только по названиям треков).
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

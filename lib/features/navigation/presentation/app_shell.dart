@@ -9,7 +9,6 @@ import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
 import '../../player/presentation/mini_player.dart';
-import '../../playlists/presentation/playlists_tab.dart';
 import '../../search/presentation/search_tab.dart';
 import '../../settings/presentation/settings_sheet.dart';
 import '../../update/presentation/update_dialog.dart';
@@ -74,7 +73,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (activePinned != null) {
       activePage = switch (activePinned) {
         MoreSection.folders => const FoldersTab(),
-        MoreSection.playlists => const PlaylistsTab(),
         MoreSection.search => const SearchTab(),
       };
     } else {
@@ -101,7 +99,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     String pinnedLabel(MoreSection section) {
       return switch (section) {
         MoreSection.folders => s.foldersTitle,
-        MoreSection.playlists => s.playlistsTitle,
         MoreSection.search => s.searchTitle,
       };
     }

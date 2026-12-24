@@ -5,14 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/album.dart';
-import '../../../core/models/track.dart';
 import '../../../core/utils/audio_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../../core/widgets/smooth_scroll.dart';
 import '../../player/presentation/mini_player.dart';
 import '../../player/presentation/player_provider.dart';
-import '../../playlists/presentation/playlist_picker_sheet.dart';
 import 'album_detail_screen.dart';
 import 'library_provider.dart';
 import 'widgets/artwork_box.dart';
@@ -237,22 +235,6 @@ class ArtistDetailScreen extends ConsumerWidget {
                                                             ),
                                                             label: Text(s.play),
                                                           ),
-                                                          if (artistTracks
-                                                              .isNotEmpty)
-                                                            IconButton.outlined(
-                                                              tooltip: s
-                                                                  .addToPlaylist,
-                                                              onPressed: () =>
-                                                                  showAddToPlaylistSheet(
-                                                                    context,
-                                                                    tracks:
-                                                                        artistTracks,
-                                                                  ),
-                                                              icon: const Icon(
-                                                                Icons
-                                                                    .playlist_add_rounded,
-                                                              ),
-                                                            ),
                                                         ],
                                                       ),
                                                     ],
@@ -382,13 +364,6 @@ class ArtistDetailScreen extends ConsumerWidget {
                                                       isPlaying:
                                                           isActive &&
                                                           playback.isPlaying,
-                                                      onAddToPlaylist: () =>
-                                                          showAddToPlaylistSheet(
-                                                            context,
-                                                            tracks: <Track>[
-                                                              track,
-                                                            ],
-                                                          ),
                                                       onTap: () => ref
                                                           .read(
                                                             playerProvider

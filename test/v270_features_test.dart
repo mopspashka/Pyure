@@ -26,10 +26,12 @@ import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/album_detail_screen.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
+import 'package:pyure/features/navigation/presentation/navigation_provider.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
 import 'package:pyure/features/player/domain/equalizer_models.dart';
 import 'package:pyure/features/player/domain/playback_models.dart';
+import 'package:pyure/features/player/presentation/mini_player.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
 
@@ -1208,6 +1210,96 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(appPrefs.getBackdropStyle(), BackdropStyle.none);
       await appPrefs.setBackdropStyle(BackdropStyle.alaskaBear);
       expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaBear);
+    });
+  });
+
+  group('v3.2 solid mini player, no playlists, search by album', () {
+    test('MoreSection contains only folders and search (no playlists)', () {
+      expect(
+        MoreSection.values,
+        const [MoreSection.folders, MoreSection.search],
+      );
+      expect(
+        MoreSection.values.map((s) => s.name),
+        isNot(contains('playlists')),
+      );
+    });
+
+    test('SearchByModeNotifier.toggleAlbum toggles between album and all', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(searchByModeProvider), SearchByMode.all);
+      container.read(searchByModeProvider.notifier).toggleAlbum();
+      expect(container.read(searchByModeProvider), SearchByMode.album);
+      container.read(searchByModeProvider.notifier).toggleAlbum();
+      expect(container.read(searchByModeProvider), SearchByMode.all);
+    });
+
+    test('all 20 languages define non-empty searchByAlbum and offlineHintAlbum', () {
+      for (final lang in AppLanguage.values) {
+        final strings = AppStrings(lang);
+        expect(strings.searchByAlbum, isNotEmpty, reason: lang.code);
+        expect(strings.offlineHintAlbum, isNotEmpty, reason: lang.code);
+      }
+    });
+
+    testWidgets('MiniPlayerBar uses solid miniPlayerSurface with no gradient', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      final theme = PyureTheme.dark();
+      final pyure = theme.extension<PyureThemeExtension>()!;
+      final backend = _TestPlaybackBackend();
+      addTearDown(backend.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+            appDatabaseProvider.overrideWithValue(_TestAppDatabase(const [])),
+            musicStorageSourceProvider.overrideWithValue(
+              _TestMusicStorageSource(),
+            ),
+            audioPlaybackBackendProvider.overrideWithValue(backend),
+            systemMediaBridgeProvider.overrideWithValue(_RecordingBridge()),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            home: const Scaffold(body: MiniPlayerBar(isWide: false)),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final containerFinder = find.descendant(
+        of: find.byType(MiniPlayerBar),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.color == pyure.miniPlayerSurface &&
+              w.decoration == null,
+        ),
+      );
+      expect(containerFinder, findsOneWidget);
+
+      final gradientFinder = find.descendant(
+        of: find.byType(MiniPlayerBar),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).gradient != null,
+        ),
+      );
+      expect(gradientFinder, findsNothing);
     });
   });
 }

@@ -457,6 +457,7 @@ class AppStrings {
   String get searchTitle => _t('searchTitle');
   String get searchByArtist => _t('searchByArtist');
   String get searchByTitle => _t('searchByTitle');
+  String get searchByAlbum => _t('searchByAlbum');
   String get offlineSearchEmptyTitle => _t('offlineSearchEmptyTitle');
   String get offlineSearchEmptySubtitle => _t('offlineSearchEmptySubtitle');
   String searchError(Object err) => _tf('searchError', [err]);
@@ -466,6 +467,7 @@ class AppStrings {
   String tracksCountHeader(int count) => _tf('tracksCountHeader', [count]);
   String get offlineHintArtist => _t('offlineHintArtist');
   String get offlineHintTitle => _t('offlineHintTitle');
+  String get offlineHintAlbum => _t('offlineHintAlbum');
   String get offlineHintAll => _t('offlineHintAll');
 
   // --- Settings Sheet ---

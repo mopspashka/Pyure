@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:collection';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../core/models/track.dart';
 import '../../../core/preferences/app_preferences.dart';
@@ -33,11 +30,7 @@ final systemMediaBridgeProvider = Provider<SystemMediaBridge>((ref) {
 });
 
 class PlayerNotifier extends Notifier<PlayerState> {
-  static const int _maxAmbientCacheSize = 32;
-
   final List<StreamSubscription<dynamic>> _subscriptions = [];
-  final LinkedHashMap<String, Color?> _ambientColorCache =
-      LinkedHashMap<String, Color?>();
 
   Timer? _sleepTimer;
   int _lastPersistedPositionTimeMs = 0;
@@ -476,7 +469,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
         duration: initialDuration,
       );
 
-      unawaited(_updateAmbientColor(track.artworkPath));
       unawaited(_mediaBridge.updateTrackMetadata(track, initialDuration));
       unawaited(_syncMediaBridgeState());
 
@@ -805,7 +797,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
       isLoadingTrack: false,
       clearError: true,
     );
-    unawaited(_updateAmbientColor(nextTrack.artworkPath));
     unawaited(_mediaBridge.updateTrackMetadata(nextTrack, nextDur));
     unawaited(_syncMediaBridgeState());
     unawaited(_scheduleNextGapless(nextIndex));
@@ -898,7 +889,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
       clearError: true,
     );
 
-    unawaited(_updateAmbientColor(track.artworkPath));
     unawaited(_mediaBridge.updateTrackMetadata(track, initialDur));
     unawaited(_syncMediaBridgeState());
 
@@ -1053,62 +1043,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
           queueMode: _queueMode,
           queueAlbumKey: _queueAlbumKey,
         );
-  }
-
-  void _cacheAmbientColor(String key, Color? color) {
-    if (_ambientColorCache.length >= _maxAmbientCacheSize &&
-        !_ambientColorCache.containsKey(key)) {
-      _ambientColorCache.remove(_ambientColorCache.keys.first);
-    }
-    _ambientColorCache[key] = color;
-  }
-
-  Future<void> _updateAmbientColor(String? artworkPath) async {
-    if (artworkPath == null || artworkPath.isEmpty) {
-      if (ref.mounted) {
-        state = state.copyWith(clearAmbientColor: true);
-      }
-      return;
-    }
-
-    if (_ambientColorCache.containsKey(artworkPath)) {
-      if (ref.mounted) {
-        final cached = _ambientColorCache[artworkPath];
-        state = cached == null
-            ? state.copyWith(clearAmbientColor: true)
-            : state.copyWith(ambientColor: cached);
-      }
-      return;
-    }
-
-    final isAsset = isAssetArtworkPath(artworkPath);
-    final isRemote = isRemoteHttpSource(artworkPath);
-    if (!isAsset && !isRemote) {
-      final file = File(artworkPath);
-      if (!await file.exists()) {
-        _cacheAmbientColor(artworkPath, null);
-        return;
-      }
-    }
-
-    try {
-      final ImageProvider baseProvider = isAsset
-          ? AssetImage(assetArtworkPath(artworkPath))
-          : (isRemote
-                ? NetworkImage(artworkPath)
-                : FileImage(File(artworkPath)));
-      final scheme = await ColorScheme.fromImageProvider(
-        provider: ResizeImage(baseProvider, width: 64),
-        brightness: Brightness.dark,
-      );
-      final glowColor = scheme.primary;
-      _cacheAmbientColor(artworkPath, glowColor);
-      if (ref.mounted && state.currentTrack?.artworkPath == artworkPath) {
-        state = state.copyWith(ambientColor: glowColor);
-      }
-    } catch (_) {
-      _cacheAmbientColor(artworkPath, null);
-    }
   }
 }
 
