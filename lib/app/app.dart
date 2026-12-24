@@ -27,10 +27,8 @@ class PyureApp extends ConsumerWidget {
       title: 'Pyure',
       debugShowCheckedModeBanner: false,
       locale: language.locale,
-      supportedLocales: const [
-        Locale('ru'),
-        Locale('en'),
-        Locale('nb'),
+      supportedLocales: [
+        for (final lang in AppLanguage.values) lang.locale,
       ],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: ThemeMode.dark,

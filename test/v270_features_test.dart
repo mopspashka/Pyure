@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pyure/app/theme/pyure_theme.dart';
 import 'package:pyure/core/database/app_database.dart';
+import 'package:pyure/core/l10n/app_strings.dart';
+import 'package:pyure/core/l10n/app_translations.dart';
 import 'package:pyure/core/models/album_sort_order.dart';
 import 'package:pyure/core/models/audio_output_device.dart';
 import 'package:pyure/core/models/playlist.dart';
@@ -1150,6 +1152,62 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(ArtworkBox.resolveCacheWidth(null), 512);
       expect(ArtworkBox.resolveCacheWidth(220), 660);
       expect(ArtworkBox.resolveCacheWidth(400), 1024);
+    });
+  });
+
+  group('v3.1 Alaska backdrops & 20 alphabetical languages', () {
+    test('defines all 20 languages in alphabetical order with complete translation parity', () {
+      expect(AppLanguage.values.length, 20);
+      expect(
+        AppLanguage.values.map((l) => l.code).toList(),
+        [
+          'cs', 'de', 'en', 'es', 'fr', 'is', 'it', 'nb', 'uz', 'pl',
+          'pt', 'fi', 'sv', 'vi', 'be', 'kk', 'ru', 'uk', 'ar', 'ja',
+        ],
+      );
+
+      final enKeys = kAppTranslations['en']!.keys.toSet();
+      expect(enKeys, isNotEmpty);
+      for (final lang in AppLanguage.values) {
+        final dict = kAppTranslations[lang.code];
+        expect(dict, isNotNull, reason: 'Missing dictionary for ${lang.code}');
+        for (final key in enKeys) {
+          final value = dict![key];
+          expect(
+            value != null && value.trim().isNotEmpty,
+            isTrue,
+            reason: 'Missing or empty "$key" in language "${lang.code}"',
+          );
+        }
+      }
+
+      expect(const AppStrings(AppLanguage.fr).settings, 'Paramètres');
+      expect(const AppStrings(AppLanguage.fi).settings, 'Asetukset');
+      expect(const AppStrings(AppLanguage.uk).settings, 'Налаштування');
+      expect(const AppStrings(AppLanguage.be).settings, 'Налады');
+      expect(const AppStrings(AppLanguage.ar).settings, 'الإعدادات');
+      expect(const AppStrings(AppLanguage.vi).settings, 'Cài đặt');
+      expect(const AppStrings(AppLanguage.uz).settings, 'Sozlamalar');
+      expect(const AppStrings(AppLanguage.ja).settings, '設定');
+      expect(const AppStrings(AppLanguage.de).settings, 'Einstellungen');
+      expect(const AppStrings(AppLanguage.uk).trackCount(2), '2 треки');
+      expect(const AppStrings(AppLanguage.uk).trackCount(5), '5 треків');
+      expect(const AppStrings(AppLanguage.be).trackCount(1), '1 трэк');
+      expect(const AppStrings(AppLanguage.be).trackCount(5), '5 трэкаў');
+    });
+
+    test('persists selectable BackdropStyle in AppPreferences', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final appPrefs = AppPreferences(prefs);
+
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaBear);
+      await appPrefs.setBackdropStyle(BackdropStyle.alaskaMoose);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaMoose);
+      await appPrefs.setBackdropStyle(BackdropStyle.none);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.none);
+      await appPrefs.setBackdropStyle(BackdropStyle.alaskaBear);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaBear);
     });
   });
 }

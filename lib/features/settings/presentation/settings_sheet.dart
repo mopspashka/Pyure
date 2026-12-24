@@ -7,9 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/preferences/app_preferences.dart';
+import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../player/presentation/player_provider.dart';
 
-/// Открывает минималистичное окно настроек языка и звука.
+/// Открывает минималистичное окно настроек языка, фона и звука.
 Future<void> showPyureSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -29,6 +30,7 @@ class _PyureSettingsSheet extends ConsumerWidget {
     final pyure = context.pyureTheme;
     final s = AppStrings.of(context);
     final currentLang = ref.watch(appLanguageProvider);
+    final currentBackdrop = ref.watch(backdropStyleProvider);
     final state = ref.watch(
       playerProvider.select(
         (st) => (
@@ -43,7 +45,7 @@ class _PyureSettingsSheet extends ConsumerWidget {
         !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
+      constraints: const BoxConstraints(maxWidth: 520, maxHeight: 620),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         child: Column(
@@ -76,18 +78,60 @@ class _PyureSettingsSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+            DropdownButtonFormField<AppLanguage>(
+              key: ValueKey<AppLanguage>(currentLang),
+              initialValue: currentLang,
+              isExpanded: true,
+              menuMaxHeight: 380,
+              decoration: const InputDecoration(
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              ),
+              items: [
                 for (final lang in AppLanguage.values)
-                  ChoiceChip(
-                    label: Text(lang.nativeName),
-                    selected: currentLang == lang,
-                    onSelected: (_) => ref
-                        .read(appLanguageProvider.notifier)
-                        .setLanguage(lang),
+                  DropdownMenuItem<AppLanguage>(
+                    value: lang,
+                    child: Text(
+                      lang.nativeName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(appLanguageProvider.notifier).setLanguage(value);
+                }
+              },
+            ),
+            const SizedBox(height: 18),
+            const Divider(height: 1),
+            const SizedBox(height: 14),
+            Text(
+              s.backdropSection,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < BackdropStyle.values.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _BackdropPreviewTile(
+                      style: BackdropStyle.values[i],
+                      label: s.backdropLabel(BackdropStyle.values[i]),
+                      selected: currentBackdrop == BackdropStyle.values[i],
+                      onTap: () => ref
+                          .read(backdropStyleProvider.notifier)
+                          .setStyle(BackdropStyle.values[i]),
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 18),
@@ -174,6 +218,92 @@ class _PyureSettingsSheet extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BackdropPreviewTile extends StatelessWidget {
+  const _BackdropPreviewTile({
+    required this.style,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final BackdropStyle style;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+
+    final Widget preview = switch (style) {
+      BackdropStyle.alaskaBear => Image.asset(
+        'assets/images/bg_alaska_bear.jpg',
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, 0.25),
+        cacheWidth: 256,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+      BackdropStyle.alaskaMoose => Image.asset(
+        'assets/images/bg_alaska_moose.jpg',
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, 0.30),
+        cacheWidth: 256,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+      BackdropStyle.none => ColoredBox(
+        color: theme.scaffoldBackgroundColor,
+        child: Center(
+          child: Icon(
+            Icons.contrast_rounded,
+            size: 26,
+            color: selected ? theme.colorScheme.primary : pyure.subtleText,
+          ),
+        ),
+      ),
+    };
+
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.0,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: selected
+                      ? theme.colorScheme.primary
+                      : pyure.cardBorder,
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: ClipRect(child: preview),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: selected
+                  ? theme.colorScheme.onSurface
+                  : pyure.subtleText,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }

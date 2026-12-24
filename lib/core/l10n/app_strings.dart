@@ -10,12 +10,31 @@ import '../models/album_sort_order.dart';
 import '../models/audio_output_device.dart';
 import '../models/track_sort_order.dart';
 import '../preferences/app_preferences.dart';
+import 'app_translations.dart';
 
-/// Поддерживаемые языки интерфейса Pyure.
+/// Поддерживаемые языки интерфейса Pyure (строго в алфавитном порядке:
+/// латиница A–Z → кириллица А–Я → арабский → японский).
 enum AppLanguage {
-  ru(code: 'ru', nativeName: 'Русский', locale: Locale('ru')),
+  cs(code: 'cs', nativeName: 'Čeština', locale: Locale('cs')),
+  de(code: 'de', nativeName: 'Deutsch', locale: Locale('de')),
   en(code: 'en', nativeName: 'English', locale: Locale('en')),
-  nb(code: 'nb', nativeName: 'Norsk (Bokmål)', locale: Locale('nb'));
+  es(code: 'es', nativeName: 'Español', locale: Locale('es')),
+  fr(code: 'fr', nativeName: 'Français', locale: Locale('fr')),
+  is_(code: 'is', nativeName: 'Íslenska', locale: Locale('is')),
+  it(code: 'it', nativeName: 'Italiano', locale: Locale('it')),
+  nb(code: 'nb', nativeName: 'Norsk (Bokmål)', locale: Locale('nb')),
+  uz(code: 'uz', nativeName: 'Oʻzbekcha', locale: Locale('uz')),
+  pl(code: 'pl', nativeName: 'Polski', locale: Locale('pl')),
+  pt(code: 'pt', nativeName: 'Português', locale: Locale('pt')),
+  fi(code: 'fi', nativeName: 'Suomi', locale: Locale('fi')),
+  sv(code: 'sv', nativeName: 'Svenska', locale: Locale('sv')),
+  vi(code: 'vi', nativeName: 'Tiếng Việt', locale: Locale('vi')),
+  be(code: 'be', nativeName: 'Беларуская', locale: Locale('be')),
+  kk(code: 'kk', nativeName: 'Қазақша', locale: Locale('kk')),
+  ru(code: 'ru', nativeName: 'Русский', locale: Locale('ru')),
+  uk(code: 'uk', nativeName: 'Українська', locale: Locale('uk')),
+  ar(code: 'ar', nativeName: 'العربية', locale: Locale('ar')),
+  ja(code: 'ja', nativeName: '日本語', locale: Locale('ja'));
 
   const AppLanguage({
     required this.code,
@@ -29,21 +48,16 @@ enum AppLanguage {
 
   static AppLanguage? fromCode(String? raw) {
     final code = raw?.trim().toLowerCase();
-    return switch (code) {
-      'ru' => AppLanguage.ru,
-      'en' => AppLanguage.en,
-      'nb' || 'no' || 'nn' => AppLanguage.nb,
-      _ => null,
-    };
+    if (code == null || code.isEmpty) return null;
+    if (code == 'no' || code == 'nn') return AppLanguage.nb;
+    for (final lang in AppLanguage.values) {
+      if (lang.code == code) return lang;
+    }
+    return null;
   }
 
   static AppLanguage resolveSystem(Locale? locale) {
-    final code = locale?.languageCode.toLowerCase();
-    return switch (code) {
-      'ru' => AppLanguage.ru,
-      'nb' || 'no' || 'nn' => AppLanguage.nb,
-      _ => AppLanguage.en,
-    };
+    return fromCode(locale?.languageCode) ?? AppLanguage.en;
   }
 }
 
@@ -68,7 +82,7 @@ final appLanguageProvider = NotifierProvider<AppLanguageNotifier, AppLanguage>(
   AppLanguageNotifier.new,
 );
 
-/// Все переводы интерфейса Pyure (RU / EN / Norsk Bokmål) без кодогенерации.
+/// Все переводы интерфейса Pyure (20 языков) без кодогенерации.
 class AppStrings {
   const AppStrings(this.language);
 
@@ -80,99 +94,71 @@ class AppStrings {
     return AppStrings(lang);
   }
 
-  String _pick(String ru, String en, String nb) {
-    return switch (language) {
-      AppLanguage.ru => ru,
-      AppLanguage.en => en,
-      AppLanguage.nb => nb,
-    };
+  String _t(String key) {
+    return kAppTranslations[language.code]?[key] ??
+        kAppTranslations['en']?[key] ??
+        key;
+  }
+
+  String _tf(String key, List<Object> args) {
+    var result = _t(key);
+    for (var i = 0; i < args.length; i++) {
+      result = result.replaceAll('{$i}', args[i].toString());
+    }
+    return result;
   }
 
   // --- Navigation & Shell ---
 
   String tabLabel(AppTab tab) {
     return switch (tab) {
-      AppTab.albums => _pick('Альбомы', 'Albums', 'Album'),
-      AppTab.tracks => _pick('Треки', 'Tracks', 'Spor'),
-      AppTab.more => _pick('Ещё', 'More', 'Mer'),
+      AppTab.albums => _t('tabAlbums'),
+      AppTab.tracks => _t('tabTracks'),
+      AppTab.more => _t('tabMore'),
     };
   }
 
-  String get moreTitle => _pick('Ещё', 'More', 'Mer');
-  String get moreSectionsHeader => _pick('Разделы', 'Sections', 'Seksjoner');
-  String get addToMenuTitle => _pick('Добавить', 'Add', 'Legg til');
-  String get addToMenuSubtitle => _pick(
-    'Отметьте разделы, чтобы закрепить их рядом с «Альбомы» и «Треки»',
-    'Select sections to pin next to Albums and Tracks in the main menu',
-    'Velg seksjoner som skal festes ved siden av Album og Spor i menyen',
-  );
-  String get artistTitle => _pick('Исполнитель', 'Artist', 'Artist');
-  String get viewArtworkFullscreen => _pick(
-    'Открыть обложку во весь экран',
-    'View artwork fullscreen',
-    'Vis omslag i fullskjerm',
-  );
-  String get artistNoTracks => _pick(
-    'У этого исполнителя нет треков в библиотеке',
-    'No tracks by this artist in your library',
-    'Ingen spor av denne artisten i biblioteket',
-  );
+  String get moreTitle => _t('moreTitle');
+  String get moreSectionsHeader => _t('moreSectionsHeader');
+  String get addToMenuTitle => _t('addToMenuTitle');
+  String get addToMenuSubtitle => _t('addToMenuSubtitle');
+  String get artistTitle => _t('artistTitle');
+  String get viewArtworkFullscreen => _t('viewArtworkFullscreen');
+  String get artistNoTracks => _t('artistNoTracks');
 
   String albumSortLabel(AlbumSortOrder order) {
     return switch (order) {
-      AlbumSortOrder.artist => _pick(
-        'По исполнителю',
-        'By artist',
-        'Etter artist',
-      ),
-      AlbumSortOrder.title => _pick('По названию', 'By title', 'Etter tittel'),
+      AlbumSortOrder.artist => _t('albumSortArtist'),
+      AlbumSortOrder.title => _t('albumSortTitle'),
     };
   }
 
   String trackSortLabel(TrackSortOrder order) {
     return switch (order) {
-      TrackSortOrder.title => _pick('По названию', 'By title', 'Etter tittel'),
-      TrackSortOrder.album => _pick('По альбому', 'By album', 'Etter album'),
-      TrackSortOrder.addedAt => _pick(
-        'По дате добавления',
-        'Date added',
-        'Dato lagt til',
-      ),
+      TrackSortOrder.title => _t('trackSortTitle'),
+      TrackSortOrder.album => _t('trackSortAlbum'),
+      TrackSortOrder.addedAt => _t('trackSortAddedAt'),
     };
   }
 
   String repeatModeLabel(PlaybackRepeatMode mode) {
     return switch (mode) {
-      PlaybackRepeatMode.off => _pick(
-        'Повтор выкл',
-        'Repeat off',
-        'Gjentakelse av',
-      ),
-      PlaybackRepeatMode.one => _pick(
-        'Повтор трека',
-        'Repeat track',
-        'Gjenta spor',
-      ),
-      PlaybackRepeatMode.all => _pick(
-        'Повтор альбома / списка',
-        'Repeat album / queue',
-        'Gjenta album / liste',
-      ),
+      PlaybackRepeatMode.off => _t('repeatOff'),
+      PlaybackRepeatMode.one => _t('repeatOne'),
+      PlaybackRepeatMode.all => _t('repeatAll'),
     };
   }
 
   String replayGainLabel(ReplayGainMode mode) {
     return switch (mode) {
-      ReplayGainMode.off => _pick('Выкл', 'Off', 'Av'),
-      ReplayGainMode.track => _pick('По треку', 'Track', 'Spor'),
-      ReplayGainMode.album => _pick('По альбому', 'Album', 'Album'),
+      ReplayGainMode.off => _t('rgOff'),
+      ReplayGainMode.track => _t('rgTrack'),
+      ReplayGainMode.album => _t('rgAlbum'),
     };
   }
 
   String audioDeviceLabel(AudioOutputDevice dev) {
-    if (dev.id == 'auto') {
-      return _pick('Системное (авто)', 'System default', 'Systemstandard');
-    }
+    if (dev.id == 'auto') return _t('audioDeviceAuto');
     return dev.label;
   }
 
@@ -180,45 +166,124 @@ class AppStrings {
 
   String trackCount(int count) {
     return switch (language) {
-      AppLanguage.ru => _ruPlural(count, 'трек', 'трека', 'треков'),
+      AppLanguage.ru => _slavicPlural(count, 'трек', 'трека', 'треков'),
+      AppLanguage.uk => _slavicPlural(count, 'трек', 'треки', 'треків'),
+      AppLanguage.be => _slavicPlural(count, 'трэк', 'трэкі', 'трэкаў'),
+      AppLanguage.pl => _polishPlural(count, 'utwór', 'utwory', 'utworów'),
+      AppLanguage.cs => _czechPlural(count, 'skladba', 'skladby', 'skladeb'),
+      AppLanguage.de => count == 1 ? '1 Titel' : '$count Titel',
+      AppLanguage.es => count == 1 ? '1 pista' : '$count pistas',
+      AppLanguage.fr => count == 1 ? '1 piste' : '$count pistes',
+      AppLanguage.is_ => count == 1 ? '1 lag' : '$count lög',
+      AppLanguage.it => count == 1 ? '1 brano' : '$count brani',
+      AppLanguage.nb || AppLanguage.sv => '$count spor'.replaceAll(
+        'spor',
+        language == AppLanguage.sv ? 'spår' : 'spor',
+      ),
+      AppLanguage.pt => count == 1 ? '1 faixa' : '$count faixas',
+      AppLanguage.fi => count == 1 ? '1 kappale' : '$count kappaletta',
+      AppLanguage.uz => '$count trek',
+      AppLanguage.vi => '$count bài',
+      AppLanguage.kk => '$count трек',
+      AppLanguage.ar => count == 1 ? 'مقطع واحد' : '$count مقاطع',
+      AppLanguage.ja => '$count 曲',
       AppLanguage.en => count == 1 ? '1 track' : '$count tracks',
-      AppLanguage.nb => '$count spor',
     };
   }
 
   String albumCountShort(int count) {
     return switch (language) {
-      AppLanguage.ru => '$count альб.',
+      AppLanguage.ru || AppLanguage.uk || AppLanguage.be => '$count альб.',
+      AppLanguage.kk => '$count альб.',
+      AppLanguage.ja => '$count 枚',
+      AppLanguage.ar => '$count ألبوم',
+      AppLanguage.vi => '$count album',
+      AppLanguage.de => count == 1 ? '1 Album' : '$count Alben',
+      AppLanguage.es => count == 1 ? '1 álbum' : '$count álbumes',
+      AppLanguage.fr => count == 1 ? '1 album' : '$count albums',
+      AppLanguage.it => '$count album',
+      AppLanguage.pt => count == 1 ? '1 álbum' : '$count álbuns',
+      AppLanguage.pl => _polishPlural(count, 'album', 'albumy', 'albumów'),
+      AppLanguage.cs => _czechPlural(count, 'album', 'alba', 'alb'),
+      AppLanguage.fi => count == 1 ? '1 albumi' : '$count albumia',
+      AppLanguage.is_ => count == 1 ? '1 plata' : '$count plötur',
+      AppLanguage.nb || AppLanguage.sv => '$count album',
+      AppLanguage.uz => '$count albom',
       AppLanguage.en => count == 1 ? '1 album' : '$count albums',
-      AppLanguage.nb => '$count album',
     };
   }
 
   String folderCount(int count) {
     return switch (language) {
-      AppLanguage.ru => _ruPlural(count, 'папка', 'папки', 'папок'),
-      AppLanguage.en => count == 1 ? '1 folder' : '$count folders',
+      AppLanguage.ru => _slavicPlural(count, 'папка', 'папки', 'папок'),
+      AppLanguage.uk => _slavicPlural(count, 'папка', 'папки', 'папок'),
+      AppLanguage.be => _slavicPlural(count, 'папка', 'папкі', 'папак'),
+      AppLanguage.pl => _polishPlural(count, 'folder', 'foldery', 'folderów'),
+      AppLanguage.cs => _czechPlural(count, 'složka', 'složky', 'složek'),
+      AppLanguage.de => '$count Ordner',
+      AppLanguage.es => count == 1 ? '1 carpeta' : '$count carpetas',
+      AppLanguage.fr => count == 1 ? '1 dossier' : '$count dossiers',
+      AppLanguage.it => count == 1 ? '1 cartella' : '$count cartelle',
+      AppLanguage.pt => count == 1 ? '1 pasta' : '$count pastas',
+      AppLanguage.fi => count == 1 ? '1 kansio' : '$count kansiota',
+      AppLanguage.is_ => count == 1 ? '1 mappa' : '$count möppur',
       AppLanguage.nb => count == 1 ? '1 mappe' : '$count mapper',
+      AppLanguage.sv => count == 1 ? '1 mapp' : '$count mappar',
+      AppLanguage.uz => '$count jild',
+      AppLanguage.vi => '$count thư mục',
+      AppLanguage.kk => '$count қапшық',
+      AppLanguage.ar => count == 1 ? 'مجلد واحد' : '$count مجلدات',
+      AppLanguage.ja => '$count フォルダ',
+      AppLanguage.en => count == 1 ? '1 folder' : '$count folders',
     };
   }
 
   String subfolderCountShort(int count) {
     return switch (language) {
       AppLanguage.ru => '$count подп.',
-      AppLanguage.en => count == 1 ? '1 folder' : '$count folders',
+      AppLanguage.uk => '$count підп.',
+      AppLanguage.be => '$count падп.',
       AppLanguage.nb => count == 1 ? '1 undermappe' : '$count undermapper',
+      _ => folderCount(count),
     };
   }
 
   String playlistsCountLabel(int count) {
     return switch (language) {
       AppLanguage.ru => 'Плейлистов: $count',
-      AppLanguage.en => count == 1 ? '1 playlist' : '$count playlists',
+      AppLanguage.uk => 'Плейлистів: $count',
+      AppLanguage.be => 'Плэйлістаў: $count',
       AppLanguage.nb => count == 1 ? '1 spilleliste' : '$count spillelister',
+      AppLanguage.sv => count == 1 ? '1 spellista' : '$count spellistor',
+      AppLanguage.de => count == 1 ? '1 Playlist' : '$count Playlists',
+      AppLanguage.es => count == 1 ? '1 lista' : '$count listas',
+      AppLanguage.fr => count == 1 ? '1 playlist' : '$count playlists',
+      AppLanguage.it => '$count playlist',
+      AppLanguage.pt => count == 1 ? '1 playlist' : '$count playlists',
+      AppLanguage.pl => _polishPlural(
+        count,
+        'playlista',
+        'playlisty',
+        'playlist',
+      ),
+      AppLanguage.cs => _czechPlural(
+        count,
+        'playlist',
+        'playlisty',
+        'playlistů',
+      ),
+      AppLanguage.fi => count == 1 ? '1 soittolista' : '$count soittolistaa',
+      AppLanguage.is_ => count == 1 ? '1 lagalisti' : '$count lagalistar',
+      AppLanguage.uz => '$count pleylist',
+      AppLanguage.vi => '$count playlist',
+      AppLanguage.kk => '$count плейлист',
+      AppLanguage.ar => '$count قوائم',
+      AppLanguage.ja => '$count 件',
+      AppLanguage.en => count == 1 ? '1 playlist' : '$count playlists',
     };
   }
 
-  String _ruPlural(int n, String one, String few, String many) {
+  String _slavicPlural(int n, String one, String few, String many) {
     final mod100 = n % 100;
     final mod10 = n % 10;
     if (mod100 >= 11 && mod100 <= 14) return '$n $many';
@@ -227,100 +292,78 @@ class AppStrings {
     return '$n $many';
   }
 
+  String _polishPlural(int n, String one, String few, String many) {
+    if (n == 1) return '$n $one';
+    final mod100 = n % 100;
+    final mod10 = n % 10;
+    if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+      return '$n $few';
+    }
+    return '$n $many';
+  }
+
+  String _czechPlural(int n, String one, String few, String many) {
+    if (n == 1) return '$n $one';
+    if (n >= 2 && n <= 4) return '$n $few';
+    return '$n $many';
+  }
+
   // --- Common actions ---
 
-  String get settings => _pick('Настройки', 'Settings', 'Innstillinger');
-  String get close => _pick('Закрыть', 'Close', 'Lukk');
-  String get cancel => _pick('Отмена', 'Cancel', 'Avbryt');
-  String get save => _pick('Сохранить', 'Save', 'Lagre');
-  String get create => _pick('Создать', 'Create', 'Opprett');
-  String get delete => _pick('Удалить', 'Delete', 'Slett');
-  String get rename => _pick('Переименовать', 'Rename', 'Gi nytt navn');
-  String get clear => _pick('Очистить', 'Clear', 'Tøm');
-  String get retry => _pick('Повторить', 'Retry', 'Prøv igjen');
-  String get play => _pick('Слушать', 'Play', 'Spill av');
-  String get playTooltip => _pick('Воспроизвести', 'Play', 'Spill av');
-  String get pauseTooltip => _pick('Пауза', 'Pause', 'Pause');
-  String get previousTrack =>
-      _pick('Предыдущий трек', 'Previous track', 'Forrige spor');
-  String get nextTrack => _pick('Следующий трек', 'Next track', 'Neste spor');
-  String get actions => _pick('Действия', 'Actions', 'Handlinger');
-  String get dismiss => _pick('Скрыть', 'Dismiss', 'Skjul');
-  String get later => _pick('Позже', 'Later', 'Senere');
-  String get open => _pick('Открыть', 'Open', 'Åpne');
-  String get collapse => _pick('Свернуть', 'Minimize', 'Minimer');
-  String get off => _pick('Выкл', 'Off', 'Av');
+  String get settings => _t('settings');
+  String get close => _t('close');
+  String get cancel => _t('cancel');
+  String get save => _t('save');
+  String get create => _t('create');
+  String get delete => _t('delete');
+  String get rename => _t('rename');
+  String get clear => _t('clear');
+  String get retry => _t('retry');
+  String get play => _t('play');
+  String get playTooltip => _t('playTooltip');
+  String get pauseTooltip => _t('pauseTooltip');
+  String get previousTrack => _t('previousTrack');
+  String get nextTrack => _t('nextTrack');
+  String get actions => _t('actions');
+  String get dismiss => _t('dismiss');
+  String get later => _t('later');
+  String get open => _t('open');
+  String get collapse => _t('collapse');
+  String get off => _t('off');
 
   // --- App Shell & Sidebar ---
 
-  String get noFolderSelected =>
-      _pick('Папка не выбрана', 'No folder selected', 'Ingen mappe valgt');
-  String get pickMusicFolder => _pick(
-    'Выбрать папку с музыкой',
-    'Select music folder',
-    'Velg musikkmappe',
-  );
-  String get addMusicFolder => _pick(
-    'Добавить папку с музыкой',
-    'Add music folder',
-    'Legg til musikkmappe',
-  );
-  String get addFolderShort =>
-      _pick('Добавить папку', 'Add folder', 'Legg til mappe');
-  String get refreshLibrary =>
-      _pick('Обновить библиотеку', 'Rescan library', 'Skann bibliotek på nytt');
-  String get refreshShort => _pick('Обновить', 'Rescan', 'Oppdater');
-  String get scanning => _pick('Сканирование...', 'Scanning...', 'Skanner...');
-  String get checkUpdates =>
-      _pick('Проверить обновления', 'Check for updates', 'Se etter oppdateringer');
-  String updateAvailableTooltip(String version) => _pick(
-    'Доступно обновление $version',
-    'Update $version available',
-    'Oppdatering $version tilgjengelig',
-  );
+  String get noFolderSelected => _t('noFolderSelected');
+  String get pickMusicFolder => _t('pickMusicFolder');
+  String get addMusicFolder => _t('addMusicFolder');
+  String get addFolderShort => _t('addFolderShort');
+  String get refreshLibrary => _t('refreshLibrary');
+  String get refreshShort => _t('refreshShort');
+  String get scanning => _t('scanning');
+  String get checkUpdates => _t('checkUpdates');
+  String updateAvailableTooltip(String version) =>
+      _tf('updateAvailableTooltip', [version]);
   String sidebarFoldersSummary(int count, String firstName) {
     if (count <= 0) return noFolderSelected;
     if (count == 1) return firstName;
-    return _pick(
-      '$firstName (+${count - 1})',
-      '$firstName (+${count - 1})',
-      '$firstName (+${count - 1})',
-    );
+    return '$firstName (+${count - 1})';
   }
-  String downloadingPercent(int pct) => _pick(
-    'Загрузка $pct%',
-    'Downloading $pct%',
-    'Laster ned $pct%',
-  );
-  String versionLabel(String v) => _pick('Версия $v', 'Version $v', 'Versjon $v');
-  String bannerDownloading(String v, String pctSuffix) => _pick(
-    'Скачивание Pyure $v$pctSuffix...',
-    'Downloading Pyure $v$pctSuffix...',
-    'Laster ned Pyure $v$pctSuffix...',
-  );
-  String get bannerInstallPermission => _pick(
-    'Разрешите установку в настройках Android и нажмите «Установить»',
-    'Allow app installs in Android settings, then tap Install',
-    'Tillat installasjon i Android-innstillinger og trykk Installer',
-  );
-  String get install => _pick('Установить', 'Install', 'Installer');
-  String bannerUpdateAvailable(String v) => _pick(
-    'Доступно обновление Pyure $v',
-    'Pyure $v update available',
-    'Oppdatering til Pyure $v tilgjengelig',
-  );
-  String get updateAction => _pick('Обновить', 'Update', 'Oppdater');
+
+  String downloadingPercent(int pct) => _tf('downloadingPercent', [pct]);
+  String versionLabel(String v) => _tf('versionLabel', [v]);
+  String bannerDownloading(String v, String pctSuffix) =>
+      _tf('bannerDownloading', [v, pctSuffix]);
+  String get bannerInstallPermission => _t('bannerInstallPermission');
+  String get install => _t('install');
+  String bannerUpdateAvailable(String v) => _tf('bannerUpdateAvailable', [v]);
+  String get updateAction => _t('updateAction');
 
   // --- Albums & Tracks ---
 
-  String get albumsTitle => _pick('Альбомы', 'Albums', 'Album');
-  String get tracksTitle => _pick('Треки', 'Tracks', 'Spor');
-  String get singlesAlbumTitle => _pick('Отдельное', 'Singles', 'Enkeltspor');
-  String get variousArtistsLabel => _pick(
-    'Разные исполнители',
-    'Various Artists',
-    'Diverse artister',
-  );
+  String get albumsTitle => _t('albumsTitle');
+  String get tracksTitle => _t('tracksTitle');
+  String get singlesAlbumTitle => _t('singlesAlbumTitle');
+  String get variousArtistsLabel => _t('variousArtistsLabel');
   String albumDisplayTitle(Album album) =>
       album.key == MetadataFallbackResolver.singlesAlbumKey
       ? singlesAlbumTitle
@@ -329,516 +372,190 @@ class AppStrings {
       album.artist == MetadataFallbackResolver.variousArtists
       ? variousArtistsLabel
       : album.artist;
-  String get noAudioFoundTitle => _pick(
-    'Аудиофайлы не найдены',
-    'No audio files found',
-    'Ingen lydfiler funnet',
-  );
-  String get pickFolderDescription => _pick(
-    'Укажите папку с музыкой (MP3, FLAC, ALAC, OGG, Opus, M4A, WAV, WMA, APE, WV, DSF и др.). Теги, обложки и кэш хранятся локально.',
-    'Choose a folder with your music (MP3, FLAC, ALAC, OGG, Opus, M4A, WAV, WMA, APE, WV, DSF, etc.). Tags, artwork, and cache stay local.',
-    'Velg en mappe med musikken din (MP3, FLAC, ALAC, OGG, Opus, M4A, WAV, WMA, APE, WV, DSF m.fl.). Tagger, omslag og hurtigbuffer lagres lokalt.',
-  );
-  String noAudioInFolderDescription(String folderName) => _pick(
-    'В выбранных папках («$folderName») не найдено поддерживаемых аудиофайлов. Добавьте другую папку или обновите библиотеку.',
-    'No supported audio files were found in "$folderName". Add another folder or rescan the library.',
-    'Ingen støttede lydfiler ble funnet i «$folderName». Legg til en annen mappe eller skann biblioteket på nytt.',
-  );
-  String scanProgressCount(int processed, int total) => _pick(
-    'Сканирование: $processed из $total',
-    'Scanning: $processed of $total',
-    'Skanner: $processed av $total',
-  );
-  String get searchingAudioFiles => _pick(
-    'Поиск аудиофайлов...',
-    'Searching for audio files...',
-    'Søker etter lydfiler...',
-  );
-  String get noIndexedTracks => _pick(
-    'Нет проиндексированных треков',
-    'No indexed tracks',
-    'Ingen indekserte spor',
-  );
-  String get pickFolderAndRescanHint => _pick(
-    'Выберите папку с музыкой и обновите библиотеку',
-    'Select a music folder and rescan the library',
-    'Velg en musikkmappe og oppdater biblioteket',
-  );
-  String tracksLoadError(Object error) => _pick(
-    'Ошибка загрузки треков: $error',
-    'Failed to load tracks: $error',
-    'Kunne ikke laste spor: $error',
-  );
-  String get albumEmpty => _pick(
-    'В этом альбоме нет треков',
-    'No tracks in this album',
-    'Ingen spor i dette albumet',
-  );
-  String get addAlbumToPlaylist => _pick(
-    'Добавить альбом в плейлист',
-    'Add album to playlist',
-    'Legg til album i spilleliste',
-  );
+  String get noAudioFoundTitle => _t('noAudioFoundTitle');
+  String get pickFolderDescription => _t('pickFolderDescription');
+  String noAudioInFolderDescription(String folderName) =>
+      _tf('noAudioInFolderDescription', [folderName]);
+  String scanProgressCount(int processed, int total) =>
+      _tf('scanProgressCount', [processed, total]);
+  String get searchingAudioFiles => _t('searchingAudioFiles');
+  String get noIndexedTracks => _t('noIndexedTracks');
+  String get pickFolderAndRescanHint => _t('pickFolderAndRescanHint');
+  String tracksLoadError(Object error) => _tf('tracksLoadError', [error]);
+  String get albumEmpty => _t('albumEmpty');
+  String get addAlbumToPlaylist => _t('addAlbumToPlaylist');
 
   // --- Folders Tab ---
 
-  String get foldersTitle => _pick('Папки', 'Folders', 'Mapper');
-  String get libraryRootName => _pick('Библиотека', 'Library', 'Bibliotek');
-  String get rootFolderFallback =>
-      _pick('Корневая папка', 'Root folder', 'Rotmappe');
-  String get upOneLevel =>
-      _pick('На уровень вверх', 'Up one level', 'Opp ett nivå');
-  String get addFolderToPlaylist => _pick(
-    'Добавить папку в плейлист',
-    'Add folder to playlist',
-    'Legg til mappe i spilleliste',
-  );
-  String get playFolder => _pick('Слушать папку', 'Play folder', 'Spill mappe');
-  String get foldersEmptyTitle => _pick(
-    'Папки появятся после сканирования',
-    'Folders will appear after scanning',
-    'Mapper vises etter skanning',
-  );
-  String get foldersEmptySubtitle => _pick(
-    'Выберите корневую папку с музыкой — здесь появится точная структура подпапок.',
-    'Select a root music folder to browse its exact directory tree here.',
-    'Velg en musikkmappe for å bla i den nøyaktige mappestrukturen her.',
-  );
+  String get foldersTitle => _t('foldersTitle');
+  String get libraryRootName => _t('libraryRootName');
+  String get rootFolderFallback => _t('rootFolderFallback');
+  String get upOneLevel => _t('upOneLevel');
+  String get addFolderToPlaylist => _t('addFolderToPlaylist');
+  String get playFolder => _t('playFolder');
+  String get foldersEmptyTitle => _t('foldersEmptyTitle');
+  String get foldersEmptySubtitle => _t('foldersEmptySubtitle');
 
   // --- Mini Player & Now Playing ---
 
-  String get nothingPlaying => _pick(
-    'Ничего не воспроизводится',
-    'Nothing playing',
-    'Ingenting spilles av',
-  );
-  String get pickTrackHint => _pick(
-    'Выберите трек из библиотеки',
-    'Select a track from your library',
-    'Velg et spor fra biblioteket',
-  );
-  String get nowPlayingHeader =>
-      _pick('СЕЙЧАС ИГРАЕТ', 'NOW PLAYING', 'SPILLER NÅ');
-  String get addToPlaylist =>
-      _pick('Добавить в плейлист', 'Add to playlist', 'Legg til i spilleliste');
-  String get sleepTimer => _pick('Таймер сна', 'Sleep timer', 'Søvntimer');
-  String get goToAlbum => _pick('На альбом', 'Go to album', 'Gå til album');
+  String get nothingPlaying => _t('nothingPlaying');
+  String get pickTrackHint => _t('pickTrackHint');
+  String get nowPlayingHeader => _t('nowPlayingHeader');
+  String get addToPlaylist => _t('addToPlaylist');
+  String get sleepTimer => _t('sleepTimer');
+  String get goToAlbum => _t('goToAlbum');
 
   // --- Sleep Timer ---
 
-  String get disable => _pick('Отключить', 'Turn off', 'Slå av');
-  String minutesChip(int min) => _pick('$min мин', '$min min', '$min min');
-  String get afterCurrentTrack => _pick(
-    'После текущего трека',
-    'After current track',
-    'Etter gjeldende spor',
-  );
-  String get plusTenMinutes => _pick('+10 мин', '+10 min', '+10 min');
-  String get untilEndCompact => _pick('До конца', 'End of track', 'Til slutt');
-  String get stopAfterCurrentTrack => _pick(
-    'Остановка после текущего трека',
-    'Stop after current track',
-    'Stopp etter gjeldende spor',
-  );
-  String sleepRemaining(String formatted) => _pick(
-    'Осталось: $formatted',
-    'Remaining: $formatted',
-    'Gjenstår: $formatted',
-  );
+  String get disable => _t('disable');
+  String minutesChip(int min) => _tf('minutesChip', [min]);
+  String get afterCurrentTrack => _t('afterCurrentTrack');
+  String get plusTenMinutes => _t('plusTenMinutes');
+  String get untilEndCompact => _t('untilEndCompact');
+  String get stopAfterCurrentTrack => _t('stopAfterCurrentTrack');
+  String sleepRemaining(String formatted) => _tf('sleepRemaining', [formatted]);
 
   // --- Playlists ---
 
-  String get playlistsTitle => _pick('Плейлисты', 'Playlists', 'Spillelister');
-  String get playlistsSubtitleEmpty => _pick(
-    'Локальные плейлисты и M3U/M3U8',
-    'Local playlists and M3U/M3U8',
-    'Lokale spillelister og M3U/M3U8',
-  );
-  String get newPlaylist =>
-      _pick('Новый плейлист', 'New playlist', 'Ny spilleliste');
-  String get newShort => _pick('Новый', 'New', 'Ny');
-  String get playlistNameHint =>
-      _pick('Название плейлиста', 'Playlist name', 'Navn på spilleliste');
-  String get renamePlaylist => _pick(
-    'Переименовать плейлист',
-    'Rename playlist',
-    'Gi spillelisten nytt navn',
-  );
-  String get importM3uDialogTitle => _pick(
-    'Импорт плейлиста M3U / M3U8',
-    'Import M3U / M3U8 playlist',
-    'Importer M3U / M3U8-spilleliste',
-  );
-  String get importM3uShort =>
-      _pick('Импорт M3U', 'Import M3U', 'Importer M3U');
-  String get importM3uFull =>
-      _pick('Импорт M3U / M3U8', 'Import M3U / M3U8', 'Importer M3U / M3U8');
-  String get exportM3u8DialogTitle => _pick(
-    'Экспорт плейлиста M3U8',
-    'Export M3U8 playlist',
-    'Eksporter M3U8-spilleliste',
-  );
-  String get exportM3u8 =>
-      _pick('Экспорт M3U8', 'Export M3U8', 'Eksporter M3U8');
-  String importedPlaylistSnack(String name, int matched, int total) => _pick(
-    'Импортирован «$name»: $matched из $total треков',
-    'Imported "$name": $matched of $total tracks',
-    'Importerte «$name»: $matched av $total spor',
-  );
-  String exportedFileSnack(String fileName) => _pick(
-    'Экспортировано: $fileName',
-    'Exported: $fileName',
-    'Eksportert: $fileName',
-  );
-  String playlistSavedSnack(String fileName) => _pick(
-    'Плейлист сохранён: $fileName',
-    'Playlist saved: $fileName',
-    'Spilleliste lagret: $fileName',
-  );
-  String get playlistNoTracksSnack => _pick(
-    'В этом плейлисте пока нет треков',
-    'This playlist has no tracks yet',
-    'Denne spillelisten har ingen spor ennå',
-  );
-  String get noSavedPlaylists => _pick(
-    'Нет сохранённых плейлистов',
-    'No saved playlists',
-    'Ingen lagrede spillelister',
-  );
-  String get noSavedPlaylistsHint => _pick(
-    'Создавайте плейлисты локально или импортируйте готовые файлы .m3u / .m3u8.',
-    'Create local playlists or import existing .m3u / .m3u8 files.',
-    'Opprett lokale spillelister eller importer eksisterende .m3u / .m3u8-filer.',
-  );
-  String get createPlaylist =>
-      _pick('Создать плейлист', 'Create playlist', 'Opprett spilleliste');
-  String get libraryHasNoTracksSnack => _pick(
-    'В библиотеке пока нет треков',
-    'Your library has no tracks yet',
-    'Biblioteket har ingen spor ennå',
-  );
-  String get addTrack => _pick('Добавить трек', 'Add track', 'Legg til spor');
-  String loadError(Object error) => _pick(
-    'Ошибка загрузки: $error',
-    'Load error: $error',
-    'Lastefeil: $error',
-  );
-  String get playlistEmpty =>
-      _pick('Плейлист пуст', 'Playlist is empty', 'Spillelisten er tom');
-  String get playlistEmptyHint => _pick(
-    'Нажмите «+» сверху или добавьте любой трек / альбом через меню плейлистов.',
-    'Tap "+" above or add any track or album from the playlist menu.',
-    'Trykk på «+» øverst eller legg til et spor eller album fra spillelistemenyen.',
-  );
-  String get removeFromPlaylist => _pick(
-    'Убрать из плейлиста',
-    'Remove from playlist',
-    'Fjern fra spilleliste',
-  );
-  String get addTrackToPlaylistTitle => _pick(
-    'Добавить трек в плейлист',
-    'Add track to playlist',
-    'Legg til spor i spilleliste',
-  );
-  String get filterByTitleOrArtistHint => _pick(
-    'Фильтр по названию или артисту...',
-    'Filter by title or artist...',
-    'Filtrer etter tittel eller artist...',
-  );
-  String createdPlaylistSnack(String name, int count) => _pick(
-    'Создан плейлист «$name» (${trackCount(count)})',
-    'Created playlist "$name" (${trackCount(count)})',
-    'Opprettet spilleliste «$name» (${trackCount(count)})',
-  );
-  String addedToPlaylistSnack(String name, int count) => _pick(
-    'Добавлено в «$name»: ${trackCount(count)}',
-    'Added to "$name": ${trackCount(count)}',
-    'Lagt til i «$name»: ${trackCount(count)}',
-  );
-  String get noPlaylistsPickerHint => _pick(
-    'Пока нет плейлистов — создайте первый кнопкой «Новый».',
-    'No playlists yet — create your first one with "New".',
-    'Ingen spillelister ennå – opprett din første med «Ny».',
-  );
+  String get playlistsTitle => _t('playlistsTitle');
+  String get playlistsSubtitleEmpty => _t('playlistsSubtitleEmpty');
+  String get newPlaylist => _t('newPlaylist');
+  String get newShort => _t('newShort');
+  String get playlistNameHint => _t('playlistNameHint');
+  String get renamePlaylist => _t('renamePlaylist');
+  String get importM3uDialogTitle => _t('importM3uDialogTitle');
+  String get importM3uShort => _t('importM3uShort');
+  String get importM3uFull => _t('importM3uFull');
+  String get exportM3u8DialogTitle => _t('exportM3u8DialogTitle');
+  String get exportM3u8 => _t('exportM3u8');
+  String importedPlaylistSnack(String name, int matched, int total) =>
+      _tf('importedPlaylistSnack', [name, matched, total]);
+  String exportedFileSnack(String fileName) =>
+      _tf('exportedFileSnack', [fileName]);
+  String playlistSavedSnack(String fileName) =>
+      _tf('playlistSavedSnack', [fileName]);
+  String get playlistNoTracksSnack => _t('playlistNoTracksSnack');
+  String get noSavedPlaylists => _t('noSavedPlaylists');
+  String get noSavedPlaylistsHint => _t('noSavedPlaylistsHint');
+  String get createPlaylist => _t('createPlaylist');
+  String get libraryHasNoTracksSnack => _t('libraryHasNoTracksSnack');
+  String get addTrack => _t('addTrack');
+  String loadError(Object error) => _tf('loadError', [error]);
+  String get playlistEmpty => _t('playlistEmpty');
+  String get playlistEmptyHint => _t('playlistEmptyHint');
+  String get removeFromPlaylist => _t('removeFromPlaylist');
+  String get addTrackToPlaylistTitle => _t('addTrackToPlaylistTitle');
+  String get filterByTitleOrArtistHint => _t('filterByTitleOrArtistHint');
+  String createdPlaylistSnack(String name, int count) =>
+      _tf('createdPlaylistSnack', [name, trackCount(count)]);
+  String addedToPlaylistSnack(String name, int count) =>
+      _tf('addedToPlaylistSnack', [name, trackCount(count)]);
+  String get noPlaylistsPickerHint => _t('noPlaylistsPickerHint');
 
   // --- Search Tab ---
 
-  String get searchTitle => _pick('Поиск', 'Search', 'Søk');
-  String get searchByArtist =>
-      _pick('По исполнителю', 'By artist', 'Etter artist');
-  String get searchByTitle => _pick('По названию', 'By title', 'Etter tittel');
-  String get offlineSearchEmptyTitle => _pick(
-    'Мгновенный оффлайн-поиск',
-    'Instant offline search',
-    'Umiddelbart frakoblet søk',
-  );
-  String get offlineSearchEmptySubtitle => _pick(
-    'Ищите треки и альбомы по исполнителю или названию в любом регистре',
-    'Search tracks and albums by artist or title (case-insensitive)',
-    'Søk etter spor og album etter artist eller tittel',
-  );
-  String searchError(Object err) => _pick(
-    'Ошибка поиска: $err',
-    'Search error: $err',
-    'Søkefeil: $err',
-  );
-  String nothingFoundForQuery(String query) => _pick(
-    'Ничего не найдено по запросу «$query»',
-    'Nothing found for "$query"',
-    'Ingen treff for «$query»',
-  );
-  String albumsCountHeader(int count) => _pick(
-    'Альбомы ($count)',
-    'Albums ($count)',
-    'Album ($count)',
-  );
-  String tracksCountHeader(int count) => _pick(
-    'Треки ($count)',
-    'Tracks ($count)',
-    'Spor ($count)',
-  );
-  String get onlineSearchHeroTitle => _pick(
-    'Онлайн-поиск музыки',
-    'Online music search',
-    'Nettsøk etter musikk',
-  );
-  String get onlineSearchHeroSubtitle => _pick(
-    'Поиск полных треков на YouTube и YouTube Music.',
-    'Search full tracks on YouTube and YouTube Music.',
-    'Søk etter hele spor på YouTube og YouTube Music.',
-  );
-  String get searchingOnline => _pick(
-    'Ищем на бесплатных площадках...',
-    'Searching open catalogs...',
-    'Søker i åpne kataloger...',
-  );
-  String get nothingFoundOnline => _pick(
-    'Ничего не найдено на выбранных площадках',
-    'Nothing found on the selected catalogs',
-    'Ingen treff i de valgte katalogene',
-  );
-  String get offlineHintArtist => _pick(
-    'Исполнитель альбома или трека...',
-    'Album or track artist...',
-    'Album- eller sporartist...',
-  );
-  String get offlineHintTitle => _pick(
-    'Название альбома или трека...',
-    'Album or track title...',
-    'Album- eller sportittel...',
-  );
-  String get offlineHintAll => _pick(
-    'Трек, исполнителя или альбом...',
-    'Track, artist, or album...',
-    'Spor, artist eller album...',
-  );
+  String get searchTitle => _t('searchTitle');
+  String get searchByArtist => _t('searchByArtist');
+  String get searchByTitle => _t('searchByTitle');
+  String get offlineSearchEmptyTitle => _t('offlineSearchEmptyTitle');
+  String get offlineSearchEmptySubtitle => _t('offlineSearchEmptySubtitle');
+  String searchError(Object err) => _tf('searchError', [err]);
+  String nothingFoundForQuery(String query) =>
+      _tf('nothingFoundForQuery', [query]);
+  String albumsCountHeader(int count) => _tf('albumsCountHeader', [count]);
+  String tracksCountHeader(int count) => _tf('tracksCountHeader', [count]);
+  String get offlineHintArtist => _t('offlineHintArtist');
+  String get offlineHintTitle => _t('offlineHintTitle');
+  String get offlineHintAll => _t('offlineHintAll');
 
   // --- Settings Sheet ---
 
-  String get musicFoldersSection =>
-      _pick('Папки с музыкой', 'Music folders', 'Musikkmapper');
-  String get removeFolderTooltip =>
-      _pick('Удалить папку', 'Remove folder', 'Fjern mappe');
-  String get languageSection =>
-      _pick('Язык интерфейса', 'Language', 'Språk');
-  String get replayGainTitle => _pick(
-    'ReplayGain (нормализация громкости)',
-    'ReplayGain (loudness normalization)',
-    'ReplayGain (lydstyrkenormalisering)',
-  );
-  String get replayGainSubtitle => _pick(
-    'Выравнивает громкость между разными альбомами и треками по встроенным тегам без сжатия динамики.',
-    'Balances volume across albums and tracks using embedded tags without dynamic compression.',
-    'Utjevner lydstyrken mellom album og spor ved hjelp av innebygde tagger uten dynamisk komprimering.',
-  );
-  String get audioOutputTitle => _pick(
-    'Устройство аудиовывода',
-    'Audio output device',
-    'Lydenhet for utgang',
-  );
-  String get audioOutputSubtitle => _pick(
-    'Прямой выбор звуковой карты, наушников или внешнего ЦАП через libmpv.',
-    'Directly select your sound card, headphones, or external DAC via libmpv.',
-    'Velg lydkort, hodetelefoner eller ekstern DAC direkte via libmpv.',
-  );
-  String get updates => _pick('Обновления', 'Updates', 'Oppdateringer');
+  String get musicFoldersSection => _t('musicFoldersSection');
+  String get removeFolderTooltip => _t('removeFolderTooltip');
+  String get languageSection => _t('languageSection');
+  String get backdropSection => _t('backdropSection');
+  String backdropLabel(BackdropStyle style) {
+    return switch (style) {
+      BackdropStyle.alaskaBear => _t('backdropAlaskaBear'),
+      BackdropStyle.alaskaMoose => _t('backdropAlaskaMoose'),
+      BackdropStyle.none => _t('backdropNone'),
+    };
+  }
+
+  String get replayGainTitle => _t('replayGainTitle');
+  String get replayGainSubtitle => _t('replayGainSubtitle');
+  String get audioOutputTitle => _t('audioOutputTitle');
+  String get audioOutputSubtitle => _t('audioOutputSubtitle');
+  String get updates => _t('updates');
 
   // --- Update Dialog ---
 
-  String get updateDialogTitle =>
-      _pick('Обновление Pyure', 'Pyure Update', 'Pyure-oppdatering');
-  String currentVersionLabel(String v) => _pick(
-    'Текущая версия: $v',
-    'Current version: $v',
-    'Gjeldende versjon: $v',
-  );
-  String get checkingForUpdates => _pick(
-    'Проверяем наличие новой версии...',
-    'Checking for a new version...',
-    'Ser etter ny versjon...',
-  );
-  String get upToDateMessage => _pick(
-    'У вас установлена последняя версия.',
-    'You are using the latest version.',
-    'Du har den nyeste versjonen.',
-  );
-  String versionAvailable(String v) => _pick(
-    'Доступна версия $v',
-    'Version $v available',
-    'Versjon $v tilgjengelig',
-  );
-  String get sha256Verified =>
-      _pick('SHA-256 проверен', 'SHA-256 verified', 'SHA-256 verifisert');
-  String get androidInstallPermissionGuide => _pick(
-    'Разрешите для Pyure установку приложений из этого источника в настройках Android, затем нажмите «Установить обновление».',
-    'Allow Pyure to install apps from this source in Android settings, then tap "Install update".',
-    'Tillat at Pyure installerer apper fra denne kilden i Android-innstillinger, og trykk deretter «Installer oppdatering».',
-  );
-  String fileSavedAt(String path) => _pick(
-    'Файл сохранён: $path',
-    'File saved: $path',
-    'Fil lagret: $path',
-  );
-  String get portableUpdateHint => _pick(
-    'Скачается Portable ZIP-архив с проверкой SHA-256. Распакуйте его поверх текущей папки (папка pyure_data сохранит ваши настройки и базу).',
-    'Downloads a SHA-256 verified Portable ZIP archive. Extract it over the current folder (pyure_data preserves your settings and library).',
-    'Laster ned et SHA-256-verifisert Portable ZIP-arkiv. Pakk det ut over gjeldende mappe (pyure_data tar vare på innstillinger og bibliotek).',
-  );
-  String get windowsInstallerHint => _pick(
-    'Установщик сам закроет Pyure, обновит файлы и запустит новую версию.',
-    'The installer will close Pyure, update files, and launch the new version automatically.',
-    'Installasjonsprogrammet lukker Pyure, oppdaterer filene og starter den nye versjonen automatisk.',
-  );
-  String get androidApkHint => _pick(
-    'APK скачается прямо в приложение и откроется системный экран обновления.',
-    'The APK will download inside the app and open the system installer.',
-    'APK-filen lastes ned i appen og åpner systeminstallasjonen.',
-  );
-  String get installUpdate =>
-      _pick('Установить обновление', 'Install update', 'Installer oppdatering');
-  String get openFolder =>
-      _pick('Открыть папку', 'Open folder', 'Åpne mappe');
-  String get openGitHub =>
-      _pick('Открыть GitHub', 'Open GitHub', 'Åpne GitHub');
-  String get downloadPackage =>
-      _pick('Скачать пакет', 'Download package', 'Last ned pakke');
-  String get downloadPortableZip => _pick(
-    'Скачать Portable ZIP',
-    'Download Portable ZIP',
-    'Last ned Portable ZIP',
-  );
-  String get downloadAndUpdate => _pick(
-    'Скачать и обновить',
-    'Download and update',
-    'Last ned og oppdater',
-  );
-  String get downloadAndInstall => _pick(
-    'Скачать и установить',
-    'Download and install',
-    'Last ned og installer',
-  );
-  String get checkAgain =>
-      _pick('Проверить снова', 'Check again', 'Sjekk igjen');
+  String get updateDialogTitle => _t('updateDialogTitle');
+  String currentVersionLabel(String v) => _tf('currentVersionLabel', [v]);
+  String get checkingForUpdates => _t('checkingForUpdates');
+  String get upToDateMessage => _t('upToDateMessage');
+  String versionAvailable(String v) => _tf('versionAvailable', [v]);
+  String get sha256Verified => _t('sha256Verified');
+  String get androidInstallPermissionGuide =>
+      _t('androidInstallPermissionGuide');
+  String fileSavedAt(String path) => _tf('fileSavedAt', [path]);
+  String get portableUpdateHint => _t('portableUpdateHint');
+  String get windowsInstallerHint => _t('windowsInstallerHint');
+  String get androidApkHint => _t('androidApkHint');
+  String get installUpdate => _t('installUpdate');
+  String get openFolder => _t('openFolder');
+  String get openGitHub => _t('openGitHub');
+  String get downloadPackage => _t('downloadPackage');
+  String get downloadPortableZip => _t('downloadPortableZip');
+  String get downloadAndUpdate => _t('downloadAndUpdate');
+  String get downloadAndInstall => _t('downloadAndInstall');
+  String get checkAgain => _t('checkAgain');
   String formatMb(int bytes) {
     final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
-    return _pick('$mb МБ', '$mb MB', '$mb MB');
+    return _tf('mbFormat', [mb]);
   }
+
   String downloadProgress(int receivedBytes, int totalBytes, double? progress) {
     final received = formatMb(receivedBytes);
     if (totalBytes <= 0) {
-      return _pick(
-        'Скачано $received...',
-        'Downloaded $received...',
-        'Lastet ned $received...',
-      );
+      return _tf('downloadProgressUnknown', [received]);
     }
     final total = formatMb(totalBytes);
     final pct = ((progress ?? 0) * 100).round();
-    return _pick(
-      'Скачано $received из $total ($pct%)',
-      'Downloaded $received of $total ($pct%)',
-      'Lastet ned $received av $total ($pct%)',
-    );
+    return _tf('downloadProgress', [received, total, pct]);
   }
 
-  String get equalizer => _pick('Эквалайзер', 'Equalizer', 'Equalizer');
-  String get equalizerReset => _pick('Сбросить', 'Reset', 'Tilbakestill');
+  // --- Equalizer ---
+
+  String get equalizer => _t('equalizer');
+  String get equalizerReset => _t('equalizerReset');
   String equalizerPresetLabel(EqualizerPreset preset) {
     return switch (preset) {
-      EqualizerPreset.off => _pick('Выкл', 'Off', 'Av'),
-      EqualizerPreset.standard =>
-        _pick('Обычные треки', 'Standard', 'Vanlig'),
-      EqualizerPreset.ballads =>
-        _pick('Баллады / Акустика', 'Ballads & Acoustic', 'Ballader & akustisk'),
-      EqualizerPreset.heavyMetal => _pick(
-        'Тяжёлый метал / Грайндкор',
-        'Heavy Metal & Grindcore',
-        'Tungmetall & grindcore',
-      ),
-      EqualizerPreset.rawBlackMetal =>
-        _pick('Блэк / Сырой метал', 'Black / Raw Metal', 'Svart / rå metall'),
-      EqualizerPreset.rock => _pick('Рок', 'Rock', 'Rock'),
-      EqualizerPreset.bassBoost =>
-        _pick('Бас / Электроника', 'Bass & Electronic', 'Bass & elektronisk'),
-      EqualizerPreset.vocal =>
-        _pick('Вокал / Речь', 'Vocal & Speech', 'Vokal & tale'),
-      EqualizerPreset.night => _pick('Ночной режим', 'Night', 'Natt'),
-      EqualizerPreset.custom => _pick('Свой', 'Custom', 'Egendefinert'),
+      EqualizerPreset.off => _t('eqOff'),
+      EqualizerPreset.standard => _t('eqStandard'),
+      EqualizerPreset.ballads => _t('eqBallads'),
+      EqualizerPreset.heavyMetal => _t('eqHeavyMetal'),
+      EqualizerPreset.rawBlackMetal => _t('eqRawBlackMetal'),
+      EqualizerPreset.rock => _t('eqRock'),
+      EqualizerPreset.bassBoost => _t('eqBassBoost'),
+      EqualizerPreset.vocal => _t('eqVocal'),
+      EqualizerPreset.night => _t('eqNight'),
+      EqualizerPreset.custom => _t('eqCustom'),
     };
   }
 
   String equalizerPresetDescription(EqualizerPreset preset) {
     return switch (preset) {
-      EqualizerPreset.off => _pick(
-        'Чистый исходный звук без обработки',
-        'Flat response with no processing',
-        'Flat gjengivelse uten behandling',
-      ),
-      EqualizerPreset.standard => _pick(
-        'Лёгкий подъём низа и верха для повседневных треков',
-        'Subtle bass and treble lift for everyday listening',
-        'Lett løft i bass og diskant for vanlig lytting',
-      ),
-      EqualizerPreset.ballads => _pick(
-        'Тёплый живой вокал и акустическая гитара без лишнего гула',
-        'Warm live vocals and acoustic guitar without boominess',
-        'Varm vokal og akustisk gitar uten rumling',
-      ),
-      EqualizerPreset.heavyMetal => _pick(
-        'Панчевый бас, чистая середина без каши и злая атака гитар',
-        'Punchy low end, scooped mud, and sharp guitar attack',
-        'Kontant bass, ryddig mellomtone og skarp gitarpunch',
-      ),
-      EqualizerPreset.rawBlackMetal => _pick(
-        'Плотнее низ и тело гитар, мягче резкий песок на высоких',
-        'Fuller bass and guitar body while taming harsh treble hiss',
-        'Fyldigere bass og gitarer med mykere skarp diskant',
-      ),
-      EqualizerPreset.rock => _pick(
-        'Плотный ритм, читаемые гитары и естественный вокал',
-        'Solid rhythm, crisp guitars, and natural vocals',
-        'Solid rytme, klare gitarer og naturlig vokal',
-      ),
-      EqualizerPreset.bassBoost => _pick(
-        'Глубокий саб-бас и акцентированный верх для бита',
-        'Deep sub-bass and crisp highs for electronic beats',
-        'Dyp sub-bass og klar diskant for elektronisk musikk',
-      ),
-      EqualizerPreset.vocal => _pick(
-        'Выделяет разборчивость голоса, убирая лишний гул',
-        'Boosts voice clarity while reducing low-end rumble',
-        'Fremhever stemmeklarhet og demper rumling',
-      ),
-      EqualizerPreset.night => _pick(
-        'Мягче бас и резкие верха для тихого прослушивания ночью',
-        'Softer bass and highs for comfortable late-night listening',
-        'Mykere bass og diskant for rolig lytting om kvelden',
-      ),
-      EqualizerPreset.custom => _pick(
-        'Ручная настройка всех 10 частотных полос',
-        'Manual tuning of all 10 frequency bands',
-        'Manuell justering av alle 10 frekvensbånd',
-      ),
+      EqualizerPreset.off => _t('eqDescOff'),
+      EqualizerPreset.standard => _t('eqDescStandard'),
+      EqualizerPreset.ballads => _t('eqDescBallads'),
+      EqualizerPreset.heavyMetal => _t('eqDescHeavyMetal'),
+      EqualizerPreset.rawBlackMetal => _t('eqDescRawBlackMetal'),
+      EqualizerPreset.rock => _t('eqDescRock'),
+      EqualizerPreset.bassBoost => _t('eqDescBassBoost'),
+      EqualizerPreset.vocal => _t('eqDescVocal'),
+      EqualizerPreset.night => _t('eqDescNight'),
+      EqualizerPreset.custom => _t('eqDescCustom'),
     };
   }
 }

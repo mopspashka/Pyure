@@ -40,6 +40,21 @@ enum ReplayGainMode {
   final String mpvValue;
 }
 
+/// Выбранный фон экранов альбома и плеера.
+enum BackdropStyle {
+  alaskaBear,
+  alaskaMoose,
+  none;
+
+  static BackdropStyle fromName(String? raw) {
+    final clean = raw?.trim() ?? '';
+    for (final style in BackdropStyle.values) {
+      if (style.name == clean) return style;
+    }
+    return BackdropStyle.alaskaBear;
+  }
+}
+
 /// Хранилище пользовательских настроек и последнего состояния воспроизведения.
 class AppPreferences {
   AppPreferences(SharedPreferences prefs)
@@ -71,6 +86,7 @@ class AppPreferences {
   static const _kDurationRepairVersion = 'duration_repair_version';
   static const _kEqualizerPreset = 'equalizer_preset';
   static const _kEqualizerCustomBands = 'equalizer_custom_bands';
+  static const _kBackdropStyle = 'backdrop_style';
 
   List<MusicFolderRef> getSelectedFolders() {
     final raw = _store.getString(_kSelectedFoldersJson);
@@ -356,5 +372,13 @@ class AppPreferences {
       _kEqualizerCustomBands,
       jsonEncode(settings.customBandsDb),
     );
+  }
+
+  BackdropStyle getBackdropStyle() {
+    return BackdropStyle.fromName(_store.getString(_kBackdropStyle));
+  }
+
+  Future<void> setBackdropStyle(BackdropStyle style) async {
+    await _store.setString(_kBackdropStyle, style.name);
   }
 }

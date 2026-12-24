@@ -189,7 +189,8 @@ void main() {
       expect(AppLanguage.resolveSystem(const Locale('no')), AppLanguage.nb);
       expect(AppLanguage.resolveSystem(const Locale('nn')), AppLanguage.nb);
       expect(AppLanguage.resolveSystem(const Locale('en')), AppLanguage.en);
-      expect(AppLanguage.resolveSystem(const Locale('de')), AppLanguage.en);
+      expect(AppLanguage.resolveSystem(const Locale('de')), AppLanguage.de);
+      expect(AppLanguage.resolveSystem(const Locale('ko')), AppLanguage.en);
 
       final prefs = AppPreferences.fromStore(_InMemoryStore());
       expect(prefs.getAppLanguageCode(), isNull);
@@ -250,8 +251,9 @@ void main() {
       expect(prefs.getPinnedMoreSections(), ['search', 'playlists']);
     });
 
-    test('SemVer treats 3.0 as newer than 2.9 and detects same-version hotfixes', () {
-      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.0.0');
+    test('SemVer treats 3.1 as newer than 3.0 and detects same-version hotfixes', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.1.0');
+      expect(SemVer.isNewer('v3.1', '3.0'), isTrue);
       expect(SemVer.isNewer('v3.0', '2.9'), isTrue);
       expect(SemVer.isNewer('v2.9', '2.8'), isTrue);
       expect(SemVer.isNewer('v2.8', '2.7'), isTrue);

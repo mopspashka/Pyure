@@ -360,14 +360,12 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Built-in 10-band Equalizer accessible from a dedicated mini-button right inside the track player, with custom band sliders, auto-preamp, and tailored presets (Standard, Ballads & Acoustic, Heavy Metal & Grindcore, Black / Raw Metal, Rock, Bass & Electronic, Vocal & Speech, Night).
-            - Maximum-quality artwork rendering everywhere, including a crisp 1024x1024 Pyure app icon cover for "Singles" ("Отдельное") and singles-collection albums while keeping individual track covers inside.
-            - Major bug-fix sweep: fixed stale track durations overwriting SQLite on switch, concurrent Android SAF cache race during gapless preload, preserving tracks of temporarily inaccessible folders, Sony `.dsf` duration byte offsets, Android CUE start-offset and backward-seek races, headphone unplug during loading, Slider and audio-device dropdown crashes, audio quality badge consistency, preserving position on notification swipe, `TracksTab` alphabetical sort (`Ё`/`#`), M3U8 export/import, Android foreground scan service & headset fix, Linux MPRIS position/seek, and updater hardening.
+            - Two new high-resolution (`1920x2560`) Alaska photo backdrops (**Alaska — Bear** and **Alaska — Moose**) plus a **No photo** monochrome option, selectable in Settings with visual previews, tuned dark gradients, and desktop framing.
+            - Added 17 new interface languages (20 languages total, sorted alphabetically in Settings): Arabic, Belarusian, Czech, English, Finnish, French, German, Icelandic, Italian, Japanese, Kazakh, Norwegian (Bokmål), Polish, Portuguese, Russian, Spanish, Swedish, Ukrainian, Uzbek, and Vietnamese.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Встроенный 10-полосный эквалайзер с отдельной мини-кнопкой прямо в плеере трека: ручная настройка всех полос с авто-преампом и готовые пресеты (Обычные треки, Баллады / Акустика, Тяжёлый метал / Грайндкор, Блэк / Сырой метал, Рок, Бас / Электроника, Вокал / Речь, Ночной режим).
-            - Максимальное качество обложек по всему приложению, включая чёткую иконку Pyure `1024×1024` для альбома «Отдельное» и сборников синглов (при сохранении своих обложек у каждого трека внутри).
-            - Масштабное исправление багов: устаревшая длительность больше не перезаписывает следующий трек в БД, устранена гонка кэша Android SAF при gapless-предзагрузке, треки временно недоступных папок больше не стираются, исправлены смещения длительности Sony `.dsf`, гонки старта и перемотки CUE на Android, пауза при отключении наушников во время загрузки, вылеты ползунка и списка аудиоустройств, отображение качества звука, сохранение позиции при смахивании уведомления, алфавитная сортировка (`Ё`/`#`), экспорт/импорт M3U8, Android-сервис сканирования и гарнитура, позиция/перемотка Linux MPRIS и проверки апдейтера.
+            - Два новых фона в высоком разрешении (`1920×2560`) с видами Аляски (**Аляска — Медведь** и **Аляска — Лоси**) и режим **Без фото**: переключение в Настройках с превью, настроенными градиентами и кадрированием для ПК.
+            - Добавлено 17 новых языков интерфейса (всего 20, в алфавитном порядке в Настройках): арабский (Египет), беларуский, чешский, английский, финский, французский, немецкий, исландский, итальянский, японский, казахский, норвежский (букмол), польский, португальский, русский, испанский, шведский, украинский, узбекский и вьетнамский.
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
