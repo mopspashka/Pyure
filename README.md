@@ -8,7 +8,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/mopspashka/Pyure/ci.yml?label=CI)](https://github.com/mopspashka/Pyure/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/mopspashka/Pyure)](LICENSE)
 
-[English](#en) · [Русский](#ru) · [Norsk](#nb)
+[English](#en) · [Русский](#ru)
 
 </div>
 
@@ -41,11 +41,11 @@ Minimalist offline audio player for Android, Windows, and Linux. Strictly local 
 
 ### Features
 
-- **Library:** multiple music folders, fast silent auto-sync on startup, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing, automatic grouping of single-track albums into "Singles" while preserving per-track artist and artwork.
+- **Library:** multiple music folders, fast silent auto-sync on startup, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing, high-resolution artwork rendering everywhere, and automatic grouping of single-track albums into **"Singles"** with the crisp Pyure icon cover while keeping per-track artist and artwork (including singles-collection albums like `Artist - Singles`).
 - **Navigation:** Albums, Tracks, and More (Folders, Playlists, Search, folder management), customizable menu (pin Folders, Playlists, or Search via More → Add), artist screen on artist name tap, fast `A–Z / А–Я` alphabet scrollbar, full-resolution artwork viewer.
-- **Search & playlists:** instant local search with case-insensitive artist and title filters, local playlists with drag reordering, `.m3u` / `.m3u8` import and export.
-- **Audio & controls:** True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), output device selection (`libmpv`), track format/sample rate/bitrate display in the player, sleep timer, Linux MPRIS v2 media controls, auto-pause on headphone/Bluetooth disconnect, and proper handling of wireless earbud wear sensors.
-- **Languages & updates:** Russian, English, Norwegian (Bokmål); in-app updates from GitHub Releases with `SHA-256` verification.
+- **Search & playlists:** instant local search (case-insensitive artist, title, and album filters), local playlists with drag reordering, `.m3u` / `.m3u8` import and export.
+- **Equalizer & audio:** built-in 10-band equalizer right inside the player with custom sliders, automatic anti-clipping preamp, and presets (*Standard*, *Ballads & Acoustic*, *Heavy Metal & Grindcore*, *Black / Raw Metal*, *Rock*, *Bass & Electronic*, *Vocal & Speech*, *Night*), True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), output device selection (`libmpv`), live format / bit-depth / sample-rate / bitrate badge, sleep timer, Linux MPRIS v2 media controls, auto-pause on headphone/Bluetooth disconnect, and proper handling of wireless earbud wear sensors.
+- **Languages & updates:** Russian, English; in-app updates from GitHub Releases with `SHA-256` verification.
 - **Android privacy:** folder access only via Android Storage Access Framework (SAF).
 
 ### Installation
@@ -93,11 +93,11 @@ Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyur
 
 ### Возможности
 
-- **Библиотека:** несколько папок с музыкой, быстрый тихий автоподхват новых файлов при запуске, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`), чтение артиста и названия из имени файла при пустых тегах, объединение одиночных треков из альбомов с 1 песней в альбом «Отдельное» с сохранением обложки и исполнителя каждого трека.
+- **Библиотека:** несколько папок с музыкой, быстрый тихий автоподхват новых файлов при запуске, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`) в высоком качестве, чтение артиста и названия из имени файла при пустых тегах, объединение одиночных треков из альбомов с 1 песней в альбом **«Отдельное»** с HD-обложкой иконки приложения (как и для сборников синглов вроде `Исполнитель - Синглы`), но с сохранением обложки и исполнителя каждого трека внутри.
 - **Навигация:** Альбомы, Треки и «Ещё» (Папки, Плейлисты, Поиск, управление папками), настройка меню (закрепление Папок, Плейлистов или Поиска через «Ещё → Добавить»), переход к исполнителю по нажатию на имя, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек в оригинальном качестве.
-- **Поиск и плейлисты:** мгновенный поиск по своей библиотеке (по исполнителю и названию, без учёта регистра и `ё/е`), локальные плейлисты с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
-- **Звук и управление:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода (`libmpv`), отображение формата, частоты и битрейта трека в плеере, таймер сна, MPRIS v2 на Linux, автопауза при отключении наушников и корректная работа с датчиками снятия беспроводных наушников.
-- **Языки и обновления:** Русский, English, Norsk (Bokmål); встроенная проверка обновлений с GitHub Releases и сверкой `SHA-256`.
+- **Поиск и плейлисты:** мгновенный поиск по своей библиотеке (по исполнителю, названию и альбому, без учёта регистра и `ё/е`), локальные плейлисты с перетаскиванием треков, импорт и экспорт `.m3u` / `.m3u8`.
+- **Эквалайзер и звук:** встроенный 10-полосный эквалайзер с отдельной мини-кнопкой прямо в плеере, ручной настройкой и авто-преампом против клиппинга, а также готовыми пресетами (*Обычные треки*, *Баллады / Акустика*, *Тяжёлый метал / Грайндкор*, *Блэк / Сырой метал*, *Рок*, *Бас / Электроника*, *Вокал / Речь*, *Ночной режим*), True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода (`libmpv`), отображение формата, битности, частоты и битрейта трека в плеере, таймер сна, MPRIS v2 на Linux, автопауза при отключении наушников и корректная работа с датчиками снятия беспроводных наушников.
+- **Языки и обновления:** Русский, English; встроенная проверка обновлений с GitHub Releases и сверкой `SHA-256`.
 - **Приватность на Android:** доступ только к выбранным папкам через системный Storage Access Framework (SAF).
 
 ### Установка
@@ -113,57 +113,5 @@ Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyur
   - Архив `.tar.gz`: распакуйте и запустите `sudo bash install.sh` (или `bash install.sh --user`).
 
 ### Лицензия
-
-[MIT](LICENSE)
-
----
-<a id="nb"></a>
-
-Minimalistisk, lokal musikkspiller for Android, Windows og Linux. Kun lokal avspilling — uten reklame, kontoer, strømming eller unødvendige tillatelser.
-
-### Skjermbilder
-
-![Pyure hovedmeny](docs/screenshots/albums-nb.jpg)
-
-| Album | Spiller |
-| :---: | :---: |
-| ![Pyure album](docs/screenshots/album-nb.jpg) | ![Pyure spiller](docs/screenshots/player-nb.jpg) |
-
-![Pyure spor](docs/screenshots/tracks-nb.png)
-
-### Plattformer
-
-- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (inkludert GrapheneOS), Samsung, Honor, Xiaomi og andre enheter.
-- **Windows 10 / 11** (`x64`) — installasjonsprogram og Portable ZIP.
-- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
-
-### Støttede formater
-
-- **Vanlige:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
-- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
-- **Hi-Res:** `DSD (.dsf / .dff)` (varighet, tagger og omslag for `.dsf`)
-
-### Funksjoner
-
-- **Bibliotek:** flere musikkmapper, rask stille autosynkronisering ved oppstart, lokal SQLite-database, `.cue`-ark (`UTF-8`, `UTF-16`, `Windows-1251`), innebygde og lokale omslag (`cover.jpg` / `folder.jpg`), lesing fra filnavn når tagger mangler, automatisk samling av ettsporsalbum i «Enkeltspor» med egen artist og omslag for hvert spor.
-- **Navigasjon:** Album, Spor og Mer (Mapper, Spillelister, Søk, mappeinnstillinger), tilpassbar meny (fest Mapper, Spillelister eller Søk via Mer → Legg til), artistvisning ved trykk på artistnavn, rask alfabetisk rulling `A–Z / А–Я`, fullskjermsvisning av omslag i original kvalitet.
-- **Søk og spillelister:** raskt lokalt søk med artist- og tittelfilter, lokale spillelister med dra-og-slipp-sortering samt import og eksport av `.m3u` / `.m3u8`.
-- **Lyd og styring:** True Gapless Playback, ReplayGain (`Album` / `Spor` / `Av`), valg av lydenhet (`libmpv`), visning av lydformat, samplingsfrekvens og bitrate i spilleren, søvntimer, Linux MPRIS v2-mediekontroller, automatisk pause ved frakobling av hodetelefoner/Bluetooth og riktig håndtering av børesensorer på trådløse ørepropper.
-- **Språk og oppdateringer:** Russisk, Engelsk, Norsk (Bokmål); innebygde oppdateringer fra GitHub Releases med `SHA-256`-kontroll.
-- **Personvern på Android:** kun tilgang til valgte mapper via Storage Access Framework (SAF).
-
-### Installasjon
-
-Ferdige bygg ligger på [Releases](https://github.com/mopspashka/Pyure/releases):
-
-- **Android:** installer `Pyure-<versjon>-android.apk` og velg musikkmappe.
-- **Windows:** kjør `Pyure-<versjon>-windows-x64-setup.exe` eller pakk ut `Pyure-<versjon>-windows-x64-portable.zip` (lagrer data i `pyure_data` ved siden av `pyure.exe`).
-- **Linux** *(krever `libmpv` / `mpv`)*:
-  - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<versjon>-linux-x64.deb`
-  - Fedora *(med RPM Fusion Free)*: `sudo dnf install ./Pyure-<versjon>-linux-x64.rpm`
-  - Arch Linux: `sudo pacman -U ./Pyure-<versjon>-linux-x64.pkg.tar.zst`
-  - Portabel `.tar.gz`: pakk ut og kjør `sudo bash install.sh` (eller `bash install.sh --user`).
-
-### Lisens
 
 [MIT](LICENSE)
