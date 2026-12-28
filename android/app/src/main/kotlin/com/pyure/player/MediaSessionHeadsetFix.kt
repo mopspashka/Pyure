@@ -1,5 +1,6 @@
 package com.pyure.player
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -7,21 +8,20 @@ import android.os.Bundle
 import android.support.v4.media.MediaDescriptionCompat
 import android.support.v4.media.RatingCompat
 import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
 import android.view.KeyEvent
 import java.lang.ref.WeakReference
 
 /**
- * Fixes a bug in `audio_service` where explicit Bluetooth AVRCP `KEYCODE_MEDIA_PAUSE`
- * and `KEYCODE_MEDIA_PLAY` events (sent by TWS in-ear wear sensors such as OnePlus Buds Pro 3,
- * AirPods, Galaxy Buds, Sony WF, etc.) are routed into `onClick(MediaButton.media)` (play/pause toggle).
- *
- * Without this wrapper, removing an earbud while already paused sends `KEYCODE_MEDIA_PAUSE`,
- * which `audio_service` turns into a toggle and starts playback unexpectedly.
+ * Fixes accidental playback resumption from Bluetooth AVRCP / TWS earbud wear sensors
+ * (e.g., OnePlus Buds Pro 3, AirPods, Galaxy Buds, Sony WF, etc.) and enforces strict pause:
+ * when paused, only explicit Play taps from Pyure itself or the Android system notification
+ * / lockscreen controller are allowed to start playback.
  */
 object MediaSessionHeadsetFix {
     private var patchedServiceRef: WeakReference<Any>? = null
 
-    fun install(): Boolean {
+    fun install(context: Context): Boolean {
         return try {
             val serviceClass = Class.forName("com.ryanheise.audioservice.AudioService")
             val instanceField = serviceClass.getDeclaredField("instance").apply {
@@ -44,7 +44,13 @@ object MediaSessionHeadsetFix {
             val originalCallback = callbackField.get(serviceInstance) as? MediaSessionCompat.Callback
                 ?: return false
 
-            mediaSession.setCallback(HeadsetSafeCallback(originalCallback))
+            mediaSession.setCallback(
+                HeadsetSafeCallback(
+                    delegate = originalCallback,
+                    mediaSession = mediaSession,
+                    appPackageName = context.packageName,
+                ),
+            )
             patchedServiceRef = WeakReference(serviceInstance)
             true
         } catch (_: Throwable) {
@@ -54,25 +60,76 @@ object MediaSessionHeadsetFix {
 
     private class HeadsetSafeCallback(
         private val delegate: MediaSessionCompat.Callback,
+        private val mediaSession: MediaSessionCompat,
+        private val appPackageName: String,
     ) : MediaSessionCompat.Callback() {
+
+        private fun isCurrentlyPlaying(): Boolean {
+            return mediaSession.controller?.playbackState?.state ==
+                PlaybackStateCompat.STATE_PLAYING
+        }
+
+        private fun currentCallerPackage(): String? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+            return try {
+                mediaSession.currentControllerInfo.packageName
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        private fun isNotificationOrAppCaller(pkg: String?): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return true
+            return pkg != null && (
+                pkg == appPackageName ||
+                    pkg == "com.android.systemui" ||
+                    pkg.endsWith(".systemui")
+                )
+        }
 
         override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
             if (mediaButtonEvent != null) {
                 val event = extractKeyEvent(mediaButtonEvent)
                 if (event != null) {
-                    val isExplicitTransport =
-                        event.keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
-                        event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
-                        event.keyCode == KeyEvent.KEYCODE_MEDIA_STOP
-                    if (isExplicitTransport) {
-                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                            when (event.keyCode) {
-                                KeyEvent.KEYCODE_MEDIA_PAUSE -> delegate.onPause()
-                                KeyEvent.KEYCODE_MEDIA_PLAY -> delegate.onPlay()
-                                KeyEvent.KEYCODE_MEDIA_STOP -> delegate.onStop()
+                    when (event.keyCode) {
+                        KeyEvent.KEYCODE_MEDIA_PAUSE,
+                        KeyEvent.KEYCODE_MEDIA_STOP,
+                        -> {
+                            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                                when (event.keyCode) {
+                                    KeyEvent.KEYCODE_MEDIA_PAUSE -> delegate.onPause()
+                                    KeyEvent.KEYCODE_MEDIA_STOP -> delegate.onStop()
+                                }
                             }
+                            return true
                         }
-                        return true
+
+                        KeyEvent.KEYCODE_MEDIA_PLAY,
+                        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                        KeyEvent.KEYCODE_HEADSETHOOK,
+                        -> {
+                            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                                if (isCurrentlyPlaying()) {
+                                    if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                                        event.keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+                                    ) {
+                                        delegate.onPause()
+                                    }
+                                } else {
+                                    // Strictly paused: allow only synthetic Android notification
+                                    // PendingIntent play events (downTime == 0 && eventTime == 0).
+                                    val isSyntheticNotificationPlay =
+                                        event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY &&
+                                            event.downTime == 0L &&
+                                            event.eventTime == 0L &&
+                                            isNotificationOrAppCaller(currentCallerPackage())
+                                    if (isSyntheticNotificationPlay) {
+                                        delegate.onPlay()
+                                    }
+                                }
+                            }
+                            return true
+                        }
                     }
                 }
             }
@@ -98,7 +155,13 @@ object MediaSessionHeadsetFix {
         override fun onPrepareFromUri(uri: Uri?, extras: Bundle?) =
             delegate.onPrepareFromUri(uri, extras)
 
-        override fun onPlay() = delegate.onPlay()
+        override fun onPlay() {
+            if (isCurrentlyPlaying()) return
+            if (isNotificationOrAppCaller(currentCallerPackage())) {
+                delegate.onPlay()
+            }
+        }
+
         override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) =
             delegate.onPlayFromMediaId(mediaId, extras)
 

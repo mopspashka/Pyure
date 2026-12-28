@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,8 +23,8 @@ final backdropStyleProvider =
       BackdropStyleNotifier.new,
     );
 
-/// Фоновая фотография с мягким тёмным градиентным затемнением для экранов
-/// альбома, исполнителя, плейлиста и полноэкранного плеера.
+/// Фоновая фотография Севастополя в оригинальном качестве с мягким тёмным
+/// градиентным затемнением для экранов альбома, исполнителя и плеера.
 class BackdropPhotoBackground extends ConsumerWidget {
   const BackdropPhotoBackground({
     this.topScrimAlpha = 0.55,
@@ -39,15 +37,6 @@ class BackdropPhotoBackground extends ConsumerWidget {
   final double middleScrimAlpha;
   final double bottomScrimAlpha;
 
-  // Лёгкое приглушение яркости (~92%) и насыщенности (~80%) для снежной горы,
-  // чтобы белый текст сверху оставался контрастным.
-  static const ColorFilter _mooseToneFilter = ColorFilter.matrix(<double>[
-    0.779, 0.132, 0.013, 0, 0,
-    0.039, 0.871, 0.013, 0, 0,
-    0.039, 0.132, 0.752, 0, 0,
-    0, 0, 0, 1, 0,
-  ]);
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final style = ref.watch(backdropStyleProvider);
@@ -56,43 +45,30 @@ class BackdropPhotoBackground extends ConsumerWidget {
     }
 
     final isWide = MediaQuery.sizeOf(context).width >= 720;
-    final isMoose = style == BackdropStyle.alaskaMoose;
-    final assetPath = isMoose
-        ? 'assets/images/bg_alaska_moose.jpg'
-        : 'assets/images/bg_alaska_bear.jpg';
-    final alignment = isMoose
-        ? (isWide ? const Alignment(0, 0.35) : const Alignment(0, 0.20))
-        : (isWide ? const Alignment(0, 0.30) : const Alignment(0, 0.15));
+    final isBay = style == BackdropStyle.sevastopolBay;
+    final assetPath = isBay
+        ? 'assets/images/bg_sevastopol_bay.jpg'
+        : 'assets/images/bg_sevastopol_pier.jpg';
+    final alignment = isBay
+        ? (isWide ? Alignment.center : const Alignment(-0.08, 0.15))
+        : (isWide ? Alignment.center : const Alignment(0.35, 0.25));
 
-    final topAlpha = isMoose
-        ? math.max(topScrimAlpha, 0.68)
-        : topScrimAlpha;
-    final midAlpha = isMoose
-        ? math.max(middleScrimAlpha, 0.78)
-        : (middleScrimAlpha * 0.95).clamp(0.0, 1.0);
-    final botAlpha = isMoose
-        ? (bottomScrimAlpha * 0.88).clamp(0.0, 1.0)
-        : (bottomScrimAlpha * 0.86).clamp(0.0, 1.0);
-
-    Widget image = Image.asset(
-      assetPath,
-      fit: BoxFit.cover,
-      alignment: alignment,
-      cacheWidth: 1600,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-    );
-    if (isMoose) {
-      image = ColorFiltered(
-        colorFilter: _mooseToneFilter,
-        child: image,
-      );
-    }
+    final topAlpha = (topScrimAlpha * 0.65).clamp(0.0, 1.0);
+    final midAlpha = (middleScrimAlpha * 0.72).clamp(0.0, 1.0);
+    final botAlpha = (bottomScrimAlpha * 0.80).clamp(0.0, 1.0);
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        RepaintBoundary(child: image),
+        RepaintBoundary(
+          child: Image.asset(
+            assetPath,
+            fit: BoxFit.cover,
+            alignment: alignment,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(

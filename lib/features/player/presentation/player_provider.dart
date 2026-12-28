@@ -39,7 +39,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _isTransitioning = false;
   bool _isOpeningBackend = false;
   bool _pauseRequestedDuringLoad = false;
-  bool _pausedByInterruption = false;
   bool _isCueBoundaryHandling = false;
   int _cueBoundaryIgnoreUntilMs = 0;
   int _lastHeadsetRemovedAtMs = 0;
@@ -107,7 +106,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         onPlay: () async {
           if (!state.hasTrack || state.isPlaying) return;
           final nowMs = DateTime.now().millisecondsSinceEpoch;
-          if (nowMs - _lastHeadsetRemovedAtMs < 1500) {
+          if (nowMs - _lastHeadsetRemovedAtMs < 2500) {
             return;
           }
           await _mediaBridge.activateAudioSession();
@@ -136,7 +135,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
           unawaited(_persistCurrentState());
         },
         onBecomingNoisy: () async {
-          _pausedByInterruption = false;
           _lastHeadsetRemovedAtMs = DateTime.now().millisecondsSinceEpoch;
           if (_isTransitioning) {
             _pauseRequestedDuringLoad = true;
@@ -156,17 +154,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
             _pauseRequestedDuringLoad = true;
           }
           if (state.isPlaying) {
-            _pausedByInterruption = true;
+            state = state.copyWith(isPlaying: false);
+            unawaited(_syncMediaBridgeState());
             await _backend.pause();
-          } else {
-            _pausedByInterruption = false;
           }
         },
         onPermanentInterruption: () async {
           if (_isTransitioning) {
             _pauseRequestedDuringLoad = true;
           }
-          _pausedByInterruption = false;
           if (state.isPlaying) {
             state = state.copyWith(isPlaying: false);
             unawaited(_syncMediaBridgeState());
@@ -174,11 +170,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
           }
         },
         onResumeFromInterruption: () async {
-          if (_pausedByInterruption) {
-            _pausedByInterruption = false;
-            await _mediaBridge.activateAudioSession();
-            await _backend.play();
-          }
+          // Строгая пауза: никогда не возобновляем трек автоматически после прерываний.
         },
       ),
     );
@@ -192,7 +184,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
           return;
         }
         if (playing) {
-          _pausedByInterruption = false;
           unawaited(_mediaBridge.activateAudioSession());
         }
         state = state.copyWith(isPlaying: playing);
@@ -291,7 +282,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
         if (removedAny) {
           _lastHeadsetRemovedAtMs = DateTime.now().millisecondsSinceEpoch;
-          _pausedByInterruption = false;
           if (_isTransitioning) {
             _pauseRequestedDuringLoad = true;
           }
@@ -1043,6 +1033,27 @@ class PlayerNotifier extends Notifier<PlayerState> {
           queueMode: _queueMode,
           queueAlbumKey: _queueAlbumKey,
         );
+  }
+
+  /// Останавливает воспроизведение, сохраняет позицию, гасит уведомление и сервис перед выходом.
+  Future<void> stopForExit() async {
+    _cancelSleepTimerOnly();
+    _pauseRequestedDuringLoad = true;
+    try {
+      await _persistCurrentState();
+    } catch (_) {}
+    if (state.isPlaying) {
+      state = state.copyWith(isPlaying: false);
+    }
+    try {
+      await _backend.setNextGaplessSource(null);
+    } catch (_) {}
+    try {
+      await _backend.pause();
+    } catch (_) {}
+    try {
+      await _mediaBridge.stopAndDismiss();
+    } catch (_) {}
   }
 }
 

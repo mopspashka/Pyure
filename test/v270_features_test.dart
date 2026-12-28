@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,7 @@ import 'package:pyure/features/library/data/metadata_fallback_resolver.dart';
 import 'package:pyure/features/library/presentation/album_detail_screen.dart';
 import 'package:pyure/features/library/presentation/library_provider.dart';
 import 'package:pyure/features/library/presentation/widgets/artwork_box.dart';
+import 'package:pyure/features/navigation/presentation/app_shell.dart';
 import 'package:pyure/features/navigation/presentation/navigation_provider.dart';
 import 'package:pyure/features/player/data/audio_playback_backend.dart';
 import 'package:pyure/features/player/data/system_media_bridge.dart';
@@ -1203,13 +1205,21 @@ FILE "Subdir\\CDImage.flac" WAVE
       final prefs = await SharedPreferences.getInstance();
       final appPrefs = AppPreferences(prefs);
 
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaBear);
-      await appPrefs.setBackdropStyle(BackdropStyle.alaskaMoose);
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaMoose);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.sevastopolPier);
+      expect(
+        BackdropStyle.fromName('alaskaBear'),
+        BackdropStyle.sevastopolPier,
+      );
+      expect(
+        BackdropStyle.fromName('alaskaMoose'),
+        BackdropStyle.sevastopolBay,
+      );
+      await appPrefs.setBackdropStyle(BackdropStyle.sevastopolBay);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.sevastopolBay);
       await appPrefs.setBackdropStyle(BackdropStyle.none);
       expect(appPrefs.getBackdropStyle(), BackdropStyle.none);
-      await appPrefs.setBackdropStyle(BackdropStyle.alaskaBear);
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.alaskaBear);
+      await appPrefs.setBackdropStyle(BackdropStyle.sevastopolPier);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.sevastopolPier);
     });
   });
 
@@ -1325,6 +1335,130 @@ FILE "Subdir\\CDImage.flac" WAVE
       );
     });
   });
+
+  group('v3.3 strict pause, mobile close app, Sevastopol backdrops', () {
+    test('strict pause ignores onResumeFromInterruption and stopForExit calls stopAndDismiss', () async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      final backend = _TestPlaybackBackend();
+      final bridge = _RecordingBridge();
+      const track = Track(
+        id: 1,
+        title: 'Strict Track',
+        artist: 'Artist',
+        album: 'Album',
+        albumKey: 'album:1',
+        sourceUri: '/tmp/strict.flac',
+        folderUri: '/tmp',
+        parentFolderName: 'tmp',
+        durationMs: 180000,
+        addedAtEpochMs: 1,
+        fileSizeBytes: 1024,
+        lastModifiedMs: 1,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+          appDatabaseProvider.overrideWithValue(_TestAppDatabase(const [track])),
+          musicStorageSourceProvider.overrideWithValue(
+            _TestMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(bridge),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await backend.dispose();
+      });
+
+      final notifier = container.read(playerProvider.notifier);
+      await notifier.playQueue(const [track], initialIndex: 0);
+      expect(container.read(playerProvider).isPlaying, isTrue);
+
+      await bridge.boundCallbacks!.onPauseForInterruption();
+      expect(container.read(playerProvider).isPlaying, isFalse);
+
+      await bridge.boundCallbacks!.onResumeFromInterruption();
+      expect(container.read(playerProvider).isPlaying, isFalse);
+
+      await notifier.stopForExit();
+      expect(container.read(playerProvider).isPlaying, isFalse);
+      expect(bridge.stoppedCount, greaterThanOrEqualTo(1));
+    });
+
+    test('all 20 languages define closeApp and Sevastopol backdrop labels', () {
+      for (final lang in AppLanguage.values) {
+        final strings = AppStrings(lang);
+        expect(strings.closeApp, isNotEmpty, reason: lang.code);
+        expect(
+          strings.backdropLabel(BackdropStyle.sevastopolPier),
+          isNotEmpty,
+          reason: lang.code,
+        );
+        expect(
+          strings.backdropLabel(BackdropStyle.sevastopolBay),
+          isNotEmpty,
+          reason: lang.code,
+        );
+      }
+    });
+
+    testWidgets('mobile AppShell shows Close app button on Android and hides it on Windows', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      final backend = _TestPlaybackBackend();
+      addTearDown(backend.dispose);
+
+      Widget buildApp() => ProviderScope(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+          appDatabaseProvider.overrideWithValue(_TestAppDatabase(const [])),
+          musicStorageSourceProvider.overrideWithValue(
+            _TestMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(_RecordingBridge()),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          supportedLocales: const [Locale('ru'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          theme: PyureTheme.dark(),
+          home: const AppShell(),
+        ),
+      );
+
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        await tester.pumpWidget(buildApp());
+        await tester.pumpAndSettle();
+        expect(
+          find.byIcon(Icons.power_settings_new_rounded),
+          findsOneWidget,
+        );
+        expect(find.byTooltip('Закрыть приложение'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await tester.pumpWidget(buildApp());
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.power_settings_new_rounded), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  });
 }
 
 class _RecordingBridge implements SystemMediaBridge {
@@ -1332,6 +1466,7 @@ class _RecordingBridge implements SystemMediaBridge {
   Track? lastTrack;
   bool? lastPlaying;
   int activatedCount = 0;
+  int stoppedCount = 0;
   bool disposed = false;
 
   @override
@@ -1357,6 +1492,11 @@ class _RecordingBridge implements SystemMediaBridge {
     required Duration position,
   }) async {
     lastPlaying = isPlaying;
+  }
+
+  @override
+  Future<void> stopAndDismiss() async {
+    stoppedCount++;
   }
 
   @override

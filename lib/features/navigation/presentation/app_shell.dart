@@ -1,14 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform/app_lifecycle_control.dart';
 import '../../../core/update/app_updater_service.dart';
 import '../../library/presentation/albums_tab.dart';
 import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
 import '../../player/presentation/mini_player.dart';
+import '../../player/presentation/player_provider.dart';
 import '../../search/presentation/search_tab.dart';
 import '../../settings/presentation/settings_sheet.dart';
 import '../../update/presentation/update_dialog.dart';
@@ -38,6 +41,11 @@ class _AppShellState extends ConsumerState<AppShell> {
         }
       });
     }
+  }
+
+  Future<void> _closeApp() async {
+    await ref.read(playerProvider.notifier).stopForExit();
+    await AppLifecycleControl.closeApp();
   }
 
   @override
@@ -188,6 +196,14 @@ class _AppShellState extends ConsumerState<AppShell> {
             appBar: AppBar(
               title: const _BrandTitle(),
               actions: [
+                if (!kIsWeb &&
+                    (defaultTargetPlatform == TargetPlatform.android ||
+                        defaultTargetPlatform == TargetPlatform.iOS))
+                  IconButton(
+                    tooltip: s.closeApp,
+                    onPressed: _closeApp,
+                    icon: const Icon(Icons.power_settings_new_rounded),
+                  ),
                 IconButton(
                   tooltip: s.settings,
                   onPressed: () => showPyureSettingsSheet(context),

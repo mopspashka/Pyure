@@ -54,6 +54,9 @@ abstract interface class SystemMediaBridge {
     required Duration position,
   });
 
+  /// Полностью останавливает сервис воспроизведения и убирает уведомление.
+  Future<void> stopAndDismiss();
+
   Future<void> dispose();
 }
 
@@ -124,6 +127,7 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
 
   Future<void> _handleServiceStop() async {
     _suppressedUntilPlayback = true;
+    _androidHeadsetFixInstalled = false;
     await _callbacks?.onStop();
   }
 
@@ -205,6 +209,7 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
   @override
   Future<void> activateAudioSession() async {
     _suppressedUntilPlayback = false;
+    _androidHeadsetFixInstalled = false;
     unawaited(_ensureAndroidHeadsetFixInstalled());
     try {
       await _session?.setActive(true);
@@ -284,10 +289,10 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
             if (isPlaying) MediaControl.pause else MediaControl.play,
             MediaControl.skipToNext,
           ],
-          systemActions: const {
+          systemActions: {
             MediaAction.play,
             MediaAction.pause,
-            MediaAction.playPause,
+            if (isPlaying) MediaAction.playPause,
             MediaAction.skipToNext,
             MediaAction.skipToPrevious,
             MediaAction.stop,
@@ -302,6 +307,18 @@ class AudioServiceMediaBridge implements SystemMediaBridge {
           speed: isPlaying ? 1.0 : 0.0,
         ),
       );
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> stopAndDismiss() async {
+    _suppressedUntilPlayback = true;
+    _androidHeadsetFixInstalled = false;
+    try {
+      await _handler.stop();
+    } catch (_) {}
+    try {
+      await _session?.setActive(false);
     } catch (_) {}
   }
 
@@ -499,6 +516,14 @@ class DeferredSystemMediaBridge implements SystemMediaBridge {
   }
 
   @override
+  Future<void> stopAndDismiss() async {
+    final delegate = _delegate;
+    if (delegate != null) {
+      await delegate.stopAndDismiss();
+    }
+  }
+
+  @override
   Future<void> dispose() async {
     _disposed = true;
     final delegate = _delegate;
@@ -525,6 +550,9 @@ class NoopSystemMediaBridge implements SystemMediaBridge {
     required bool isLoading,
     required Duration position,
   }) async {}
+
+  @override
+  Future<void> stopAndDismiss() async {}
 
   @override
   Future<void> dispose() async {}

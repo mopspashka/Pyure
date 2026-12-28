@@ -74,6 +74,9 @@ class LinuxMprisMediaBridge implements SystemMediaBridge {
   }
 
   @override
+  Future<void> stopAndDismiss() async {}
+
+  @override
   Future<void> dispose() async {
     try {
       await _client.releaseName(_busName);

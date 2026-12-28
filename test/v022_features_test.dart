@@ -251,8 +251,9 @@ void main() {
       expect(prefs.getPinnedMoreSections(), ['search', 'folders']);
     });
 
-    test('SemVer treats 3.2 as newer than 3.1 and detects same-version hotfixes', () {
-      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.2.0');
+    test('SemVer treats 3.3 as newer than 3.2 and detects same-version hotfixes', () {
+      expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.3.0');
+      expect(SemVer.isNewer('v3.3', '3.2'), isTrue);
       expect(SemVer.isNewer('v3.2', '3.1'), isTrue);
       expect(SemVer.isNewer('v3.1', '3.0'), isTrue);
       expect(SemVer.isNewer('v3.0', '2.9'), isTrue);

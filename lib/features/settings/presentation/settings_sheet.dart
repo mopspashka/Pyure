@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform/app_lifecycle_control.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/widgets/backdrop_photo_background.dart';
 import '../../player/presentation/player_provider.dart';
@@ -216,6 +217,20 @@ class _PyureSettingsSheet extends ConsumerWidget {
                 },
               ),
             ],
+            if (AppLifecycleControl.isMobile) ...[
+              const SizedBox(height: 18),
+              const Divider(height: 1),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  Navigator.of(context).pop();
+                  await playerNotifier.stopForExit();
+                  await AppLifecycleControl.closeApp();
+                },
+                icon: const Icon(Icons.power_settings_new_rounded, size: 18),
+                label: Text(s.closeApp),
+              ),
+            ],
           ],
         ),
       ),
@@ -242,20 +257,18 @@ class _BackdropPreviewTile extends StatelessWidget {
     final pyure = context.pyureTheme;
 
     final Widget preview = switch (style) {
-      BackdropStyle.alaskaBear => Image.asset(
-        'assets/images/bg_alaska_bear.jpg',
+      BackdropStyle.sevastopolPier => Image.asset(
+        'assets/images/bg_sevastopol_pier.jpg',
         fit: BoxFit.cover,
-        alignment: const Alignment(0, 0.25),
-        cacheWidth: 256,
-        filterQuality: FilterQuality.medium,
+        alignment: const Alignment(0.35, 0.25),
+        filterQuality: FilterQuality.high,
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
-      BackdropStyle.alaskaMoose => Image.asset(
-        'assets/images/bg_alaska_moose.jpg',
+      BackdropStyle.sevastopolBay => Image.asset(
+        'assets/images/bg_sevastopol_bay.jpg',
         fit: BoxFit.cover,
-        alignment: const Alignment(0, 0.30),
-        cacheWidth: 256,
-        filterQuality: FilterQuality.medium,
+        alignment: const Alignment(-0.08, 0.15),
+        filterQuality: FilterQuality.high,
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
       BackdropStyle.none => ColoredBox(

@@ -1,13 +1,19 @@
 package com.pyure.player
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import kotlin.system.exitProcess
 
 class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,7 +68,43 @@ class MainActivity : AudioServiceActivity() {
             MEDIA_SESSION_FIX_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "install" -> result.success(MediaSessionHeadsetFix.install())
+                "install" -> result.success(MediaSessionHeadsetFix.install(appContext))
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            APP_LIFECYCLE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "closeApp" -> {
+                    try {
+                        ScanForegroundService.stop(appContext)
+                    } catch (_: Throwable) {}
+                    try {
+                        val serviceClass = Class.forName("com.ryanheise.audioservice.AudioService")
+                        appContext.stopService(Intent(appContext, serviceClass))
+                    } catch (_: Throwable) {}
+                    try {
+                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        nm?.cancelAll()
+                    } catch (_: Throwable) {}
+                    result.success(true)
+                    try {
+                        finishAndRemoveTask()
+                    } catch (_: Throwable) {
+                        finish()
+                    }
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        {
+                            Process.killProcess(Process.myPid())
+                            exitProcess(0)
+                        },
+                        150L,
+                    )
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -83,5 +125,6 @@ class MainActivity : AudioServiceActivity() {
         private const val BACKGROUND_SCAN_CHANNEL = "com.pyure.player/background_scan"
         private const val APP_UPDATER_CHANNEL = "com.pyure.player/app_updater"
         private const val MEDIA_SESSION_FIX_CHANNEL = "com.pyure.player/media_session_fix"
+        private const val APP_LIFECYCLE_CHANNEL = "com.pyure.player/app_lifecycle"
     }
 }

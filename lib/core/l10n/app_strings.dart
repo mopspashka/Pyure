@@ -478,11 +478,12 @@ class AppStrings {
   String get backdropSection => _t('backdropSection');
   String backdropLabel(BackdropStyle style) {
     return switch (style) {
-      BackdropStyle.alaskaBear => _t('backdropAlaskaBear'),
-      BackdropStyle.alaskaMoose => _t('backdropAlaskaMoose'),
+      BackdropStyle.sevastopolPier => _t('backdropSevastopolPier'),
+      BackdropStyle.sevastopolBay => _t('backdropSevastopolBay'),
       BackdropStyle.none => _t('backdropNone'),
     };
   }
+  String get closeApp => _t('closeApp');
 
   String get replayGainTitle => _t('replayGainTitle');
   String get replayGainSubtitle => _t('replayGainSubtitle');

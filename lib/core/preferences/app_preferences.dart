@@ -42,16 +42,18 @@ enum ReplayGainMode {
 
 /// Выбранный фон экранов альбома и плеера.
 enum BackdropStyle {
-  alaskaBear,
-  alaskaMoose,
+  sevastopolPier,
+  sevastopolBay,
   none;
 
   static BackdropStyle fromName(String? raw) {
     final clean = raw?.trim() ?? '';
-    for (final style in BackdropStyle.values) {
-      if (style.name == clean) return style;
-    }
-    return BackdropStyle.alaskaBear;
+    return switch (clean) {
+      'sevastopolPier' || 'alaskaBear' => BackdropStyle.sevastopolPier,
+      'sevastopolBay' || 'alaskaMoose' => BackdropStyle.sevastopolBay,
+      'none' => BackdropStyle.none,
+      _ => BackdropStyle.sevastopolPier,
+    };
   }
 }
 

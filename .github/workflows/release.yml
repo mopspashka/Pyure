@@ -360,16 +360,14 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - Solid monochrome MiniPlayer background matching the app surface (removed the dynamic artwork color gradient).
-            - Darker mobile bottom navigation bar matching the main menu background (`#0C0C0D`) with a crisp divider separating it from the MiniPlayer above.
-            - Removed the Playlists section and "Add to playlist" actions across the app for a cleaner, more focused library workflow.
-            - Added a **By album** search filter alongside **By artist** and **By title** across all 20 interface languages (**By title** now matches track titles only).
+            - **Strict pause:** when paused, playback will no longer resume accidentally from Bluetooth / TWS earbud wear sensors, headset hook presses, or audio interruptions — only explicit Play taps in the app or Android notification start playback.
+            - **Close app button (mobile only):** added a power button next to Settings (and inside Settings) on Android/iOS that stops playback, dismisses all notifications, stops foreground services, removes the task from Recents, and exits completely.
+            - **Sevastopol backdrops (original quality):** replaced the Alaska backgrounds with two original-quality (`2000×1500`, zero re-encoding, full-resolution decoding) Sevastopol photos (**Pier** and **Bay**), selectable in Settings alongside **No photo**.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - Однотонный фон мини-плеера в цвете приложения (убран градиент, подстраивавшийся под цвет обложки).
-            - Нижняя панель навигации на телефоне стала темнее — в тон основному фону главного меню (`#0C0C0D`) — и отделена чёткой линией от мини-плеера сверху.
-            - Раздел «Плейлисты» и кнопки добавления в плейлисты полностью убраны из интерфейса для более чистого и простого управления библиотекой.
-            - В поиск добавлен фильтр **По альбому** рядом с **По исполнителю** и **По названию** на всех 20 языках интерфейса (**По названию** теперь ищет только по названиям треков).
+            - **Строгая пауза:** если трек поставлен на паузу, он больше не включается сам от датчиков снятия наушников, Bluetooth/AVRCP-команд, гарнитуры или системных прерываний — воспроизведение запускается только явным нажатием Play в приложении или в уведомлении.
+            - **Кнопка «Закрыть приложение» (только на телефоне):** добавлена рядом с кнопкой настроек (и внутри самих настроек) — останавливает воспроизведение, полностью убирает уведомление и фоновые сервисы, удаляет задачу из недавних и закрывает приложение.
+            - **Фоны Севастополя в оригинальном качестве:** вместо фонов Аляски добавлены две фотографии Севастополя (**Пирс** и **Бухта**) без сжатия и потери разрешения (`2000×1500`), выбор доступен в Настройках вместе с режимом **Без фото**.
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
