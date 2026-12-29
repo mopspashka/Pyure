@@ -238,49 +238,19 @@ class _AppShellState extends ConsumerState<AppShell> {
                     onPressed: _closeApp,
                     icon: const Icon(Icons.power_settings_new_rounded),
                   ),
-                IconButton(
-                  tooltip: s.settings,
-                  onPressed: () => showPyureSettingsSheet(context),
-                  icon: const Icon(Icons.tune_rounded),
-                ),
-                if (updateSummary.selfUpdateEnabled)
-                  IconButton(
-                    tooltip: updateSummary.hasUpdate
-                        ? s.updateAvailableTooltip(
-                            updateSummary.availableVersion ?? '',
-                          )
-                        : s.checkUpdates,
-                    onPressed: () => showUpdateDialog(context),
-                    icon: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Icon(Icons.system_update_rounded),
-                        if (updateSummary.hasUpdate)
-                          Positioned(
-                            right: -2,
-                            top: -2,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                      ],
-                    ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _PyureSquareMenuButton(
+                    isScanning: isScanning,
+                    selfUpdateEnabled: updateSummary.selfUpdateEnabled,
+                    availableVersion: updateSummary.availableVersion,
+                    updatePhase: updateSummary.phase,
+                    updateProgress: updateSummary.progress,
+                    onOpenSettings: () => showPyureSettingsSheet(context),
+                    onRescan: () =>
+                        ref.read(libraryProvider.notifier).rescanLibrary(),
+                    onOpenUpdates: () => showUpdateDialog(context),
                   ),
-                IconButton(
-                  tooltip: s.refreshLibrary,
-                  onPressed: isScanning
-                      ? null
-                      : () =>
-                            ref.read(libraryProvider.notifier).rescanLibrary(),
-                  icon: isScanning
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded),
                 ),
               ],
             ),
@@ -395,9 +365,23 @@ class _DesktopSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
-            child: _BrandTitle(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+            child: Row(
+              children: [
+                const Expanded(child: _BrandTitle()),
+                _PyureSquareMenuButton(
+                  isScanning: isScanning,
+                  selfUpdateEnabled: selfUpdateEnabled,
+                  availableVersion: availableVersion,
+                  updatePhase: updatePhase,
+                  updateProgress: updateProgress,
+                  onOpenSettings: onOpenSettings,
+                  onRescan: onRescan,
+                  onOpenUpdates: onOpenUpdates,
+                ),
+              ],
+            ),
           ),
           Expanded(
             child: NavigationRail(
@@ -431,73 +415,161 @@ class _DesktopSidebar extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-            child: OutlinedButton.icon(
-              onPressed: onOpenSettings,
-              icon: const Icon(Icons.tune_rounded, size: 17),
-              label: Text(s.settings),
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer,
-              border: Border.all(color: pyure.cardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: isScanning ? null : onRescan,
-                  icon: isScanning
-                      ? const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 17),
-                  label: Text(isScanning ? s.scanning : s.refreshShort),
-                ),
-                const SizedBox(height: 6),
-                if (!selfUpdateEnabled)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text(
-                      'Pyure $currentVersion',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: pyure.subtleText,
-                      ),
-                    ),
-                  )
-                else if (availableVersion != null)
-                  FilledButton.icon(
-                    onPressed: onOpenUpdates,
-                    icon: const Icon(Icons.system_update_rounded, size: 17),
-                    label: Text(
-                      updatePhase == AppUpdatePhase.downloading &&
-                              updateProgress != null
-                          ? s.downloadingPercent((updateProgress! * 100).round())
-                          : s.versionLabel(availableVersion!),
-                    ),
-                  )
-                else
-                  TextButton.icon(
-                    onPressed: onOpenUpdates,
-                    icon: updatePhase == AppUpdatePhase.checking
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.system_update_rounded, size: 15),
-                    label: Text('Pyure $currentVersion'),
-                  ),
-              ],
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+            child: Text(
+              'Pyure $currentVersion',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: pyure.subtleText,
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+enum _AppMenuAction { settings, rescan, updates }
+
+class _PyureSquareMenuButton extends StatelessWidget {
+  const _PyureSquareMenuButton({
+    required this.isScanning,
+    required this.selfUpdateEnabled,
+    required this.availableVersion,
+    required this.updatePhase,
+    required this.updateProgress,
+    required this.onOpenSettings,
+    required this.onRescan,
+    required this.onOpenUpdates,
+  });
+
+  final bool isScanning;
+  final bool selfUpdateEnabled;
+  final String? availableVersion;
+  final AppUpdatePhase updatePhase;
+  final double? updateProgress;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onRescan;
+  final VoidCallback onOpenUpdates;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+    final s = AppStrings.of(context);
+    final hasUpdate = availableVersion != null && availableVersion!.isNotEmpty;
+
+    final updateLabel = updatePhase == AppUpdatePhase.downloading &&
+            updateProgress != null
+        ? s.downloadingPercent((updateProgress! * 100).round())
+        : hasUpdate
+        ? s.versionLabel(availableVersion!)
+        : s.checkUpdates;
+
+    return PopupMenuButton<_AppMenuAction>(
+      tooltip: s.menuTooltip,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 6),
+      color: theme.colorScheme.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: pyure.cardBorder),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _AppMenuAction.settings:
+            onOpenSettings();
+          case _AppMenuAction.rescan:
+            if (!isScanning) onRescan();
+          case _AppMenuAction.updates:
+            onOpenUpdates();
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem<_AppMenuAction>(
+          value: _AppMenuAction.settings,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.tune_rounded, size: 18),
+              const SizedBox(width: 10),
+              Text(s.settings),
+            ],
+          ),
+        ),
+        PopupMenuItem<_AppMenuAction>(
+          value: _AppMenuAction.rescan,
+          enabled: !isScanning,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isScanning)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(Icons.refresh_rounded, size: 18),
+              const SizedBox(width: 10),
+              Text(isScanning ? s.scanning : s.refreshLibrary),
+            ],
+          ),
+        ),
+        if (selfUpdateEnabled)
+          PopupMenuItem<_AppMenuAction>(
+            value: _AppMenuAction.updates,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (updatePhase == AppUpdatePhase.checking)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(
+                    Icons.system_update_rounded,
+                    size: 18,
+                    color: hasUpdate ? theme.colorScheme.primary : null,
+                  ),
+                const SizedBox(width: 10),
+                Text(updateLabel),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainer,
+          border: Border.all(color: pyure.cardBorder),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (isScanning)
+              const SizedBox(
+                width: 15,
+                height: 15,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              const Icon(Icons.grid_view_sharp, size: 18),
+            if (selfUpdateEnabled && hasUpdate)
+              Positioned(
+                right: 4,
+                top: 4,
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

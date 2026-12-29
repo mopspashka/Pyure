@@ -44,11 +44,23 @@ enum EqualizerPreset {
   bassBoost([7.0, 6.0, 4.0, 1.0, -1.0, 0.0, 1.0, 2.0, 3.0, 2.0]),
   vocal([-5.0, -3.5, -1.0, 2.0, 4.5, 5.5, 4.5, 2.0, -1.5, -3.0]),
   night([-4.0, -2.5, 0.5, 2.0, 2.5, 2.0, 0.5, -2.0, -3.5, -4.0]),
+  deathDoom([5.5, 4.5, 2.5, -1.5, -3.0, -2.0, 1.5, 3.0, 2.5, 1.0]),
+  punkPostPunk([3.0, 3.5, 2.0, 1.0, 2.0, 3.0, 2.5, 2.0, 1.5, 0.5]),
+  classicRock([3.5, 2.5, 1.5, 0.5, 1.0, 2.5, 3.0, 2.5, 2.0, 1.0]),
+  hipHop([6.5, 5.5, 3.0, 0.5, -1.0, 0.5, 2.0, 2.5, 2.0, 1.5]),
+  electronic([5.5, 4.5, 2.0, -0.5, -1.0, 1.0, 2.5, 4.0, 4.5, 3.5]),
+  jazz([2.5, 2.0, 1.5, 2.0, 1.0, 1.5, 2.0, 2.5, 2.0, 1.5]),
+  classical([1.5, 1.0, 0.5, 0.0, 0.5, 1.0, 1.5, 2.5, 3.0, 3.5]),
+  ambient([3.0, 2.5, 1.5, 1.0, 0.5, 0.0, -1.0, -1.5, -2.0, -2.5]),
   custom([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
   const EqualizerPreset(this.bandsDb);
 
   final List<double> bandsDb;
+
+  static List<EqualizerPreset> get namedPresets => values
+      .where((p) => p != EqualizerPreset.off && p != EqualizerPreset.custom)
+      .toList(growable: false);
 
   static EqualizerPreset fromName(String? raw) {
     final clean = raw?.trim() ?? '';

@@ -712,7 +712,9 @@ FILE "AlbumImage.wav" WAVE
       await tester.pumpAndSettle();
       expect(find.text('Плейлисты'), findsNothing);
 
-      // 3. Открываем «Настройки» и переключаем ReplayGain + Audio Output.
+      // 3. Открываем квадратное меню -> «Настройки» и переключаем ReplayGain + Audio Output.
+      await tester.tap(find.byTooltip('Меню'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Настройки'));
       await tester.pumpAndSettle();
       expect(find.text('ReplayGain (нормализация громкости)'), findsOneWidget);
@@ -790,7 +792,12 @@ FILE "AlbumImage.wav" WAVE
 
       expect(find.byIcon(Icons.system_update_rounded), findsNothing);
 
-      await tester.tap(find.byTooltip('Настройки'));
+      await tester.tap(find.byTooltip('Меню'));
+      await tester.pumpAndSettle();
+      expect(find.text('Проверить обновления'), findsNothing);
+      expect(find.byIcon(Icons.system_update_rounded), findsNothing);
+
+      await tester.tap(find.text('Настройки'));
       await tester.pumpAndSettle();
       expect(find.text('Обновления'), findsNothing);
       expect(find.textContaining('ReplayGain'), findsOneWidget);

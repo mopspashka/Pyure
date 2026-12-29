@@ -135,6 +135,7 @@ class AppStrings {
 
   String trackSortLabel(TrackSortOrder order) {
     return switch (order) {
+      TrackSortOrder.artist => _t('trackSortArtist'),
       TrackSortOrder.title => _t('trackSortTitle'),
       TrackSortOrder.album => _t('trackSortAlbum'),
       TrackSortOrder.addedAt => _t('trackSortAddedAt'),
@@ -448,8 +449,12 @@ class AppStrings {
 
   // --- Equalizer ---
 
+  String get menuTooltip => _t('menuTooltip');
   String get equalizer => _t('equalizer');
   String get equalizerReset => _t('equalizerReset');
+  String get eqOff => _t('eqOff');
+  String get eqOn => _t('eqOn');
+  String get eqCustom => _t('eqCustom');
   String equalizerPresetLabel(EqualizerPreset preset) {
     return switch (preset) {
       EqualizerPreset.off => _t('eqOff'),
@@ -461,6 +466,14 @@ class AppStrings {
       EqualizerPreset.bassBoost => _t('eqBassBoost'),
       EqualizerPreset.vocal => _t('eqVocal'),
       EqualizerPreset.night => _t('eqNight'),
+      EqualizerPreset.deathDoom => _t('eqDeathDoom'),
+      EqualizerPreset.punkPostPunk => _t('eqPunkPostPunk'),
+      EqualizerPreset.classicRock => _t('eqClassicRock'),
+      EqualizerPreset.hipHop => _t('eqHipHop'),
+      EqualizerPreset.electronic => _t('eqElectronic'),
+      EqualizerPreset.jazz => _t('eqJazz'),
+      EqualizerPreset.classical => _t('eqClassical'),
+      EqualizerPreset.ambient => _t('eqAmbient'),
       EqualizerPreset.custom => _t('eqCustom'),
     };
   }
@@ -476,6 +489,14 @@ class AppStrings {
       EqualizerPreset.bassBoost => _t('eqDescBassBoost'),
       EqualizerPreset.vocal => _t('eqDescVocal'),
       EqualizerPreset.night => _t('eqDescNight'),
+      EqualizerPreset.deathDoom => _t('eqDescDeathDoom'),
+      EqualizerPreset.punkPostPunk => _t('eqDescPunkPostPunk'),
+      EqualizerPreset.classicRock => _t('eqDescClassicRock'),
+      EqualizerPreset.hipHop => _t('eqDescHipHop'),
+      EqualizerPreset.electronic => _t('eqDescElectronic'),
+      EqualizerPreset.jazz => _t('eqDescJazz'),
+      EqualizerPreset.classical => _t('eqDescClassical'),
+      EqualizerPreset.ambient => _t('eqDescAmbient'),
       EqualizerPreset.custom => _t('eqDescCustom'),
     };
   }

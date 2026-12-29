@@ -93,6 +93,9 @@ class PyureWidgetProvider : AppWidgetProvider() {
         private const val BAR_GAP_DP = 6f
         private const val BAR_HEIGHT_DP = 4f
         private const val CORNER_SAFETY_DP = 1.5f
+        private const val VERTICAL_UP_SHIFT_FRACTION = 0.06f
+        private const val MIN_UP_SHIFT_DP = 6f
+        private const val MAX_UP_SHIFT_DP = 16f
         private const val CLICK_REQUEST_CODE = 4201
 
         private val bitmapLock = Any()
@@ -223,13 +226,21 @@ class PyureWidgetProvider : AppWidgetProvider() {
                 26f
             }
             // Guarantee full clearance inside Pixel / GrapheneOS Launcher3 rounded clip arcs.
-            return maxOf(sysRadiusDp, 26f).coerceAtMost(32f)
+            return maxOf(sysRadiusDp, 24f).coerceAtMost(32f)
+        }
+
+        private fun computeUpShiftDp(heightDp: Float): Float {
+            return (heightDp * VERTICAL_UP_SHIFT_FRACTION).coerceIn(
+                MIN_UP_SHIFT_DP,
+                MAX_UP_SHIFT_DP,
+            )
         }
 
         /**
          * Returns the largest 1:1 square side length (in dp) such that the stacked
-         * `[square cover] + [gap] + [progress bar]` stays completely inside the
-         * launcher's rounded-rectangle clip mask without clipping any 90° corner.
+         * `[square cover] + [gap] + [progress bar]`, shifted slightly upward to sit
+         * cleanly above center, stays completely inside the launcher's rounded-rectangle
+         * clip mask without clipping any 90° corner.
          */
         private fun computeSafeSquareSideDp(
             widthDp: Float,
@@ -241,15 +252,22 @@ class PyureWidgetProvider : AppWidgetProvider() {
             val maxS = minOf(widthDp, heightDp - gapDp - barHeightDp).coerceAtLeast(24f)
             if (cornerRadiusDp <= 0f) return maxS
 
+            val shiftDp = computeUpShiftDp(heightDp)
+            val safeR = (cornerRadiusDp - CORNER_SAFETY_DP).coerceAtLeast(1f)
+
+            fun clearsCorner(marginX: Float, marginY: Float): Boolean {
+                if (marginX >= cornerRadiusDp || marginY >= cornerRadiusDp) return true
+                val rx = cornerRadiusDp - marginX
+                val ry = cornerRadiusDp - marginY
+                return rx * rx + ry * ry <= safeR * safeR
+            }
+
             fun fitsInsideRoundedBox(side: Float): Boolean {
                 val totalH = side + gapDp + barHeightDp
                 val dx = (widthDp - side) / 2f
-                val dy = (heightDp - totalH) / 2f
-                if (dx >= cornerRadiusDp || dy >= cornerRadiusDp) return true
-                val rx = cornerRadiusDp - dx
-                val ry = cornerRadiusDp - dy
-                val safeR = (cornerRadiusDp - CORNER_SAFETY_DP).coerceAtLeast(1f)
-                return rx * rx + ry * ry <= safeR * safeR
+                val topDp = ((heightDp - totalH) / 2f - shiftDp).coerceAtLeast(0f)
+                val bottomMarginDp = (heightDp - (topDp + totalH)).coerceAtLeast(0f)
+                return clearsCorner(dx, topDp) && clearsCorner(dx, bottomMarginDp)
             }
 
             if (fitsInsideRoundedBox(maxS)) return maxS
@@ -308,8 +326,9 @@ class PyureWidgetProvider : AppWidgetProvider() {
             val barPx = maxOf(BAR_HEIGHT_DP * scale, 4f)
             val totalHeightDp = sideDp + BAR_GAP_DP + BAR_HEIGHT_DP
             val centeredTopDp = (heightDp - totalHeightDp) / 2f
+            val shiftDp = computeUpShiftDp(heightDp)
             val minTopDp = computeMinSafeTopDp(widthDp, sideDp, cornerRadiusDp)
-            val topDp = minOf(minTopDp, centeredTopDp).coerceAtLeast(0f)
+            val topDp = (centeredTopDp - shiftDp).coerceAtLeast(minTopDp).coerceAtLeast(0f)
             val left = (bmpW - sidePx) / 2f
             val top = topDp * scale
 

@@ -68,23 +68,56 @@ class TracksTab extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final order in TrackSortOrder.values) ...[
-                          ChoiceChip(
-                            label: Text(s.trackSortLabel(order)),
-                            selected: lib.sortOrder == order,
-                            onSelected: (_) => ref
-                                .read(libraryProvider.notifier)
-                                .setSortOrder(order),
+                  Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _TrackSortButton(
+                              label: s.trackSortLabel(TrackSortOrder.artist),
+                              selected: lib.sortOrder == TrackSortOrder.artist,
+                              onTap: () => ref
+                                  .read(libraryProvider.notifier)
+                                  .setSortOrder(TrackSortOrder.artist),
+                            ),
                           ),
-                          if (order != TrackSortOrder.values.last)
-                            const SizedBox(width: 8),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _TrackSortButton(
+                              label: s.trackSortLabel(TrackSortOrder.title),
+                              selected: lib.sortOrder == TrackSortOrder.title,
+                              onTap: () => ref
+                                  .read(libraryProvider.notifier)
+                                  .setSortOrder(TrackSortOrder.title),
+                            ),
+                          ),
                         ],
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _TrackSortButton(
+                              label: s.trackSortLabel(TrackSortOrder.album),
+                              selected: lib.sortOrder == TrackSortOrder.album,
+                              onTap: () => ref
+                                  .read(libraryProvider.notifier)
+                                  .setSortOrder(TrackSortOrder.album),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _TrackSortButton(
+                              label: s.trackSortLabel(TrackSortOrder.addedAt),
+                              selected: lib.sortOrder == TrackSortOrder.addedAt,
+                              onTap: () => ref
+                                  .read(libraryProvider.notifier)
+                                  .setSortOrder(TrackSortOrder.addedAt),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   if (lib.isScanning) ...[
                     const SizedBox(height: 12),
@@ -141,9 +174,11 @@ class TracksTab extends ConsumerWidget {
                         final alphaEntries = showAlpha
                             ? buildAlphabetIndex([
                                 for (final t in lib.tracks)
-                                  lib.sortOrder == TrackSortOrder.album
-                                      ? t.album
-                                      : t.title,
+                                  switch (lib.sortOrder) {
+                                    TrackSortOrder.artist => t.artist,
+                                    TrackSortOrder.album => t.album,
+                                    _ => t.title,
+                                  },
                               ])
                             : const <({String letter, int itemIndex})>[];
                         final rightPad = alphaEntries.length >= 3
@@ -205,6 +240,61 @@ class TracksTab extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _TrackSortButton extends StatelessWidget {
+  const _TrackSortButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+
+    return Material(
+      color: selected
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(
+          color: selected ? theme.colorScheme.primary : pyure.cardBorder,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

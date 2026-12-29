@@ -362,9 +362,9 @@ jobs:
           tag_name: ${{ steps.tag.outputs.name }}
           name: Pyure ${{ steps.tag.outputs.name }}
           body: |
-            Cleaned up release notes formatting in the update dialog (plain English and Russian paragraphs without markdown symbols or file lists) and raised the 2×2 Android widget's sharp-square cover and progress bar higher so they align neatly with adjacent home screen icons.
+            Added the 2×2 Android home screen widget with a sharp-square cover shifted upward to align with home screen icons and a spaced progress bar underneath. Rewrote Android in-app updates to use PackageInstaller.Session for reliable installation without stalls, cleaned up release notes formatting, redesigned the equalizer into Off / On (16 presets) / Custom (10-band sliders), combined Settings, Rescan, and Updates into a single square dropdown menu on mobile and desktop, added By artist sorting in Tracks arranged in two even rows, and placed all three Search filters on a single row.
 
-            Убрана лишняя разметка и список файлов из окна обновлений — теперь отображается чистый текст на английском и русском языках. Также квадратная обложка и полоска прогресса в виджете 2×2 на Android подняты чуть выше, чтобы аккуратно выровняться по уровню иконок рядом.
+            Добавлен виджет 2×2 на рабочий стол Android с квадратной обложкой без скруглений, приподнятой выше для ровного выравнивания с иконками, и отделённой полоской прогресса снизу. Обновления на Android переведены на PackageInstaller.Session для стабильной установки без зависаний, очищен текст релизов, эквалайзер переработан в режимы Выкл / Вкл (16 пресетов) / Свой (10 полос), настройки, пересканирование и обновления объединены в одно квадратное выпадающее меню на телефоне и ПК, в «Треках» добавлена сортировка по исполнителю в две ровные строки, а фильтры в «Поиске» выстроены в один ряд.
 
             <!-- pyure-commit: ${{ github.sha }} -->
           files: |

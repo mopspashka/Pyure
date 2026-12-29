@@ -97,6 +97,8 @@ class _FakeAppDatabase implements AppDatabase {
   }) async {
     final copy = List<Track>.from(tracks);
     switch (sortOrder) {
+      case TrackSortOrder.artist:
+        copy.sort((a, b) => a.artist.compareTo(b.artist));
       case TrackSortOrder.title:
         copy.sort((a, b) => a.title.compareTo(b.title));
       case TrackSortOrder.album:
@@ -1129,7 +1131,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.8.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.9.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);

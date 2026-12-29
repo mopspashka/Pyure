@@ -1111,14 +1111,42 @@ void main() {
       await tester.tap(find.byTooltip('Эквалайзер'));
       await tester.pumpAndSettle();
 
+      // По умолчанию выбран «Выкл» — пресеты и ползунки скрыты.
+      expect(find.text('Выкл'), findsOneWidget);
+      expect(find.text('Вкл'), findsOneWidget);
+      expect(find.text('Свой'), findsOneWidget);
+      expect(find.text('Баллады / Акустика'), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+
+      // Нажимаем «Вкл» — открывается расширенный список пресетов.
+      await tester.tap(find.text('Вкл'));
+      await tester.pumpAndSettle();
       expect(find.text('Баллады / Акустика'), findsOneWidget);
       expect(find.text('Тяжёлый метал / Грайндкор'), findsOneWidget);
       expect(find.text('Блэк / Сырой метал'), findsOneWidget);
       expect(find.text('Обычные треки'), findsOneWidget);
+      expect(find.text('Дэт / Дум-метал'), findsOneWidget);
+      expect(find.text('Классика / Оркестр'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
 
       await tester.tap(find.text('Баллады / Акустика'));
       await tester.pumpAndSettle();
       expect(backend.lastEqualizer?.preset, EqualizerPreset.ballads);
+
+      // Нажимаем «Свой» — открываются 10 полос эквалайзера.
+      await tester.tap(find.text('Свой'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsNWidgets(10));
+      expect(find.text('Баллады / Акустика'), findsNothing);
+      expect(
+        TrackSortOrder.values,
+        const [
+          TrackSortOrder.artist,
+          TrackSortOrder.title,
+          TrackSortOrder.album,
+          TrackSortOrder.addedAt,
+        ],
+      );
     });
 
     test('reads Sony DSF duration from correct fmt offsets (56 and 64)', () {

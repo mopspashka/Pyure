@@ -93,36 +93,39 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                     onClear: _clearQuery,
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      FilterChip(
-                        avatar: const Icon(
-                          Icons.person_outline_rounded,
-                          size: 16,
+                      Expanded(
+                        child: _SearchFilterButton(
+                          icon: Icons.person_outline_rounded,
+                          label: s.searchByArtist,
+                          selected: searchBy == SearchByMode.artist,
+                          onTap: () => ref
+                              .read(searchByModeProvider.notifier)
+                              .toggleArtist(),
                         ),
-                        label: Text(s.searchByArtist),
-                        selected: searchBy == SearchByMode.artist,
-                        onSelected: (_) => ref
-                            .read(searchByModeProvider.notifier)
-                            .toggleArtist(),
                       ),
-                      FilterChip(
-                        avatar: const Icon(Icons.title_rounded, size: 16),
-                        label: Text(s.searchByTitle),
-                        selected: searchBy == SearchByMode.title,
-                        onSelected: (_) => ref
-                            .read(searchByModeProvider.notifier)
-                            .toggleTitle(),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _SearchFilterButton(
+                          icon: Icons.title_rounded,
+                          label: s.searchByTitle,
+                          selected: searchBy == SearchByMode.title,
+                          onTap: () => ref
+                              .read(searchByModeProvider.notifier)
+                              .toggleTitle(),
+                        ),
                       ),
-                      FilterChip(
-                        avatar: const Icon(Icons.album_outlined, size: 16),
-                        label: Text(s.searchByAlbum),
-                        selected: searchBy == SearchByMode.album,
-                        onSelected: (_) => ref
-                            .read(searchByModeProvider.notifier)
-                            .toggleAlbum(),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _SearchFilterButton(
+                          icon: Icons.album_outlined,
+                          label: s.searchByAlbum,
+                          selected: searchBy == SearchByMode.album,
+                          onTap: () => ref
+                              .read(searchByModeProvider.notifier)
+                              .toggleAlbum(),
+                        ),
                       ),
                     ],
                   ),
@@ -385,6 +388,73 @@ class _SearchTabState extends ConsumerState<SearchTab> {
           },
         );
       },
+    );
+  }
+}
+
+class _SearchFilterButton extends StatelessWidget {
+  const _SearchFilterButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+    final fg = selected
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.onSurface;
+
+    return Material(
+      color: selected
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(
+          color: selected ? theme.colorScheme.primary : pyure.cardBorder,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 15, color: fg),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: fg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

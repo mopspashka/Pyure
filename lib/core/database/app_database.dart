@@ -378,6 +378,8 @@ class AppDatabase {
   }) async {
     final db = await _getDb();
     final orderBy = switch (sortOrder) {
+      TrackSortOrder.artist =>
+        'artist_norm ASC, album_norm ASC, COALESCE(track_number, 999999) ASC, title_norm ASC',
       TrackSortOrder.title => 'title_norm ASC, artist_norm ASC',
       TrackSortOrder.album =>
         'album_norm ASC, COALESCE(track_number, 999999) ASC, title_norm ASC',
@@ -386,6 +388,21 @@ class AppDatabase {
 
     final rows = await db.query('tracks', orderBy: orderBy);
     final tracks = rows.map(Track.fromMap).toList(growable: false);
+    if (sortOrder == TrackSortOrder.artist) {
+      final sorted = List<Track>.from(tracks)
+        ..sort((a, b) {
+          final cmp = compareLatinThenCyrillic(a.artist, b.artist);
+          if (cmp != 0) return cmp;
+          final albumCmp = compareLatinThenCyrillic(a.album, b.album);
+          if (albumCmp != 0) return albumCmp;
+          final numCmp = (a.trackNumber ?? 999999).compareTo(
+            b.trackNumber ?? 999999,
+          );
+          if (numCmp != 0) return numCmp;
+          return compareLatinThenCyrillic(a.title, b.title);
+        });
+      return List<Track>.unmodifiable(sorted);
+    }
     if (sortOrder == TrackSortOrder.title) {
       final sorted = List<Track>.from(tracks)
         ..sort((a, b) {

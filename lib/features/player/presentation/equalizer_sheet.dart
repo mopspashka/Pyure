@@ -6,7 +6,8 @@ import '../../../core/l10n/app_strings.dart';
 import '../domain/equalizer_models.dart';
 import 'player_provider.dart';
 
-/// Открывает компактную шторку 10-полосного эквалайзера с пресетами и ручной настройкой.
+/// Открывает компактную шторку 10-полосного эквалайзера с режимами
+/// «Выкл / Вкл (пресеты) / Свой (ручная настройка)».
 Future<void> showEqualizerSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -18,8 +19,25 @@ Future<void> showEqualizerSheet(BuildContext context) {
   );
 }
 
-class _EqualizerSheet extends ConsumerWidget {
+class _EqualizerSheet extends ConsumerStatefulWidget {
   const _EqualizerSheet();
+
+  @override
+  ConsumerState<_EqualizerSheet> createState() => _EqualizerSheetState();
+}
+
+class _EqualizerSheetState extends ConsumerState<_EqualizerSheet> {
+  late EqualizerPreset _lastNamedPreset;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = ref.read(playerProvider).equalizer.preset;
+    _lastNamedPreset =
+        initial != EqualizerPreset.off && initial != EqualizerPreset.custom
+        ? initial
+        : EqualizerPreset.standard;
+  }
 
   String _formatDb(double db) {
     if (db.abs() < 0.05) return '0';
@@ -31,13 +49,20 @@ class _EqualizerSheet extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pyure = context.pyureTheme;
     final s = AppStrings.of(context);
     final eq = ref.watch(playerProvider.select((st) => st.equalizer));
     final notifier = ref.read(playerProvider.notifier);
     final bands = eq.activeBandsDb;
+
+    final isOff = eq.preset == EqualizerPreset.off;
+    final isCustom = eq.preset == EqualizerPreset.custom;
+    final isOnPresets = !isOff && !isCustom;
+    if (isOnPresets) {
+      _lastNamedPreset = eq.preset;
+    }
 
     return Center(
       heightFactor: 1,
@@ -80,7 +105,7 @@ class _EqualizerSheet extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  if (eq.isActive || eq.preset != EqualizerPreset.off)
+                  if (isCustom && eq.isActive)
                     TextButton(
                       onPressed: notifier.resetEqualizer,
                       child: Text(s.equalizerReset),
@@ -88,98 +113,195 @@ class _EqualizerSheet extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              Row(
                 children: [
-                  for (final preset in EqualizerPreset.values)
-                    ChoiceChip(
-                      label: Text(s.equalizerPresetLabel(preset)),
-                      selected: eq.preset == preset,
-                      onSelected: (_) => notifier.setEqualizerPreset(preset),
+                  Expanded(
+                    child: _EqModeButton(
+                      label: s.eqOff,
+                      selected: isOff,
+                      onTap: () =>
+                          notifier.setEqualizerPreset(EqualizerPreset.off),
                     ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _EqModeButton(
+                      label: s.eqOn,
+                      selected: isOnPresets,
+                      onTap: () =>
+                          notifier.setEqualizerPreset(_lastNamedPreset),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _EqModeButton(
+                      label: s.eqCustom,
+                      selected: isCustom,
+                      onTap: () =>
+                          notifier.setEqualizerPreset(EqualizerPreset.custom),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 16),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  border: Border.all(color: pyure.cardBorder),
+              if (isOnPresets) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in EqualizerPreset.namedPresets)
+                      ChoiceChip(
+                        label: Text(s.equalizerPresetLabel(preset)),
+                        selected: eq.preset == preset,
+                        onSelected: (_) {
+                          _lastNamedPreset = preset;
+                          notifier.setEqualizerPreset(preset);
+                        },
+                      ),
+                  ],
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
-                  child: SizedBox(
-                    height: 184,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < kEqBandFrequenciesHz.length; i++)
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Text(
-                                  _formatDb(bands[i]),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: bands[i].abs() >= 0.1
-                                        ? theme.colorScheme.onSurface
-                                        : pyure.subtleText,
-                                    fontSize: 10,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+              ],
+              if (isCustom) ...[
+                const SizedBox(height: 16),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    border: Border.all(color: pyure.cardBorder),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+                    child: SizedBox(
+                      height: 184,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < kEqBandFrequenciesHz.length; i++)
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    _formatDb(bands[i]),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: bands[i].abs() >= 0.1
+                                          ? theme.colorScheme.onSurface
+                                          : pyure.subtleText,
+                                      fontSize: 10,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                    maxLines: 1,
                                   ),
-                                  maxLines: 1,
-                                ),
-                                const SizedBox(height: 4),
-                                Expanded(
-                                  child: RotatedBox(
-                                    quarterTurns: 3,
-                                    child: SliderTheme(
-                                      data: SliderTheme.of(context).copyWith(
-                                        trackHeight: 2.5,
-                                        thumbShape: const RoundSliderThumbShape(
-                                          enabledThumbRadius: 5.5,
+                                  const SizedBox(height: 4),
+                                  Expanded(
+                                    child: RotatedBox(
+                                      quarterTurns: 3,
+                                      child: SliderTheme(
+                                        data: SliderTheme.of(context).copyWith(
+                                          trackHeight: 2.5,
+                                          thumbShape:
+                                              const RoundSliderThumbShape(
+                                                enabledThumbRadius: 5.5,
+                                              ),
+                                          overlayShape:
+                                              const RoundSliderOverlayShape(
+                                                overlayRadius: 12,
+                                              ),
                                         ),
-                                        overlayShape:
-                                            const RoundSliderOverlayShape(
-                                              overlayRadius: 12,
-                                            ),
-                                      ),
-                                      child: Slider(
-                                        min: kEqMinDb,
-                                        max: kEqMaxDb,
-                                        divisions: 48,
-                                        value: bands[i].clamp(
-                                          kEqMinDb,
-                                          kEqMaxDb,
+                                        child: Slider(
+                                          min: kEqMinDb,
+                                          max: kEqMaxDb,
+                                          divisions: 48,
+                                          value: bands[i].clamp(
+                                            kEqMinDb,
+                                            kEqMaxDb,
+                                          ),
+                                          onChanged: (v) {
+                                            final snapped =
+                                                (v * 2.0).round() / 2.0;
+                                            notifier.setEqualizerBand(
+                                              i,
+                                              snapped,
+                                            );
+                                          },
                                         ),
-                                        onChanged: (v) {
-                                          final snapped =
-                                              (v * 2.0).round() / 2.0;
-                                          notifier.setEqualizerBand(i, snapped);
-                                        },
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  kEqBandLabels[i],
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: pyure.subtleText,
-                                    fontSize: 10,
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    kEqBandLabels[i],
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: pyure.subtleText,
+                                      fontSize: 10,
+                                    ),
+                                    maxLines: 1,
                                   ),
-                                  maxLines: 1,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EqModeButton extends StatelessWidget {
+  const _EqModeButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+
+    return Material(
+      color: selected
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(
+          color: selected ? theme.colorScheme.primary : pyure.cardBorder,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 38,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
