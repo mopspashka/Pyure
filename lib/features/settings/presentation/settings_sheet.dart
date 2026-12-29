@@ -118,14 +118,12 @@ class _PyureSettingsSheet extends ConsumerWidget {
             ),
             const SizedBox(height: 10),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var i = 0; i < BackdropStyle.values.length; i++) ...[
                   if (i > 0) const SizedBox(width: 8),
                   Expanded(
                     child: _BackdropPreviewTile(
                       style: BackdropStyle.values[i],
-                      label: s.backdropLabel(BackdropStyle.values[i]),
                       selected: currentBackdrop == BackdropStyle.values[i],
                       onTap: () => ref
                           .read(backdropStyleProvider.notifier)
@@ -241,13 +239,11 @@ class _PyureSettingsSheet extends ConsumerWidget {
 class _BackdropPreviewTile extends StatelessWidget {
   const _BackdropPreviewTile({
     required this.style,
-    required this.label,
     required this.selected,
     required this.onTap,
   });
 
   final BackdropStyle style;
-  final String label;
   final bool selected;
   final VoidCallback onTap;
 
@@ -257,66 +253,37 @@ class _BackdropPreviewTile extends StatelessWidget {
     final pyure = context.pyureTheme;
 
     final Widget preview = switch (style) {
-      BackdropStyle.sevastopolPier => Image.asset(
-        'assets/images/bg_sevastopol_pier.jpg',
+      BackdropStyle.photo1 => Image.asset(
+        'assets/images/bg_photo_1.jpg',
         fit: BoxFit.cover,
-        alignment: const Alignment(0.35, 0.25),
+        alignment: Alignment.center,
         filterQuality: FilterQuality.high,
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
-      BackdropStyle.sevastopolBay => Image.asset(
-        'assets/images/bg_sevastopol_bay.jpg',
+      BackdropStyle.photo2 => Image.asset(
+        'assets/images/bg_photo_2.jpg',
         fit: BoxFit.cover,
-        alignment: const Alignment(-0.08, 0.15),
+        alignment: Alignment.center,
         filterQuality: FilterQuality.high,
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
-      BackdropStyle.none => ColoredBox(
-        color: theme.scaffoldBackgroundColor,
-        child: Center(
-          child: Icon(
-            Icons.contrast_rounded,
-            size: 26,
-            color: selected ? theme.colorScheme.primary : pyure.subtleText,
-          ),
-        ),
-      ),
+      BackdropStyle.none => const ColoredBox(color: Color(0xFF0C0C0D)),
     };
 
     return InkWell(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: 1.0,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: selected
-                      ? theme.colorScheme.primary
-                      : pyure.cardBorder,
-                  width: selected ? 2 : 1,
-                ),
-              ),
-              child: ClipRect(child: preview),
+      child: AspectRatio(
+        aspectRatio: 1.0,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: selected ? theme.colorScheme.primary : pyure.cardBorder,
+              width: selected ? 2 : 1,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: selected
-                  ? theme.colorScheme.onSurface
-                  : pyure.subtleText,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            ),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+          child: ClipRect(child: preview),
+        ),
       ),
     );
   }

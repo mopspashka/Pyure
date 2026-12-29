@@ -23,8 +23,8 @@ final backdropStyleProvider =
       BackdropStyleNotifier.new,
     );
 
-/// Фоновая фотография Севастополя в оригинальном качестве с мягким тёмным
-/// градиентным затемнением для экранов альбома, исполнителя и плеера.
+/// Фоновая фотография в оригинальном качестве (либо чисто чёрный фон)
+/// с мягким тёмным градиентом для экранов альбома, исполнителя и плеера.
 class BackdropPhotoBackground extends ConsumerWidget {
   const BackdropPhotoBackground({
     this.topScrimAlpha = 0.55,
@@ -44,18 +44,13 @@ class BackdropPhotoBackground extends ConsumerWidget {
       return ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
     }
 
-    final isWide = MediaQuery.sizeOf(context).width >= 720;
-    final isBay = style == BackdropStyle.sevastopolBay;
-    final assetPath = isBay
-        ? 'assets/images/bg_sevastopol_bay.jpg'
-        : 'assets/images/bg_sevastopol_pier.jpg';
-    final alignment = isBay
-        ? (isWide ? Alignment.center : const Alignment(-0.08, 0.15))
-        : (isWide ? Alignment.center : const Alignment(0.35, 0.25));
+    final assetPath = style == BackdropStyle.photo2
+        ? 'assets/images/bg_photo_2.jpg'
+        : 'assets/images/bg_photo_1.jpg';
 
-    final topAlpha = (topScrimAlpha * 0.65).clamp(0.0, 1.0);
-    final midAlpha = (middleScrimAlpha * 0.72).clamp(0.0, 1.0);
-    final botAlpha = (bottomScrimAlpha * 0.80).clamp(0.0, 1.0);
+    final topAlpha = (topScrimAlpha * 0.72).clamp(0.0, 1.0);
+    final midAlpha = (middleScrimAlpha * 0.78).clamp(0.0, 1.0);
+    final botAlpha = (bottomScrimAlpha * 0.84).clamp(0.0, 1.0);
 
     return Stack(
       fit: StackFit.expand,
@@ -64,7 +59,7 @@ class BackdropPhotoBackground extends ConsumerWidget {
           child: Image.asset(
             assetPath,
             fit: BoxFit.cover,
-            alignment: alignment,
+            alignment: Alignment.center,
             filterQuality: FilterQuality.high,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),

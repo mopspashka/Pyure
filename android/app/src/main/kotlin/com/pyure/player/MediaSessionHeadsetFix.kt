@@ -13,10 +13,13 @@ import android.view.KeyEvent
 import java.lang.ref.WeakReference
 
 /**
- * Fixes accidental playback resumption from Bluetooth AVRCP / TWS earbud wear sensors
- * (e.g., OnePlus Buds Pro 3, AirPods, Galaxy Buds, Sony WF, etc.) and enforces strict pause:
- * when paused, only explicit Play taps from Pyure itself or the Android system notification
- * / lockscreen controller are allowed to start playback.
+ * Enforces strict pause on Android:
+ * - Removing an earbud pauses playback normally.
+ * - Picking up, re-inserting, or tapping a Bluetooth / TWS headset button while paused
+ *   NEVER starts playback.
+ * - Only explicit Play taps from Pyure itself or the Android system notification /
+ *   lockscreen controller (`KEYCODE_BYPASS_PLAY` = `KEYCODE_MUTE` or SystemUI `onPlay()`)
+ *   are allowed to resume playback.
  */
 object MediaSessionHeadsetFix {
     private var patchedServiceRef: WeakReference<Any>? = null
@@ -91,11 +94,29 @@ object MediaSessionHeadsetFix {
             if (mediaButtonEvent != null) {
                 val event = extractKeyEvent(mediaButtonEvent)
                 if (event != null) {
+                    val isDown = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
                     when (event.keyCode) {
+                        // `audio_service` maps Android notification Play/Pause buttons
+                        // to KEYCODE_MUTE (KEYCODE_BYPASS_PLAY) and KEYCODE_MEDIA_RECORD
+                        // (KEYCODE_BYPASS_PAUSE).
+                        KeyEvent.KEYCODE_MUTE -> {
+                            if (isDown) {
+                                delegate.onPlay()
+                            }
+                            return true
+                        }
+
+                        KeyEvent.KEYCODE_MEDIA_RECORD -> {
+                            if (isDown) {
+                                delegate.onPause()
+                            }
+                            return true
+                        }
+
                         KeyEvent.KEYCODE_MEDIA_PAUSE,
                         KeyEvent.KEYCODE_MEDIA_STOP,
                         -> {
-                            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                            if (isDown) {
                                 when (event.keyCode) {
                                     KeyEvent.KEYCODE_MEDIA_PAUSE -> delegate.onPause()
                                     KeyEvent.KEYCODE_MEDIA_STOP -> delegate.onStop()
@@ -104,31 +125,27 @@ object MediaSessionHeadsetFix {
                             return true
                         }
 
+                        // Hardware / Bluetooth AVRCP / TWS wear-sensor events:
+                        // allowed to pause while playing, NEVER allowed to resume from pause.
                         KeyEvent.KEYCODE_MEDIA_PLAY,
                         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
                         KeyEvent.KEYCODE_HEADSETHOOK,
                         -> {
-                            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                                if (isCurrentlyPlaying()) {
-                                    if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
-                                        event.keyCode == KeyEvent.KEYCODE_HEADSETHOOK
-                                    ) {
-                                        delegate.onPause()
-                                    }
-                                } else {
-                                    // Strictly paused: allow only synthetic Android notification
-                                    // PendingIntent play events (downTime == 0 && eventTime == 0).
-                                    val isSyntheticNotificationPlay =
-                                        event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY &&
-                                            event.downTime == 0L &&
-                                            event.eventTime == 0L &&
-                                            isNotificationOrAppCaller(currentCallerPackage())
-                                    if (isSyntheticNotificationPlay) {
-                                        delegate.onPlay()
-                                    }
-                                }
+                            if (isDown && isCurrentlyPlaying() &&
+                                (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                                    event.keyCode == KeyEvent.KEYCODE_HEADSETHOOK)
+                            ) {
+                                delegate.onPause()
                             }
                             return true
+                        }
+
+                        KeyEvent.KEYCODE_MEDIA_NEXT,
+                        KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+                        -> {
+                            if (!isCurrentlyPlaying()) {
+                                return true
+                            }
                         }
                     }
                 }
@@ -173,8 +190,14 @@ object MediaSessionHeadsetFix {
 
         override fun onSkipToQueueItem(id: Long) = delegate.onSkipToQueueItem(id)
         override fun onPause() = delegate.onPause()
-        override fun onSkipToNext() = delegate.onSkipToNext()
-        override fun onSkipToPrevious() = delegate.onSkipToPrevious()
+        override fun onSkipToNext() {
+            if (isCurrentlyPlaying()) delegate.onSkipToNext()
+        }
+
+        override fun onSkipToPrevious() {
+            if (isCurrentlyPlaying()) delegate.onSkipToPrevious()
+        }
+
         override fun onFastForward() = delegate.onFastForward()
         override fun onRewind() = delegate.onRewind()
         override fun onStop() = delegate.onStop()

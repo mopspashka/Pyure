@@ -35,6 +35,7 @@ import 'package:pyure/features/player/domain/playback_models.dart';
 import 'package:pyure/features/player/presentation/mini_player.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
+import 'package:pyure/features/settings/presentation/settings_sheet.dart';
 
 class _TestAppDatabase implements AppDatabase {
   _TestAppDatabase(this.tracks);
@@ -1204,21 +1205,17 @@ FILE "Subdir\\CDImage.flac" WAVE
       final prefs = await SharedPreferences.getInstance();
       final appPrefs = AppPreferences(prefs);
 
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.sevastopolPier);
-      expect(
-        BackdropStyle.fromName('alaskaBear'),
-        BackdropStyle.sevastopolPier,
-      );
-      expect(
-        BackdropStyle.fromName('alaskaMoose'),
-        BackdropStyle.sevastopolBay,
-      );
-      await appPrefs.setBackdropStyle(BackdropStyle.sevastopolBay);
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.sevastopolBay);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.photo1);
+      expect(BackdropStyle.fromName('sevastopolPier'), BackdropStyle.photo1);
+      expect(BackdropStyle.fromName('sevastopolBay'), BackdropStyle.photo2);
+      expect(BackdropStyle.fromName('alaskaBear'), BackdropStyle.photo1);
+      expect(BackdropStyle.fromName('alaskaMoose'), BackdropStyle.photo2);
+      await appPrefs.setBackdropStyle(BackdropStyle.photo2);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.photo2);
       await appPrefs.setBackdropStyle(BackdropStyle.none);
       expect(appPrefs.getBackdropStyle(), BackdropStyle.none);
-      await appPrefs.setBackdropStyle(BackdropStyle.sevastopolPier);
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.sevastopolPier);
+      await appPrefs.setBackdropStyle(BackdropStyle.photo1);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.photo1);
     });
   });
 
@@ -1386,20 +1383,10 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(bridge.stoppedCount, greaterThanOrEqualTo(1));
     });
 
-    test('all 20 languages define closeApp and Sevastopol backdrop labels', () {
+    test('all 20 languages define non-empty closeApp', () {
       for (final lang in AppLanguage.values) {
         final strings = AppStrings(lang);
         expect(strings.closeApp, isNotEmpty, reason: lang.code);
-        expect(
-          strings.backdropLabel(BackdropStyle.sevastopolPier),
-          isNotEmpty,
-          reason: lang.code,
-        );
-        expect(
-          strings.backdropLabel(BackdropStyle.sevastopolBay),
-          isNotEmpty,
-          reason: lang.code,
-        );
       }
     });
 
@@ -1456,6 +1443,58 @@ FILE "Subdir\\CDImage.flac" WAVE
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+    });
+  });
+
+  group('v3.4 nameless backdrops, strict media button click & cleanup', () {
+    testWidgets('settings backdrop picker shows 3 nameless square tiles (2 photos + black)', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      final backend = _TestPlaybackBackend();
+      addTearDown(backend.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+            appDatabaseProvider.overrideWithValue(_TestAppDatabase(const [])),
+            musicStorageSourceProvider.overrideWithValue(
+              _TestMusicStorageSource(),
+            ),
+            audioPlaybackBackendProvider.overrideWithValue(backend),
+            systemMediaBridgeProvider.overrideWithValue(_RecordingBridge()),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            supportedLocales: const [Locale('ru'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: PyureTheme.dark(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showPyureSettingsSheet(context),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final tiles = find.byType(AspectRatio);
+      expect(tiles, findsNWidgets(3));
+      expect(
+        find.descendant(of: tiles, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(find.text('Севастополь — Пирс'), findsNothing);
+      expect(find.text('Севастополь — Бухта'), findsNothing);
+      expect(find.text('Без фото'), findsNothing);
     });
   });
 }

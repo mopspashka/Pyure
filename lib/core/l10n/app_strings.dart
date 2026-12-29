@@ -248,41 +248,6 @@ class AppStrings {
     };
   }
 
-  String playlistsCountLabel(int count) {
-    return switch (language) {
-      AppLanguage.ru => 'Плейлистов: $count',
-      AppLanguage.uk => 'Плейлистів: $count',
-      AppLanguage.be => 'Плэйлістаў: $count',
-      AppLanguage.nb => count == 1 ? '1 spilleliste' : '$count spillelister',
-      AppLanguage.sv => count == 1 ? '1 spellista' : '$count spellistor',
-      AppLanguage.de => count == 1 ? '1 Playlist' : '$count Playlists',
-      AppLanguage.es => count == 1 ? '1 lista' : '$count listas',
-      AppLanguage.fr => count == 1 ? '1 playlist' : '$count playlists',
-      AppLanguage.it => '$count playlist',
-      AppLanguage.pt => count == 1 ? '1 playlist' : '$count playlists',
-      AppLanguage.pl => _polishPlural(
-        count,
-        'playlista',
-        'playlisty',
-        'playlist',
-      ),
-      AppLanguage.cs => _czechPlural(
-        count,
-        'playlist',
-        'playlisty',
-        'playlistů',
-      ),
-      AppLanguage.fi => count == 1 ? '1 soittolista' : '$count soittolistaa',
-      AppLanguage.is_ => count == 1 ? '1 lagalisti' : '$count lagalistar',
-      AppLanguage.uz => '$count pleylist',
-      AppLanguage.vi => '$count playlist',
-      AppLanguage.kk => '$count плейлист',
-      AppLanguage.ar => '$count قوائم',
-      AppLanguage.ja => '$count 件',
-      AppLanguage.en => count == 1 ? '1 playlist' : '$count playlists',
-    };
-  }
-
   String _slavicPlural(int n, String one, String few, String many) {
     final mod100 = n % 100;
     final mod10 = n % 10;
@@ -383,7 +348,6 @@ class AppStrings {
   String get pickFolderAndRescanHint => _t('pickFolderAndRescanHint');
   String tracksLoadError(Object error) => _tf('tracksLoadError', [error]);
   String get albumEmpty => _t('albumEmpty');
-  String get addAlbumToPlaylist => _t('addAlbumToPlaylist');
 
   // --- Folders Tab ---
 
@@ -391,7 +355,6 @@ class AppStrings {
   String get libraryRootName => _t('libraryRootName');
   String get rootFolderFallback => _t('rootFolderFallback');
   String get upOneLevel => _t('upOneLevel');
-  String get addFolderToPlaylist => _t('addFolderToPlaylist');
   String get playFolder => _t('playFolder');
   String get foldersEmptyTitle => _t('foldersEmptyTitle');
   String get foldersEmptySubtitle => _t('foldersEmptySubtitle');
@@ -401,7 +364,6 @@ class AppStrings {
   String get nothingPlaying => _t('nothingPlaying');
   String get pickTrackHint => _t('pickTrackHint');
   String get nowPlayingHeader => _t('nowPlayingHeader');
-  String get addToPlaylist => _t('addToPlaylist');
   String get sleepTimer => _t('sleepTimer');
   String get goToAlbum => _t('goToAlbum');
 
@@ -414,43 +376,6 @@ class AppStrings {
   String get untilEndCompact => _t('untilEndCompact');
   String get stopAfterCurrentTrack => _t('stopAfterCurrentTrack');
   String sleepRemaining(String formatted) => _tf('sleepRemaining', [formatted]);
-
-  // --- Playlists ---
-
-  String get playlistsTitle => _t('playlistsTitle');
-  String get playlistsSubtitleEmpty => _t('playlistsSubtitleEmpty');
-  String get newPlaylist => _t('newPlaylist');
-  String get newShort => _t('newShort');
-  String get playlistNameHint => _t('playlistNameHint');
-  String get renamePlaylist => _t('renamePlaylist');
-  String get importM3uDialogTitle => _t('importM3uDialogTitle');
-  String get importM3uShort => _t('importM3uShort');
-  String get importM3uFull => _t('importM3uFull');
-  String get exportM3u8DialogTitle => _t('exportM3u8DialogTitle');
-  String get exportM3u8 => _t('exportM3u8');
-  String importedPlaylistSnack(String name, int matched, int total) =>
-      _tf('importedPlaylistSnack', [name, matched, total]);
-  String exportedFileSnack(String fileName) =>
-      _tf('exportedFileSnack', [fileName]);
-  String playlistSavedSnack(String fileName) =>
-      _tf('playlistSavedSnack', [fileName]);
-  String get playlistNoTracksSnack => _t('playlistNoTracksSnack');
-  String get noSavedPlaylists => _t('noSavedPlaylists');
-  String get noSavedPlaylistsHint => _t('noSavedPlaylistsHint');
-  String get createPlaylist => _t('createPlaylist');
-  String get libraryHasNoTracksSnack => _t('libraryHasNoTracksSnack');
-  String get addTrack => _t('addTrack');
-  String loadError(Object error) => _tf('loadError', [error]);
-  String get playlistEmpty => _t('playlistEmpty');
-  String get playlistEmptyHint => _t('playlistEmptyHint');
-  String get removeFromPlaylist => _t('removeFromPlaylist');
-  String get addTrackToPlaylistTitle => _t('addTrackToPlaylistTitle');
-  String get filterByTitleOrArtistHint => _t('filterByTitleOrArtistHint');
-  String createdPlaylistSnack(String name, int count) =>
-      _tf('createdPlaylistSnack', [name, trackCount(count)]);
-  String addedToPlaylistSnack(String name, int count) =>
-      _tf('addedToPlaylistSnack', [name, trackCount(count)]);
-  String get noPlaylistsPickerHint => _t('noPlaylistsPickerHint');
 
   // --- Search Tab ---
 
@@ -476,13 +401,6 @@ class AppStrings {
   String get removeFolderTooltip => _t('removeFolderTooltip');
   String get languageSection => _t('languageSection');
   String get backdropSection => _t('backdropSection');
-  String backdropLabel(BackdropStyle style) {
-    return switch (style) {
-      BackdropStyle.sevastopolPier => _t('backdropSevastopolPier'),
-      BackdropStyle.sevastopolBay => _t('backdropSevastopolBay'),
-      BackdropStyle.none => _t('backdropNone'),
-    };
-  }
   String get closeApp => _t('closeApp');
 
   String get replayGainTitle => _t('replayGainTitle');

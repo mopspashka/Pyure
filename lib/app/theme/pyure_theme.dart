@@ -1,19 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Дополнительные токены темы Pyure (включая цвет фонового свечения от обложки).
+/// Дополнительные токены темы Pyure.
 @immutable
 class PyureThemeExtension extends ThemeExtension<PyureThemeExtension> {
   const PyureThemeExtension({
-    required this.playerGlowColor,
     required this.miniPlayerSurface,
     required this.cardBorder,
     required this.subtleText,
     required this.accentSilver,
   });
 
-  /// Мягкая подсветка мини- и полноэкранного плеера (из обложки трека).
-  final Color playerGlowColor;
   final Color miniPlayerSurface;
   final Color cardBorder;
   final Color subtleText;
@@ -21,14 +18,12 @@ class PyureThemeExtension extends ThemeExtension<PyureThemeExtension> {
 
   @override
   PyureThemeExtension copyWith({
-    Color? playerGlowColor,
     Color? miniPlayerSurface,
     Color? cardBorder,
     Color? subtleText,
     Color? accentSilver,
   }) {
     return PyureThemeExtension(
-      playerGlowColor: playerGlowColor ?? this.playerGlowColor,
       miniPlayerSurface: miniPlayerSurface ?? this.miniPlayerSurface,
       cardBorder: cardBorder ?? this.cardBorder,
       subtleText: subtleText ?? this.subtleText,
@@ -43,9 +38,6 @@ class PyureThemeExtension extends ThemeExtension<PyureThemeExtension> {
   ) {
     if (other is! PyureThemeExtension) return this;
     return PyureThemeExtension(
-      playerGlowColor:
-          Color.lerp(playerGlowColor, other.playerGlowColor, t) ??
-          playerGlowColor,
       miniPlayerSurface:
           Color.lerp(miniPlayerSurface, other.miniPlayerSurface, t) ??
           miniPlayerSurface,
@@ -98,7 +90,6 @@ abstract final class PyureTheme {
     );
 
     const extension = PyureThemeExtension(
-      playerGlowColor: Color(0x22FFFFFF),
       miniPlayerSurface: Color(0xFF141417),
       cardBorder: _outline,
       subtleText: _mutedGrey,

@@ -350,6 +350,28 @@ class _PyureAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> pause() => callbacks?.onPause() ?? Future.value();
 
   @override
+  Future<void> click([MediaButton button = MediaButton.media]) async {
+    final isPlaying = playbackState.valueOrNull?.playing ?? false;
+    switch (button) {
+      case MediaButton.media:
+        // Строгая пауза: кнопка или датчик наушника может только поставить на паузу,
+        // но никогда не включает трек, пока пользователь сам не нажмёт Play
+        // в приложении или уведомлении.
+        if (isPlaying) {
+          await pause();
+        }
+      case MediaButton.next:
+        if (isPlaying) {
+          await skipToNext();
+        }
+      case MediaButton.previous:
+        if (isPlaying) {
+          await skipToPrevious();
+        }
+    }
+  }
+
+  @override
   Future<void> stop() async {
     if (onStopRequested != null) {
       await onStopRequested!();

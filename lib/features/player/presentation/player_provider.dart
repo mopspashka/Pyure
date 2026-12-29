@@ -528,6 +528,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       }
       state = state.copyWith(isPlaying: false);
       unawaited(_syncMediaBridgeState());
+      unawaited(_backend.setNextGaplessSource(null));
       await _backend.pause();
     } else {
       if (_isTransitioning) {
@@ -536,6 +537,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         unawaited(_syncMediaBridgeState());
         return;
       }
+      state = state.copyWith(isPlaying: true);
+      unawaited(_syncMediaBridgeState());
       await _mediaBridge.activateAudioSession();
       await _backend.play();
     }
@@ -577,6 +580,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         state.repeatMode == PlaybackRepeatMode.all) {
       await _loadAndPlayIndex(0, autoplay: true);
     } else {
+      state = state.copyWith(isPlaying: false);
+      unawaited(_syncMediaBridgeState());
       await _backend.pause();
       await seek(Duration.zero);
     }
@@ -737,6 +742,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       if (state.sleepAfterCurrentTrack) {
         cancelSleepTimer();
+        state = state.copyWith(isPlaying: false);
+        unawaited(_syncMediaBridgeState());
         await _backend.pause();
         await seek(Duration.zero);
         return;
@@ -749,6 +756,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
           state.queue.isNotEmpty) {
         nextIndex = 0;
       } else {
+        state = state.copyWith(isPlaying: false);
+        unawaited(_syncMediaBridgeState());
         await _backend.pause();
         await seek(Duration.zero);
         return;
@@ -822,6 +831,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
     if (state.sleepAfterCurrentTrack) {
       cancelSleepTimer();
+      state = state.copyWith(isPlaying: false);
+      unawaited(_syncMediaBridgeState());
       await _backend.pause();
       await seek(Duration.zero);
       return;
@@ -995,15 +1006,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
           !state.isPlaying) {
         return;
       }
-      // Если следующий CUE-трек находится внутри уже открытого физического файла
-      // и текущий сегмент завершается до EOF (cueEndMs != null), переход идёт
-      // непрерывно внутри открытого файла без append второго экземпляра.
-      if (currentTrack.isCueTrack &&
-          currentTrack.cueEndMs != null &&
-          nextTrack.mediaSourceUri == currentTrack.mediaSourceUri) {
-        await _backend.setNextGaplessSource(null);
-        return;
-      }
+      // Если текущий CUE-трек завершается до EOF (cueEndMs != null), переход идёт
+      // через границу сегмента без append второго экземпляра.
       if (currentTrack.isCueTrack && currentTrack.cueEndMs != null) {
         await _backend.setNextGaplessSource(null);
         return;
