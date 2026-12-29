@@ -470,6 +470,7 @@ class _PyureSquareMenuButton extends StatelessWidget {
       tooltip: s.menuTooltip,
       position: PopupMenuPosition.under,
       offset: const Offset(0, 6),
+      constraints: const BoxConstraints(minWidth: 200, maxWidth: 320),
       color: theme.colorScheme.surfaceContainer,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.zero,
@@ -489,11 +490,16 @@ class _PyureSquareMenuButton extends StatelessWidget {
         PopupMenuItem<_AppMenuAction>(
           value: _AppMenuAction.settings,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.tune_rounded, size: 18),
               const SizedBox(width: 10),
-              Text(s.settings),
+              Flexible(
+                child: Text(
+                  s.settings,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
@@ -501,7 +507,6 @@ class _PyureSquareMenuButton extends StatelessWidget {
           value: _AppMenuAction.rescan,
           enabled: !isScanning,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               if (isScanning)
                 const SizedBox(
@@ -512,7 +517,13 @@ class _PyureSquareMenuButton extends StatelessWidget {
               else
                 const Icon(Icons.refresh_rounded, size: 18),
               const SizedBox(width: 10),
-              Text(isScanning ? s.scanning : s.refreshLibrary),
+              Flexible(
+                child: Text(
+                  isScanning ? s.scanning : s.refreshLibrary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
@@ -520,7 +531,6 @@ class _PyureSquareMenuButton extends StatelessWidget {
           PopupMenuItem<_AppMenuAction>(
             value: _AppMenuAction.updates,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 if (updatePhase == AppUpdatePhase.checking)
                   const SizedBox(
@@ -535,7 +545,13 @@ class _PyureSquareMenuButton extends StatelessWidget {
                     color: hasUpdate ? theme.colorScheme.primary : null,
                   ),
                 const SizedBox(width: 10),
-                Text(updateLabel),
+                Flexible(
+                  child: Text(
+                    updateLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),
