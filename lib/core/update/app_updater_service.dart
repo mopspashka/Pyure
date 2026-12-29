@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../platform/portable_storage.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '3.7';
+const String kCurrentAppVersion = '3.8';
 
 /// SHA коммита сборки (передаётся из CI через `--dart-define=APP_COMMIT_SHA=...`)
 /// для обнаружения мелких обновлений (хотфиксов) внутри той же версии.
@@ -207,6 +207,29 @@ class AppReleaseInfo {
     return null;
   }
 
+  static final RegExp _filesSectionRe = RegExp(
+    r'\r?\n\s*#{1,6}\s*(?:Files|Файлы)[^\n]*[\s\S]*$',
+    caseSensitive: false,
+  );
+  static final RegExp _headingPrefixRe = RegExp(
+    r'^\s*#{1,6}\s+',
+    multiLine: true,
+  );
+  static final RegExp _extraBlankLinesRe = RegExp(r'(\r?\n){3,}');
+
+  /// Очищает текст релиза от служебных маркеров, секции файлов и markdown-символов
+  /// (`###`, `**`, `__`, `` ` ``), оставляя чистые читаемые абзацы.
+  static String sanitizeReleaseNotes(String raw) {
+    var text = raw.replaceAll(_commitMarkerRe, '');
+    text = text.replaceAll(_filesSectionRe, '');
+    text = text.replaceAll(_headingPrefixRe, '');
+    text = text.replaceAll('**', '');
+    text = text.replaceAll('__', '');
+    text = text.replaceAll('`', '');
+    text = text.replaceAll(_extraBlankLinesRe, '\n\n');
+    return text.trim();
+  }
+
   static AppReleaseInfo? fromGitHubJson(Map<String, dynamic> json) {
     if (json['draft'] == true || json['prerelease'] == true) {
       return null;
@@ -223,7 +246,7 @@ class AppReleaseInfo {
     final rawNotes = ((json['body'] as String?) ?? '').trim();
     final commitMatch = _commitMarkerRe.firstMatch(rawNotes);
     final buildCommit = commitMatch?.group(1)?.toLowerCase();
-    final notes = rawNotes.replaceAll(_commitMarkerRe, '').trim();
+    final notes = sanitizeReleaseNotes(rawNotes);
 
     final rawAssets = json['assets'];
     final assets = <AppReleaseAsset>[];

@@ -362,23 +362,9 @@ jobs:
           tag_name: ${{ steps.tag.outputs.name }}
           name: Pyure ${{ steps.tag.outputs.name }}
           body: |
-            Offline audio player for Android, Windows, and Linux.
+            Cleaned up release notes formatting in the update dialog (plain English and Russian paragraphs without markdown symbols or file lists) and raised the 2×2 Android widget's sharp-square cover and progress bar higher so they align neatly with adjacent home screen icons.
 
-            ### What's new (${{ steps.tag.outputs.name }})
-            - **True sharp-square 1:1 Android widget (never rounded by Pixel / GrapheneOS):** rendered onto a transparent canvas sized dynamically to your widget (`onAppWidgetOptionsChanged`), so all four 90° corners stay completely unclipped inside Launcher3's rounded mask with no horizontal cropping — plus a clean transparent gap and matching-width progress bar underneath.
-
-            ### Что нового (${{ steps.tag.outputs.name }})
-            - **Настоящий квадратный виджет 1:1 с острыми углами (не скругляется на Pixel / GrapheneOS):** рисуется на прозрачном холсте с динамическим расчётом размеров при растягивании/сжатии (`onAppWidgetOptionsChanged`) — все 4 угла ровно 90° без обрезки маской лаунчера и без кадрирования обложки, а снизу с аккуратным отступом идёт полоска прогресса ровно по ширине обложки.
-
-            ### Files / Файлы
-            - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
-            - `Pyure-*-windows-x64-setup.exe` — Windows 10/11 installer
-            - `Pyure-*-windows-x64-portable.zip` — Windows portable build
-            - `Pyure-*-linux-x64.deb` — Debian / Ubuntu
-            - `Pyure-*-linux-x64.rpm` — Fedora
-            - `Pyure-*-linux-x64.pkg.tar.zst` — Arch Linux
-            - `Pyure-*-linux-x64.tar.gz` — Linux portable archive (`bash install.sh`)
-            - `SHA256SUMS.txt` — SHA-256 checksums
+            Убрана лишняя разметка и список файлов из окна обновлений — теперь отображается чистый текст на английском и русском языках. Также квадратная обложка и полоска прогресса в виджете 2×2 на Android подняты чуть выше, чтобы аккуратно выровняться по уровню иконок рядом.
 
             <!-- pyure-commit: ${{ github.sha }} -->
           files: |

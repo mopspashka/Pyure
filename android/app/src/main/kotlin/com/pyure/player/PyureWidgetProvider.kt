@@ -19,6 +19,7 @@ import android.widget.RemoteViews
 import java.io.File
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Minimalist 2×2 Android home screen widget that renders an exact 1:1
@@ -89,7 +90,7 @@ class PyureWidgetProvider : AppWidgetProvider() {
         private const val MAX_CANVAS_PX = 480f
         private const val DEFAULT_WIDTH_DP = 160f
         private const val DEFAULT_HEIGHT_DP = 185f
-        private const val BAR_GAP_DP = 7f
+        private const val BAR_GAP_DP = 6f
         private const val BAR_HEIGHT_DP = 4f
         private const val CORNER_SAFETY_DP = 1.5f
         private const val CLICK_REQUEST_CODE = 4201
@@ -266,6 +267,26 @@ class PyureWidgetProvider : AppWidgetProvider() {
             return lo
         }
 
+        /**
+         * Returns the highest safe Y offset (in dp) where the top two 90° corners
+         * of a horizontally centered square remain completely inside the launcher's
+         * rounded-rectangle clip mask.
+         */
+        private fun computeMinSafeTopDp(
+            widthDp: Float,
+            sideDp: Float,
+            cornerRadiusDp: Float,
+        ): Float {
+            if (cornerRadiusDp <= 0f) return 0f
+            val dx = (widthDp - sideDp) / 2f
+            if (dx >= cornerRadiusDp) return 0f
+            val safeR = (cornerRadiusDp - CORNER_SAFETY_DP).coerceAtLeast(1f)
+            val rx = (cornerRadiusDp - dx).coerceAtLeast(0f)
+            if (rx >= safeR) return cornerRadiusDp
+            val ry = sqrt((safeR * safeR - rx * rx).coerceAtLeast(0f))
+            return (cornerRadiusDp - ry).coerceAtLeast(0f)
+        }
+
         private fun renderSharpSquareCanvas(
             widthDp: Float,
             heightDp: Float,
@@ -285,9 +306,12 @@ class PyureWidgetProvider : AppWidgetProvider() {
             val sidePx = sideDp * scale
             val gapPx = BAR_GAP_DP * scale
             val barPx = maxOf(BAR_HEIGHT_DP * scale, 4f)
-            val totalHeightPx = sidePx + gapPx + barPx
+            val totalHeightDp = sideDp + BAR_GAP_DP + BAR_HEIGHT_DP
+            val centeredTopDp = (heightDp - totalHeightDp) / 2f
+            val minTopDp = computeMinSafeTopDp(widthDp, sideDp, cornerRadiusDp)
+            val topDp = minOf(minTopDp, centeredTopDp).coerceAtLeast(0f)
             val left = (bmpW - sidePx) / 2f
-            val top = (bmpH - totalHeightPx) / 2f
+            val top = topDp * scale
 
             val coverRect = RectF(left, top, left + sidePx, top + sidePx)
             if (artwork != null && !artwork.isRecycled) {

@@ -1686,6 +1686,39 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(src, contains('RECEIVER_NOT_EXPORTED'));
     });
   });
+
+  group('v3.8 clean release notes & top-aligned sharp widget', () {
+    test('AppReleaseInfo strips markdown symbols, files list, and commit markers', () {
+      final info = AppReleaseInfo.fromGitHubJson({
+        'tag_name': 'v3.8',
+        'html_url': 'https://github.com/mopspashka/Pyure/releases/tag/v3.8',
+        'body':
+            '### What\'s new (v3.8)\n'
+            '**Cleaned up** `release` notes.\n\n'
+            'Убрана **лишняя** разметка.\n\n'
+            '### Files / Файлы\n'
+            '- `Pyure-3.8.0-android.apk` — Android 7+\n\n'
+            '<!-- pyure-commit: 1234567890abcdef -->',
+        'assets': const <Object>[],
+      });
+      expect(info, isNotNull);
+      expect(info!.buildCommit, '1234567890abcdef');
+      expect(info.notes, isNot(contains('###')));
+      expect(info.notes, isNot(contains('**')));
+      expect(info.notes, isNot(contains('`')));
+      expect(info.notes, isNot(contains('Files')));
+      expect(info.notes, isNot(contains('android.apk')));
+      expect(info.notes, contains('Cleaned up release notes.'));
+      expect(info.notes, contains('Убрана лишняя разметка.'));
+    });
+
+    test('PyureWidgetProvider defines computeMinSafeTopDp for higher alignment', () {
+      final src = File(
+        'android/app/src/main/kotlin/com/pyure/player/PyureWidgetProvider.kt',
+      ).readAsStringSync();
+      expect(src, contains('computeMinSafeTopDp'));
+    });
+  });
 }
 
 class _RecordingBridge implements SystemMediaBridge {
