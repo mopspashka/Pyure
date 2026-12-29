@@ -360,14 +360,10 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - **Bulletproof strict pause for earbuds & headsets:** fixed the root cause in `audio_service` where Bluetooth / TWS wear-sensor and headset button events routed into play/pause toggle (`BaseAudioHandler.click`). Removing an earbud now auto-pauses playback, while picking up, re-inserting, or tapping a headset button on pause NEVER resumes it — only explicit Play taps in the app or Android notification can resume.
-            - **New nameless photo backdrops + pure black:** replaced the previous backgrounds with two new original-quality photos alongside a pure black tile in Settings, without text labels.
-            - **Bug fixes & cleanup:** fixed pause state sync at end-of-queue and sleep-after-track stop, cleared queued gapless source on pause, removed duplicate CUE branch, removed unused `playerGlowColor` token, and cleaned up ~700 lines of unused playlist and backdrop localization strings across all 20 languages.
+            - **2×2 Android home screen widget:** minimalist sharp-square widget (no rounded corners) showing the current album cover edge-to-edge with a slim progress bar along the bottom edge. Tapping it opens Pyure directly to the current song (`NowPlayingSheet`) without pausing or toggling playback.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - **Абсолютно строгая пауза для наушников и гарнитуры:** исправлена первопричина в `audio_service`, из-за которой события датчиков снятия/надевания и кнопки Bluetooth-наушников попадали в переключатель `click()` и запускали трек с паузы. При снятии наушника музыка ставится на паузу, а при поднятии, повторном надевании или нажатии на гарнитуру не запускается — отжать паузу можно **ТОЛЬКО** кнопкой в приложении или в уведомлении Android.
-            - **Два новых фона без названий + чисто чёрный:** заменены фоновые картинки (в оригинальном качестве, без сжатия), в Настройках — просто 3 квадратные плитки без подписей.
-            - **Фиксы и чистка кода:** исправлена синхронизация состояния паузы в конце очереди и по таймеру «после текущего трека», сброс gapless-предзагрузки при паузе, удалены дублирующаяся проверка CUE, неиспользуемый токен `playerGlowColor` и ~700 мёртвых строк локализации от старых плейлистов и названий фонов.
+            - **Виджет 2×2 на рабочий стол Android:** полностью квадратный виджет без скруглённых углов с обложкой альбома на всю ширину и высоту и тонкой полоской прогресса трека снизу. По нажатию сразу открывает текущий трек в приложении (без паузы и без переключения воспроизведения).
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

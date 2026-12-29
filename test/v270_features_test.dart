@@ -17,6 +17,7 @@ import 'package:pyure/core/models/playlist.dart';
 import 'package:pyure/core/models/search_by_mode.dart';
 import 'package:pyure/core/models/track.dart';
 import 'package:pyure/core/models/track_sort_order.dart';
+import 'package:pyure/core/platform/home_widget_bridge.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
 import 'package:pyure/core/utils/audio_formats.dart';
@@ -1495,6 +1496,136 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(find.text('Севастополь — Пирс'), findsNothing);
       expect(find.text('Севастополь — Бухта'), findsNothing);
       expect(find.text('Без фото'), findsNothing);
+    });
+  });
+
+  group('v3.5 2x2 Android home screen widget', () {
+    test('computeProgressPermille clamps and scales accurately', () {
+      expect(
+        HomeWidgetBridge.computeProgressPermille(
+          const Duration(seconds: 10),
+          Duration.zero,
+        ),
+        0,
+      );
+      expect(
+        HomeWidgetBridge.computeProgressPermille(
+          Duration.zero,
+          const Duration(seconds: 200),
+        ),
+        0,
+      );
+      expect(
+        HomeWidgetBridge.computeProgressPermille(
+          const Duration(seconds: 100),
+          const Duration(seconds: 200),
+        ),
+        500,
+      );
+      expect(
+        HomeWidgetBridge.computeProgressPermille(
+          const Duration(seconds: 200),
+          const Duration(seconds: 200),
+        ),
+        1000,
+      );
+      expect(
+        HomeWidgetBridge.computeProgressPermille(
+          const Duration(seconds: 250),
+          const Duration(seconds: 200),
+        ),
+        1000,
+      );
+    });
+
+    testWidgets('showPyureNowPlayingSheet prevents duplicate stacked sheets', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+      final prefs = await SharedPreferences.getInstance();
+      final backend = _TestPlaybackBackend();
+      addTearDown(backend.dispose);
+      const track = Track(
+        id: 1,
+        title: 'Widget Track',
+        artist: 'Artist',
+        album: 'Album',
+        albumKey: 'album:1',
+        sourceUri: '/tmp/widget.flac',
+        folderUri: '/tmp',
+        parentFolderName: 'tmp',
+        durationMs: 180000,
+        addedAtEpochMs: 1,
+        fileSizeBytes: 1024,
+        lastModifiedMs: 1,
+      );
+
+      late BuildContext capturedContext;
+      final container = ProviderContainer(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(AppPreferences(prefs)),
+          appDatabaseProvider.overrideWithValue(_TestAppDatabase(const [track])),
+          musicStorageSourceProvider.overrideWithValue(
+            _TestMusicStorageSource(),
+          ),
+          audioPlaybackBackendProvider.overrideWithValue(backend),
+          systemMediaBridgeProvider.overrideWithValue(_RecordingBridge()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(playerProvider.notifier).playQueue(
+        const [track],
+        initialIndex: 0,
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            supportedLocales: const [Locale('ru'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: PyureTheme.dark(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  capturedContext = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(isPyureNowPlayingSheetOpen, isFalse);
+      unawaited(showPyureNowPlayingSheet(capturedContext));
+      unawaited(showPyureNowPlayingSheet(capturedContext));
+      await tester.pumpAndSettle();
+
+      expect(isPyureNowPlayingSheetOpen, isTrue);
+      expect(find.byType(NowPlayingSheet), findsOneWidget);
+
+      Navigator.of(capturedContext).pop();
+      await tester.pumpAndSettle();
+      expect(isPyureNowPlayingSheetOpen, isFalse);
+    });
+
+    test('Android 2x2 widget XML resources define square zero-padding layout', () {
+      final layout = File(
+        'android/app/src/main/res/layout/widget_pyure_2x2.xml',
+      ).readAsStringSync();
+      final info = File(
+        'android/app/src/main/res/xml/pyure_widget_info.xml',
+      ).readAsStringSync();
+
+      expect(layout, contains('android:padding="0dp"'));
+      expect(layout, contains('#0C0C0D'));
+      expect(layout, contains('widget_artwork'));
+      expect(layout, contains('widget_progress'));
+      expect(info, contains('android:targetCellWidth="2"'));
+      expect(info, contains('android:targetCellHeight="2"'));
     });
   });
 }

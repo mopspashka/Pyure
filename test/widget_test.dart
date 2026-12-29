@@ -1129,7 +1129,7 @@ void main() {
   });
 
   test('SemVer корректно сравнивает версии релизов Pyure', () {
-    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.4.0');
+    expect(SemVer.tryParse(kCurrentAppVersion)?.normalized, '3.5.0');
     expect(SemVer.isNewer('v0.2.1', '0.2.0'), isTrue);
     expect(SemVer.isNewer('0.2.1', '0.2.0+13'), isTrue);
     expect(SemVer.isNewer('0.10.0', '0.2.0'), isTrue);

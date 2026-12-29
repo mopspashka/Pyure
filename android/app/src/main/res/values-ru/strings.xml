@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Pyure</string>
+    <string name="widget_description">Квадратный виджет 2×2 с обложкой и прогрессом трека</string>
+    <string name="widget_artwork_desc">Обложка альбома</string>
+</resources>

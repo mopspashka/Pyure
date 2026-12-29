@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/track.dart';
+import '../../../core/platform/home_widget_bridge.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/utils/audio_formats.dart';
 import '../../library/data/metadata_fallback_resolver.dart';
@@ -35,6 +36,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Timer? _sleepTimer;
   int _lastPersistedPositionTimeMs = 0;
   int _lastUiPositionTimeMs = 0;
+  int _lastWidgetProgressPushMs = 0;
+  String? _lastWidgetTrackKey;
   int _transitionGeneration = 0;
   bool _isTransitioning = false;
   bool _isOpeningBackend = false;
@@ -230,6 +233,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
           _lastUiPositionTimeMs = nowMs;
           state = state.copyWith(position: effectivePos);
         }
+        if (state.isPlaying) {
+          _pushWidgetProgress(effectivePos, state.duration);
+        }
         if (state.isPlaying && nowMs - _lastPersistedPositionTimeMs >= 3000) {
           _lastPersistedPositionTimeMs = nowMs;
           unawaited(
@@ -309,6 +315,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
       state = state.copyWith(duration: resolvedDur);
       unawaited(_mediaBridge.updateTrackMetadata(track, resolvedDur));
       unawaited(_syncMediaBridgeState());
+      final key =
+          '${track.sourceUri}|${track.artworkPath}|${resolvedDur.inMilliseconds}';
+      if (key != _lastWidgetTrackKey) {
+        _pushWidgetTrack(track, state.position, resolvedDur);
+      }
     }
 
     final resolvedMs = resolvedDur.inMilliseconds;
@@ -461,6 +472,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       unawaited(_mediaBridge.updateTrackMetadata(track, initialDuration));
       unawaited(_syncMediaBridgeState());
+      _pushWidgetTrack(track, restoredPos, initialDuration);
 
       final playable = await ref
           .read(musicStorageSourceProvider)
@@ -529,6 +541,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       state = state.copyWith(isPlaying: false);
       unawaited(_syncMediaBridgeState());
       unawaited(_backend.setNextGaplessSource(null));
+      _pushWidgetProgress(state.position, state.duration, force: true);
       await _backend.pause();
     } else {
       if (_isTransitioning) {
@@ -562,6 +575,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         : clamped;
     await _backend.seek(physicalTarget);
     await _syncMediaBridgeState();
+    _pushWidgetProgress(clamped, state.duration, force: true);
     await ref
         .read(appPreferencesProvider)
         .saveLastPositionMs(clamped.inMilliseconds);
@@ -726,6 +740,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     await _backend.setNextGaplessSource(null);
     await _backend.pause();
     await _syncMediaBridgeState();
+    _pushWidgetProgress(state.position, state.duration, force: true);
   }
 
   Future<void> _onCueSegmentEnded() async {
@@ -798,6 +813,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
     unawaited(_mediaBridge.updateTrackMetadata(nextTrack, nextDur));
     unawaited(_syncMediaBridgeState());
+    _pushWidgetTrack(nextTrack, Duration.zero, nextDur);
     unawaited(_scheduleNextGapless(nextIndex));
     await ref
         .read(appPreferencesProvider)
@@ -892,6 +908,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
     unawaited(_mediaBridge.updateTrackMetadata(track, initialDur));
     unawaited(_syncMediaBridgeState());
+    _pushWidgetTrack(track, Duration.zero, initialDur);
 
     try {
       if (autoplay) {
@@ -1039,6 +1056,33 @@ class PlayerNotifier extends Notifier<PlayerState> {
         );
   }
 
+  void _pushWidgetTrack(Track? track, Duration position, Duration duration) {
+    final key =
+        '${track?.sourceUri}|${track?.artworkPath}|${duration.inMilliseconds}';
+    _lastWidgetTrackKey = key;
+    _lastWidgetProgressPushMs = DateTime.now().millisecondsSinceEpoch;
+    unawaited(
+      HomeWidgetBridge.updateTrack(
+        artworkPath: track?.artworkPath,
+        position: position,
+        duration: duration,
+      ),
+    );
+  }
+
+  void _pushWidgetProgress(
+    Duration position,
+    Duration duration, {
+    bool force = false,
+  }) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (!force && nowMs - _lastWidgetProgressPushMs < 2000) return;
+    _lastWidgetProgressPushMs = nowMs;
+    unawaited(
+      HomeWidgetBridge.updateProgress(position: position, duration: duration),
+    );
+  }
+
   /// Останавливает воспроизведение, сохраняет позицию, гасит уведомление и сервис перед выходом.
   Future<void> stopForExit() async {
     _cancelSleepTimerOnly();
@@ -1046,6 +1090,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     try {
       await _persistCurrentState();
     } catch (_) {}
+    _pushWidgetTrack(state.currentTrack, state.position, state.duration);
     if (state.isPlaying) {
       state = state.copyWith(isPlaying: false);
     }

@@ -21,8 +21,17 @@ import 'equalizer_sheet.dart';
 import 'player_provider.dart';
 import 'sleep_timer_sheet.dart';
 
-/// Открывает раскрывающийся полноэкранный плеер.
+bool _isNowPlayingSheetOpen = false;
+
+/// `true`, если полноэкранный плеер уже открыт.
+bool get isPyureNowPlayingSheetOpen => _isNowPlayingSheetOpen;
+
+/// Открывает раскрывающийся полноэкранный плеер (без дублирования экранов).
 Future<void> showPyureNowPlayingSheet(BuildContext context) {
+  if (_isNowPlayingSheetOpen) {
+    return Future<void>.value();
+  }
+  _isNowPlayingSheetOpen = true;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -30,7 +39,9 @@ Future<void> showPyureNowPlayingSheet(BuildContext context) {
     constraints: const BoxConstraints(maxWidth: double.infinity),
     backgroundColor: Colors.transparent,
     builder: (_) => const NowPlayingSheet(),
-  );
+  ).whenComplete(() {
+    _isNowPlayingSheetOpen = false;
+  });
 }
 
 /// Полноэкранный плеер с фоновой фотографией и управлением воспроизведением.

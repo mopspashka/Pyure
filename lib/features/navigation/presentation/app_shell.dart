@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/pyure_theme.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/platform/app_lifecycle_control.dart';
+import '../../../core/platform/home_widget_bridge.dart';
 import '../../../core/update/app_updater_service.dart';
 import '../../library/presentation/albums_tab.dart';
 import '../../library/presentation/folders_tab.dart';
 import '../../library/presentation/library_provider.dart';
 import '../../library/presentation/tracks_tab.dart';
 import '../../player/presentation/mini_player.dart';
+import '../../player/presentation/now_playing_sheet.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../search/presentation/search_tab.dart';
 import '../../settings/presentation/settings_sheet.dart';
@@ -34,6 +38,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    HomeWidgetBridge.setOpenNowPlayingHandler(_handleWidgetOpenNowPlaying);
+    unawaited(_checkPendingWidgetLaunch());
     if (!kIsFdroidBuild) {
       Future<void>.microtask(() {
         if (mounted) {
@@ -41,6 +47,34 @@ class _AppShellState extends ConsumerState<AppShell> {
         }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    HomeWidgetBridge.setOpenNowPlayingHandler(null);
+    super.dispose();
+  }
+
+  Future<void> _checkPendingWidgetLaunch() async {
+    final shouldOpen = await HomeWidgetBridge.consumePendingOpenNowPlaying();
+    if (shouldOpen && mounted) {
+      await _openNowPlayingFromWidget(waitForRestore: true);
+    }
+  }
+
+  void _handleWidgetOpenNowPlaying() {
+    unawaited(_openNowPlayingFromWidget(waitForRestore: false));
+  }
+
+  Future<void> _openNowPlayingFromWidget({required bool waitForRestore}) async {
+    if (waitForRestore) {
+      for (var i = 0; i < 20; i++) {
+        if (!mounted || ref.read(playerProvider).hasTrack) break;
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+    }
+    if (!mounted || !ref.read(playerProvider).hasTrack) return;
+    await showPyureNowPlayingSheet(context);
   }
 
   Future<void> _closeApp() async {
