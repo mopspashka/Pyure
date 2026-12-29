@@ -6,17 +6,28 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Build
+import android.os.Bundle
 import android.widget.RemoteViews
 import java.io.File
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Minimalist sharp-square 2×2 Android home screen widget showing the current
- * album artwork edge-to-edge and a slim progress bar along the bottom edge.
- * Tapping anywhere on the widget opens Pyure directly to the current song
- * without toggling playback.
+ * Minimalist 2×2 Android home screen widget that renders an exact 1:1
+ * sharp-square album cover (90° corners, never clipped by Pixel / GrapheneOS
+ * Launcher3 rounded widget masks) plus a matching-width progress bar with a
+ * clean transparent gap underneath.
+ *
+ * Resizing/squeezing the widget automatically recomputes the largest safe
+ * 1:1 square that stays completely inside the launcher's rounded clip region.
  */
 class PyureWidgetProvider : AppWidgetProvider() {
 
@@ -30,8 +41,40 @@ class PyureWidgetProvider : AppWidgetProvider() {
         val artworkPath = prefs.getString(KEY_ARTWORK_PATH, null)
         val positionMs = prefs.getLong(KEY_POSITION_MS, 0L)
         val durationMs = prefs.getLong(KEY_DURATION_MS, 0L)
-        val views = buildFullViews(context, artworkPath, positionMs, durationMs)
-        appWidgetManager.updateAppWidget(appWidgetIds, views)
+        for (widgetId in appWidgetIds) {
+            val views = buildViewsForWidget(
+                context = context,
+                appWidgetManager = appWidgetManager,
+                widgetId = widgetId,
+                options = appWidgetManager.getAppWidgetOptions(widgetId),
+                artworkPath = artworkPath,
+                positionMs = positionMs,
+                durationMs = durationMs,
+            )
+            appWidgetManager.updateAppWidget(widgetId, views)
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val artworkPath = prefs.getString(KEY_ARTWORK_PATH, null)
+        val positionMs = prefs.getLong(KEY_POSITION_MS, 0L)
+        val durationMs = prefs.getLong(KEY_DURATION_MS, 0L)
+        val views = buildViewsForWidget(
+            context = context,
+            appWidgetManager = appWidgetManager,
+            widgetId = appWidgetId,
+            options = newOptions,
+            artworkPath = artworkPath,
+            positionMs = positionMs,
+            durationMs = durationMs,
+        )
+        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     companion object {
@@ -43,7 +86,12 @@ class PyureWidgetProvider : AppWidgetProvider() {
         private const val KEY_POSITION_MS = "position_ms"
         private const val KEY_DURATION_MS = "duration_ms"
         private const val MAX_ARTWORK_PX = 512
-        private const val PROGRESS_MAX = 1000
+        private const val MAX_CANVAS_PX = 480f
+        private const val DEFAULT_WIDTH_DP = 160f
+        private const val DEFAULT_HEIGHT_DP = 185f
+        private const val BAR_GAP_DP = 7f
+        private const val BAR_HEIGHT_DP = 4f
+        private const val CORNER_SAFETY_DP = 1.5f
         private const val CLICK_REQUEST_CODE = 4201
 
         private val bitmapLock = Any()
@@ -64,14 +112,7 @@ class PyureWidgetProvider : AppWidgetProvider() {
                     .putLong(KEY_DURATION_MS, durationMs.coerceAtLeast(0L))
                     .apply()
 
-                val manager = AppWidgetManager.getInstance(context)
-                val ids = manager.getAppWidgetIds(
-                    ComponentName(context, PyureWidgetProvider::class.java),
-                )
-                if (ids.isEmpty()) return
-
-                val views = buildFullViews(context, artworkPath, positionMs, durationMs)
-                manager.updateAppWidget(ids, views)
+                renderAllWidgets(context, artworkPath, positionMs, durationMs)
             } catch (_: Throwable) {}
         }
 
@@ -81,58 +122,211 @@ class PyureWidgetProvider : AppWidgetProvider() {
             durationMs: Long,
         ) {
             try {
-                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.edit()
                     .putLong(KEY_POSITION_MS, positionMs.coerceAtLeast(0L))
                     .putLong(KEY_DURATION_MS, durationMs.coerceAtLeast(0L))
                     .apply()
 
-                val manager = AppWidgetManager.getInstance(context)
-                val ids = manager.getAppWidgetIds(
-                    ComponentName(context, PyureWidgetProvider::class.java),
-                )
-                if (ids.isEmpty()) return
-
-                val views = RemoteViews(context.packageName, R.layout.widget_pyure_2x2)
-                views.setProgressBar(
-                    R.id.widget_progress,
-                    PROGRESS_MAX,
-                    computeProgressPermille(positionMs, durationMs),
-                    false,
-                )
-                manager.partiallyUpdateAppWidget(ids, views)
+                val artworkPath = prefs.getString(KEY_ARTWORK_PATH, null)
+                renderAllWidgets(context, artworkPath, positionMs, durationMs)
             } catch (_: Throwable) {}
         }
 
-        private fun computeProgressPermille(positionMs: Long, durationMs: Long): Int {
-            if (durationMs <= 0L) return 0
-            val clamped = positionMs.coerceIn(0L, durationMs)
-            return ((clamped * PROGRESS_MAX.toLong()) / durationMs).toInt().coerceIn(0, PROGRESS_MAX)
+        private fun renderAllWidgets(
+            context: Context,
+            artworkPath: String?,
+            positionMs: Long,
+            durationMs: Long,
+        ) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, PyureWidgetProvider::class.java),
+            )
+            if (ids.isEmpty()) return
+            for (widgetId in ids) {
+                val views = buildViewsForWidget(
+                    context = context,
+                    appWidgetManager = manager,
+                    widgetId = widgetId,
+                    options = manager.getAppWidgetOptions(widgetId),
+                    artworkPath = artworkPath,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                )
+                manager.updateAppWidget(widgetId, views)
+            }
         }
 
-        private fun buildFullViews(
+        private fun buildViewsForWidget(
             context: Context,
+            appWidgetManager: AppWidgetManager,
+            widgetId: Int,
+            options: Bundle?,
             artworkPath: String?,
             positionMs: Long,
             durationMs: Long,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_pyure_2x2)
-            val bitmap = loadArtworkBitmap(context, artworkPath)
-            if (bitmap != null) {
-                views.setImageViewBitmap(R.id.widget_artwork, bitmap)
+            val (widthDp, heightDp) = resolveWidgetSizeDp(context, options)
+            val cornerRadiusDp = resolveLauncherCornerRadiusDp(context)
+            val fraction = if (durationMs > 0L) {
+                (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
             } else {
-                views.setImageViewResource(R.id.widget_artwork, R.drawable.splash_icon)
+                0f
             }
-            views.setProgressBar(
-                R.id.widget_progress,
-                PROGRESS_MAX,
-                computeProgressPermille(positionMs, durationMs),
-                false,
+
+            val artwork = loadArtworkBitmap(context, artworkPath)
+            val canvasBitmap = renderSharpSquareCanvas(
+                widthDp = widthDp,
+                heightDp = heightDp,
+                cornerRadiusDp = cornerRadiusDp,
+                artwork = artwork,
+                progressFraction = fraction,
             )
+            views.setImageViewBitmap(R.id.widget_canvas, canvasBitmap)
+
             val clickIntent = buildClickPendingIntent(context)
             views.setOnClickPendingIntent(R.id.widget_root, clickIntent)
-            views.setOnClickPendingIntent(R.id.widget_artwork, clickIntent)
+            views.setOnClickPendingIntent(R.id.widget_canvas, clickIntent)
             return views
+        }
+
+        private fun resolveWidgetSizeDp(
+            context: Context,
+            options: Bundle?,
+        ): Pair<Float, Float> {
+            val isLandscape = context.resources.configuration.orientation ==
+                Configuration.ORIENTATION_LANDSCAPE
+            val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+            val maxW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) ?: 0
+            val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+            val maxH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+
+            val rawW = if (isLandscape) maxW else minW
+            val rawH = if (isLandscape) minH else maxH
+
+            val w = if (rawW > 0) rawW.toFloat() else DEFAULT_WIDTH_DP
+            val h = if (rawH > 0) rawH.toFloat() else DEFAULT_HEIGHT_DP
+            return w to h
+        }
+
+        private fun resolveLauncherCornerRadiusDp(context: Context): Float {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0f
+            val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+            val sysRadiusDp = try {
+                context.resources.getDimension(
+                    android.R.dimen.system_app_widget_background_radius,
+                ) / density
+            } catch (_: Throwable) {
+                26f
+            }
+            // Guarantee full clearance inside Pixel / GrapheneOS Launcher3 rounded clip arcs.
+            return maxOf(sysRadiusDp, 26f).coerceAtMost(32f)
+        }
+
+        /**
+         * Returns the largest 1:1 square side length (in dp) such that the stacked
+         * `[square cover] + [gap] + [progress bar]` stays completely inside the
+         * launcher's rounded-rectangle clip mask without clipping any 90° corner.
+         */
+        private fun computeSafeSquareSideDp(
+            widthDp: Float,
+            heightDp: Float,
+            cornerRadiusDp: Float,
+            gapDp: Float = BAR_GAP_DP,
+            barHeightDp: Float = BAR_HEIGHT_DP,
+        ): Float {
+            val maxS = minOf(widthDp, heightDp - gapDp - barHeightDp).coerceAtLeast(24f)
+            if (cornerRadiusDp <= 0f) return maxS
+
+            fun fitsInsideRoundedBox(side: Float): Boolean {
+                val totalH = side + gapDp + barHeightDp
+                val dx = (widthDp - side) / 2f
+                val dy = (heightDp - totalH) / 2f
+                if (dx >= cornerRadiusDp || dy >= cornerRadiusDp) return true
+                val rx = cornerRadiusDp - dx
+                val ry = cornerRadiusDp - dy
+                val safeR = (cornerRadiusDp - CORNER_SAFETY_DP).coerceAtLeast(1f)
+                return rx * rx + ry * ry <= safeR * safeR
+            }
+
+            if (fitsInsideRoundedBox(maxS)) return maxS
+
+            var lo = 24f
+            var hi = maxS
+            repeat(22) {
+                val mid = (lo + hi) / 2f
+                if (fitsInsideRoundedBox(mid)) {
+                    lo = mid
+                } else {
+                    hi = mid
+                }
+            }
+            return lo
+        }
+
+        private fun renderSharpSquareCanvas(
+            widthDp: Float,
+            heightDp: Float,
+            cornerRadiusDp: Float,
+            artwork: Bitmap?,
+            progressFraction: Float,
+        ): Bitmap {
+            val sideDp = computeSafeSquareSideDp(widthDp, heightDp, cornerRadiusDp)
+            val maxDimDp = maxOf(widthDp, heightDp).coerceAtLeast(1f)
+            val scale = MAX_CANVAS_PX / maxDimDp
+            val bmpW = (widthDp * scale).roundToInt().coerceAtLeast(64)
+            val bmpH = (heightDp * scale).roundToInt().coerceAtLeast(64)
+
+            val output = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(output)
+
+            val sidePx = sideDp * scale
+            val gapPx = BAR_GAP_DP * scale
+            val barPx = maxOf(BAR_HEIGHT_DP * scale, 4f)
+            val totalHeightPx = sidePx + gapPx + barPx
+            val left = (bmpW - sidePx) / 2f
+            val top = (bmpH - totalHeightPx) / 2f
+
+            val coverRect = RectF(left, top, left + sidePx, top + sidePx)
+            if (artwork != null && !artwork.isRecycled) {
+                val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(artwork, null, coverRect, imagePaint)
+            } else {
+                val placeholderPaint = Paint().apply {
+                    color = Color.parseColor("#141417")
+                    style = Paint.Style.FILL
+                }
+                canvas.drawRect(coverRect, placeholderPaint)
+            }
+
+            val barTop = top + sidePx + gapPx
+            val barBottom = barTop + barPx
+            val trackPaint = Paint().apply {
+                color = Color.parseColor("#303036")
+                style = Paint.Style.FILL
+                isAntiAlias = false
+            }
+            canvas.drawRect(left, barTop, left + sidePx, barBottom, trackPaint)
+
+            val clamped = progressFraction.coerceIn(0f, 1f)
+            if (clamped > 0f) {
+                val fillPaint = Paint().apply {
+                    color = Color.parseColor("#E4E4E7")
+                    style = Paint.Style.FILL
+                    isAntiAlias = false
+                }
+                canvas.drawRect(
+                    left,
+                    barTop,
+                    left + sidePx * clamped,
+                    barBottom,
+                    fillPaint,
+                )
+            }
+
+            return output
         }
 
         private fun buildClickPendingIntent(context: Context): PendingIntent {

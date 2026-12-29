@@ -1614,20 +1614,24 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(isPyureNowPlayingSheetOpen, isFalse);
     });
 
-    test('Android 2x2 widget XML resources define square zero-padding layout', () {
+    test('Android 2x2 widget XML uses transparent canvas and sharp 1:1 renderer', () {
       final layout = File(
         'android/app/src/main/res/layout/widget_pyure_2x2.xml',
       ).readAsStringSync();
       final info = File(
         'android/app/src/main/res/xml/pyure_widget_info.xml',
       ).readAsStringSync();
+      final provider = File(
+        'android/app/src/main/kotlin/com/pyure/player/PyureWidgetProvider.kt',
+      ).readAsStringSync();
 
-      expect(layout, contains('android:padding="0dp"'));
-      expect(layout, contains('#0C0C0D'));
-      expect(layout, contains('widget_artwork'));
-      expect(layout, contains('widget_progress'));
+      expect(layout, contains('@android:color/transparent'));
+      expect(layout, contains('widget_canvas'));
+      expect(layout, contains('fitCenter'));
       expect(info, contains('android:targetCellWidth="2"'));
       expect(info, contains('android:targetCellHeight="2"'));
+      expect(provider, contains('onAppWidgetOptionsChanged'));
+      expect(provider, contains('computeSafeSquareSideDp'));
     });
   });
 
