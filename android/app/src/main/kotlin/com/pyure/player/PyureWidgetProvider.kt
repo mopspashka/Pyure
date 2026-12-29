@@ -43,7 +43,7 @@ class PyureWidgetProvider : AppWidgetProvider() {
         val positionMs = prefs.getLong(KEY_POSITION_MS, 0L)
         val durationMs = prefs.getLong(KEY_DURATION_MS, 0L)
         for (widgetId in appWidgetIds) {
-            val views = buildViewsForWidget(
+            pushWidgetUpdate(
                 context = context,
                 appWidgetManager = appWidgetManager,
                 widgetId = widgetId,
@@ -52,7 +52,6 @@ class PyureWidgetProvider : AppWidgetProvider() {
                 positionMs = positionMs,
                 durationMs = durationMs,
             )
-            appWidgetManager.updateAppWidget(widgetId, views)
         }
     }
 
@@ -66,7 +65,7 @@ class PyureWidgetProvider : AppWidgetProvider() {
         val artworkPath = prefs.getString(KEY_ARTWORK_PATH, null)
         val positionMs = prefs.getLong(KEY_POSITION_MS, 0L)
         val durationMs = prefs.getLong(KEY_DURATION_MS, 0L)
-        val views = buildViewsForWidget(
+        pushWidgetUpdate(
             context = context,
             appWidgetManager = appWidgetManager,
             widgetId = appWidgetId,
@@ -75,7 +74,6 @@ class PyureWidgetProvider : AppWidgetProvider() {
             positionMs = positionMs,
             durationMs = durationMs,
         )
-        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     companion object {
@@ -86,8 +84,11 @@ class PyureWidgetProvider : AppWidgetProvider() {
         private const val KEY_ARTWORK_PATH = "artwork_path"
         private const val KEY_POSITION_MS = "position_ms"
         private const val KEY_DURATION_MS = "duration_ms"
-        private const val MAX_ARTWORK_PX = 512
-        private const val MAX_CANVAS_PX = 480f
+        private const val MAX_ARTWORK_PX = 1440
+        private const val MIN_HD_CANVAS_PX = 840f
+        private const val MAX_HD_CANVAS_PX = 1080f
+        private const val MAX_CANVAS_AREA_PX = 1_200_000f
+        private const val FALLBACK_CANVAS_PX = 480f
         private const val DEFAULT_WIDTH_DP = 160f
         private const val DEFAULT_HEIGHT_DP = 185f
         private const val BAR_GAP_DP = 6f
@@ -149,7 +150,7 @@ class PyureWidgetProvider : AppWidgetProvider() {
             )
             if (ids.isEmpty()) return
             for (widgetId in ids) {
-                val views = buildViewsForWidget(
+                pushWidgetUpdate(
                     context = context,
                     appWidgetManager = manager,
                     widgetId = widgetId,
@@ -158,11 +159,10 @@ class PyureWidgetProvider : AppWidgetProvider() {
                     positionMs = positionMs,
                     durationMs = durationMs,
                 )
-                manager.updateAppWidget(widgetId, views)
             }
         }
 
-        private fun buildViewsForWidget(
+        private fun pushWidgetUpdate(
             context: Context,
             appWidgetManager: AppWidgetManager,
             widgetId: Int,
@@ -170,10 +170,42 @@ class PyureWidgetProvider : AppWidgetProvider() {
             artworkPath: String?,
             positionMs: Long,
             durationMs: Long,
+        ) {
+            try {
+                val views = buildViewsForWidget(
+                    context = context,
+                    options = options,
+                    artworkPath = artworkPath,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    maxCanvasOverridePx = null,
+                )
+                appWidgetManager.updateAppWidget(widgetId, views)
+            } catch (_: RuntimeException) {
+                val fallbackViews = buildViewsForWidget(
+                    context = context,
+                    options = options,
+                    artworkPath = artworkPath,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    maxCanvasOverridePx = FALLBACK_CANVAS_PX,
+                )
+                appWidgetManager.updateAppWidget(widgetId, fallbackViews)
+            }
+        }
+
+        private fun buildViewsForWidget(
+            context: Context,
+            options: Bundle?,
+            artworkPath: String?,
+            positionMs: Long,
+            durationMs: Long,
+            maxCanvasOverridePx: Float?,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_pyure_2x2)
             val (widthDp, heightDp) = resolveWidgetSizeDp(context, options)
             val cornerRadiusDp = resolveLauncherCornerRadiusDp(context)
+            val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
             val fraction = if (durationMs > 0L) {
                 (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
             } else {
@@ -185,8 +217,10 @@ class PyureWidgetProvider : AppWidgetProvider() {
                 widthDp = widthDp,
                 heightDp = heightDp,
                 cornerRadiusDp = cornerRadiusDp,
+                density = density,
                 artwork = artwork,
                 progressFraction = fraction,
+                maxCanvasOverridePx = maxCanvasOverridePx,
             )
             views.setImageViewBitmap(R.id.widget_canvas, canvasBitmap)
 
@@ -309,19 +343,32 @@ class PyureWidgetProvider : AppWidgetProvider() {
             widthDp: Float,
             heightDp: Float,
             cornerRadiusDp: Float,
+            density: Float,
             artwork: Bitmap?,
             progressFraction: Float,
+            maxCanvasOverridePx: Float? = null,
         ): Bitmap {
             val sideDp = computeSafeSquareSideDp(widthDp, heightDp, cornerRadiusDp)
             val maxDimDp = maxOf(widthDp, heightDp).coerceAtLeast(1f)
-            val scale = MAX_CANVAS_PX / maxDimDp
+            val desiredScale = if (maxCanvasOverridePx != null) {
+                maxCanvasOverridePx / maxDimDp
+            } else {
+                maxOf(density * 1.5f, MIN_HD_CANVAS_PX / maxDimDp)
+                    .coerceAtMost(MAX_HD_CANVAS_PX / maxDimDp)
+            }
+            val areaPx = (widthDp * desiredScale) * (heightDp * desiredScale)
+            val scale = if (areaPx > MAX_CANVAS_AREA_PX) {
+                desiredScale * sqrt(MAX_CANVAS_AREA_PX / areaPx)
+            } else {
+                desiredScale
+            }
             val bmpW = (widthDp * scale).roundToInt().coerceAtLeast(64)
             val bmpH = (heightDp * scale).roundToInt().coerceAtLeast(64)
 
             val output = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
 
-            val sidePx = sideDp * scale
+            val sidePx = (sideDp * scale).roundToInt().coerceAtLeast(1).toFloat()
             val gapPx = BAR_GAP_DP * scale
             val barPx = maxOf(BAR_HEIGHT_DP * scale, 4f)
             val totalHeightDp = sideDp + BAR_GAP_DP + BAR_HEIGHT_DP
@@ -329,13 +376,20 @@ class PyureWidgetProvider : AppWidgetProvider() {
             val shiftDp = computeUpShiftDp(heightDp)
             val minTopDp = computeMinSafeTopDp(widthDp, sideDp, cornerRadiusDp)
             val topDp = (centeredTopDp - shiftDp).coerceAtLeast(minTopDp).coerceAtLeast(0f)
-            val left = (bmpW - sidePx) / 2f
-            val top = topDp * scale
+            val left = ((bmpW - sidePx) / 2f).roundToInt().toFloat()
+            val top = (topDp * scale).roundToInt().toFloat()
 
             val coverRect = RectF(left, top, left + sidePx, top + sidePx)
             if (artwork != null && !artwork.isRecycled) {
-                val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG)
-                canvas.drawBitmap(artwork, null, coverRect, imagePaint)
+                val targetSide = sidePx.roundToInt().coerceAtLeast(1)
+                val crisp = scaleSquareCrisply(artwork, targetSide)
+                val imagePaint = Paint(
+                    Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG,
+                )
+                canvas.drawBitmap(crisp, null, coverRect, imagePaint)
+                if (crisp !== artwork) {
+                    crisp.recycle()
+                }
             } else {
                 val placeholderPaint = Paint().apply {
                     color = Color.parseColor("#141417")
@@ -463,6 +517,27 @@ class PyureWidgetProvider : AppWidgetProvider() {
             return sampleSize
         }
 
+        private fun scaleSquareCrisply(source: Bitmap, targetSidePx: Int): Bitmap {
+            if (targetSidePx <= 0 || source.width == targetSidePx && source.height == targetSidePx) {
+                return source
+            }
+            var current = source
+            while (current.width > targetSidePx * 2 && current.height > targetSidePx * 2) {
+                val nextW = (current.width / 2).coerceAtLeast(targetSidePx)
+                val nextH = (current.height / 2).coerceAtLeast(targetSidePx)
+                val next = Bitmap.createScaledBitmap(current, nextW, nextH, true)
+                if (current !== source) {
+                    current.recycle()
+                }
+                current = next
+            }
+            val finalBmp = Bitmap.createScaledBitmap(current, targetSidePx, targetSidePx, true)
+            if (current !== source && current !== finalBmp) {
+                current.recycle()
+            }
+            return finalBmp
+        }
+
         private fun cropAndScaleSquare(source: Bitmap): Bitmap {
             val side = min(source.width, source.height)
             if (side <= 0) return source
@@ -474,7 +549,7 @@ class PyureWidgetProvider : AppWidgetProvider() {
                 source
             }
             val scaled = if (cropped.width > MAX_ARTWORK_PX) {
-                Bitmap.createScaledBitmap(cropped, MAX_ARTWORK_PX, MAX_ARTWORK_PX, true)
+                scaleSquareCrisply(cropped, MAX_ARTWORK_PX)
             } else {
                 cropped
             }
