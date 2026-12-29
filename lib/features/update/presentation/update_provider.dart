@@ -112,11 +112,82 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
   @override
   AppUpdateState build() {
     _disposed = false;
+    final service = ref.read(appUpdaterServiceProvider);
+    service.setAndroidInstallEventHandler(_handleAndroidInstallEventSync);
     ref.onDispose(() {
       _disposed = true;
       _activeDownload?.cancel();
+      service.setAndroidInstallEventHandler(null);
     });
     return const AppUpdateState();
+  }
+
+  void _handleAndroidInstallEventSync(AndroidInstallEvent event) {
+    unawaited(handleAndroidInstallEvent(event));
+  }
+
+  /// Обрабатывает результат установки APK от нативного Android `PackageInstaller.Session`.
+  @visibleForTesting
+  Future<void> handleAndroidInstallEvent(AndroidInstallEvent event) async {
+    if (_disposed) return;
+    switch (event.status) {
+      case AndroidInstallStatus.success:
+        state = state.copyWith(
+          phase: AppUpdatePhase.upToDate,
+          clearAvailableRelease: true,
+          clearTargetAsset: true,
+          clearDownloadedFile: true,
+          sha256Verified: false,
+          clearError: true,
+        );
+      case AndroidInstallStatus.aborted:
+        state = state.copyWith(
+          phase: AppUpdatePhase.downloaded,
+          clearError: true,
+        );
+      case AndroidInstallStatus.failure:
+        final String msg;
+        final bool deleteCached;
+        if (event.isSignatureConflict) {
+          msg =
+              'Не удалось установить обновление: конфликт подписи приложения. '
+              'Удалите текущую версию и установите APK заново.';
+          deleteCached = false;
+        } else if (event.isLowStorage) {
+          msg =
+              'Недостаточно свободного места на устройстве для установки обновления.';
+          deleteCached = false;
+        } else if (event.isCorruptPackage) {
+          msg =
+              'Файл обновления повреждён. Нажмите «Скачать и обновить», чтобы загрузить заново.';
+          deleteCached = true;
+        } else {
+          final detail = event.message.trim();
+          msg = detail.isNotEmpty
+              ? 'Обновление не установлено (код ${event.code}): $detail'
+              : 'Обновление не установлено (код ${event.code}).';
+          deleteCached = true;
+        }
+
+        if (deleteCached) {
+          final path = state.downloadedFilePath;
+          if (path != null) {
+            try {
+              final f = File(path);
+              if (await f.exists()) {
+                await f.delete();
+              }
+            } catch (_) {}
+          }
+        }
+        if (_disposed) return;
+        state = state.copyWith(
+          phase: AppUpdatePhase.error,
+          errorMessage: msg,
+          clearDownloadedFile: deleteCached,
+          sha256Verified: deleteCached ? false : state.sha256Verified,
+        );
+    }
   }
 
   Future<void> checkForUpdates({bool silent = false}) async {
@@ -224,12 +295,40 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
       return;
     }
 
+    String? expectedSha256;
     final existingPath = state.downloadedFilePath;
     if (existingPath != null &&
-        p.basename(existingPath) == p.basename(asset.name) &&
-        await File(existingPath).exists()) {
-      await installDownloaded();
-      return;
+        p.basename(existingPath) == p.basename(asset.name)) {
+      final existingFile = File(existingPath);
+      if (await existingFile.exists()) {
+        if (release.sha256SumsAsset != null) {
+          try {
+            expectedSha256 = await service.fetchExpectedAssetSha256(
+              release: release,
+              asset: asset,
+            );
+          } catch (_) {}
+        }
+        final size = await existingFile.length();
+        var valid = size >= 1024 * 1024;
+        if (valid &&
+            expectedSha256 != null &&
+            expectedSha256.trim().isNotEmpty) {
+          try {
+            final actual = await computeFileSha256(existingFile);
+            valid = actual == expectedSha256.trim().toLowerCase();
+          } catch (_) {
+            valid = false;
+          }
+        }
+        if (valid) {
+          await installDownloaded();
+          return;
+        }
+        try {
+          await existingFile.delete();
+        } catch (_) {}
+      }
     }
 
     final handle = UpdateDownloadHandle();
@@ -246,8 +345,7 @@ class UpdateNotifier extends Notifier<AppUpdateState> {
     );
 
     try {
-      String? expectedSha256;
-      if (release.sha256SumsAsset != null) {
+      if (expectedSha256 == null && release.sha256SumsAsset != null) {
         expectedSha256 = await service.fetchExpectedAssetSha256(
           release: release,
           asset: asset,

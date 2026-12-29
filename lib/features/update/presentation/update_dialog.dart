@@ -186,6 +186,26 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
                     color: pyure.subtleText,
                   ),
                 ),
+              ] else if (state.phase == AppUpdatePhase.installing) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        s.installUpdate,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: pyure.subtleText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ] else if (state.phase ==
                   AppUpdatePhase.awaitingInstallPermission) ...[
                 const SizedBox(height: 14),

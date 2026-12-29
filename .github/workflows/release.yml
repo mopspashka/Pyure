@@ -132,7 +132,12 @@ jobs:
                 fi
               fi
               if [ -f "android/key.properties" ]; then
-                CERT_INFO=$(keytool -printcert -jarfile "$APK")
+                APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n1)
+                if [ -n "$APKSIGNER" ]; then
+                  CERT_INFO=$("$APKSIGNER" verify --print-certs "$APK")
+                else
+                  CERT_INFO=$(keytool -printcert -jarfile "$APK")
+                fi
                 echo "$CERT_INFO"
                 if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
                   echo "APK was unexpectedly signed with Android Debug certificate despite key.properties!"
@@ -360,10 +365,12 @@ jobs:
             Offline audio player for Android, Windows, and Linux.
 
             ### What's new (${{ steps.tag.outputs.name }})
-            - **2×2 Android home screen widget:** minimalist sharp-square widget (no rounded corners) showing the current album cover edge-to-edge with a slim progress bar along the bottom edge. Tapping it opens Pyure directly to the current song (`NowPlayingSheet`) without pausing or toggling playback.
+            - **Fixed Android in-app self-updater:** migrated APK installation from legacy `ACTION_VIEW` + `FileProvider` to Android's official **`PackageInstaller.Session` API**. Stale install sessions are automatically abandoned, the APK is streamed into `system_server` before showing the install prompt (eliminating infinite update spinners and self-hosting deadlocks), and real Android error reasons (signature conflict, low storage, corrupt package) are reported clearly.
+            - **Hardened downloads & cache reuse:** added a 30-second per-chunk read timeout so stalled downloads never hang forever, SHA-256 verification before reusing cached APK files, and automatic cleanup of broken APKs after failed installs.
 
             ### Что нового (${{ steps.tag.outputs.name }})
-            - **Виджет 2×2 на рабочий стол Android:** полностью квадратный виджет без скруглённых углов с обложкой альбома на всю ширину и высоту и тонкой полоской прогресса трека снизу. По нажатию сразу открывает текущий трек в приложении (без паузы и без переключения воспроизведения).
+            - **Исправлено самообновление на Android:** установка APK переведена со старого `ACTION_VIEW` + `FileProvider` на официальный **`PackageInstaller.Session` API**. Зависшие прошлые сессии автоматически очищаются, APK сначала полностью передаётся в `system_server` (устраняет бесконечное обновление и конфликт замены самого себя), а при отказе системы выводится понятная причина ошибки (конфликт подписи, нехватка памяти, повреждённый файл).
+            - **Защита загрузки и кэша:** добавлен таймаут чтения 30 секунд (загрузка больше не зависает навсегда), проверка `SHA-256` перед повторным использованием скачанного APK и автоудаление повреждённого файла при сбое установки.
 
             ### Files / Файлы
             - `Pyure-*-android.apk` — Android 7+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`)

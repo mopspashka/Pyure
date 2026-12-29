@@ -20,6 +20,7 @@ import 'package:pyure/core/models/track_sort_order.dart';
 import 'package:pyure/core/platform/home_widget_bridge.dart';
 import 'package:pyure/core/platform/music_source.dart';
 import 'package:pyure/core/preferences/app_preferences.dart';
+import 'package:pyure/core/update/app_updater_service.dart';
 import 'package:pyure/core/utils/audio_formats.dart';
 import 'package:pyure/core/utils/cue_parser.dart';
 import 'package:pyure/features/library/data/library_scanner_service.dart';
@@ -37,6 +38,7 @@ import 'package:pyure/features/player/presentation/mini_player.dart';
 import 'package:pyure/features/player/presentation/now_playing_sheet.dart';
 import 'package:pyure/features/player/presentation/player_provider.dart';
 import 'package:pyure/features/settings/presentation/settings_sheet.dart';
+import 'package:pyure/features/update/presentation/update_provider.dart';
 
 class _TestAppDatabase implements AppDatabase {
   _TestAppDatabase(this.tracks);
@@ -1626,6 +1628,58 @@ FILE "Subdir\\CDImage.flac" WAVE
       expect(layout, contains('widget_progress'));
       expect(info, contains('android:targetCellWidth="2"'));
       expect(info, contains('android:targetCellHeight="2"'));
+    });
+  });
+
+  group('v3.6 Android PackageInstaller self-updater fixes', () {
+    test('UpdateNotifier handles PackageInstaller success, abort, and failure codes', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(updateProvider.notifier);
+
+      await notifier.handleAndroidInstallEvent(
+        const AndroidInstallEvent(status: AndroidInstallStatus.aborted, code: 3),
+      );
+      expect(container.read(updateProvider).phase, AppUpdatePhase.downloaded);
+      expect(container.read(updateProvider).errorMessage, isNull);
+
+      await notifier.handleAndroidInstallEvent(
+        const AndroidInstallEvent(
+          status: AndroidInstallStatus.failure,
+          code: 5,
+          message: 'signatures do not match',
+        ),
+      );
+      expect(container.read(updateProvider).phase, AppUpdatePhase.error);
+      expect(container.read(updateProvider).errorMessage, contains('подписи'));
+
+      await notifier.handleAndroidInstallEvent(
+        const AndroidInstallEvent(status: AndroidInstallStatus.failure, code: 6),
+      );
+      expect(container.read(updateProvider).phase, AppUpdatePhase.error);
+      expect(container.read(updateProvider).errorMessage, contains('места'));
+
+      await notifier.handleAndroidInstallEvent(
+        const AndroidInstallEvent(status: AndroidInstallStatus.failure, code: 4),
+      );
+      expect(container.read(updateProvider).phase, AppUpdatePhase.error);
+      expect(container.read(updateProvider).errorMessage, contains('повреждён'));
+
+      await notifier.handleAndroidInstallEvent(
+        const AndroidInstallEvent(status: AndroidInstallStatus.success),
+      );
+      expect(container.read(updateProvider).phase, AppUpdatePhase.upToDate);
+      expect(container.read(updateProvider).availableRelease, isNull);
+    });
+
+    test('PlatformUpdaterBridge uses PackageInstaller.Session and abandons stale sessions', () {
+      final src = File(
+        'android/app/src/standard/kotlin/com/pyure/player/PlatformUpdaterBridge.kt',
+      ).readAsStringSync();
+      expect(src, contains('PackageInstaller.SessionParams'));
+      expect(src, contains('abandonSession'));
+      expect(src, contains('RECEIVER_NOT_EXPORTED'));
     });
   });
 }

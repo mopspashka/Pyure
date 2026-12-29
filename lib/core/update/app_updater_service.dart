@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../platform/portable_storage.dart';
 
 /// Текущая встроенная версия приложения (синхронизируется с `pubspec.yaml`).
-const String kCurrentAppVersion = '3.5';
+const String kCurrentAppVersion = '3.6';
 
 /// SHA коммита сборки (передаётся из CI через `--dart-define=APP_COMMIT_SHA=...`)
 /// для обнаружения мелких обновлений (хотфиксов) внутри той же версии.
@@ -73,6 +73,25 @@ Future<String> computeFileSha256(File file) async {
 enum AppUpdateTargetPlatform { android, windows, linux, other }
 
 enum AndroidInstallResult { started, needsPermission }
+
+enum AndroidInstallStatus { success, aborted, failure }
+
+@immutable
+class AndroidInstallEvent {
+  const AndroidInstallEvent({
+    required this.status,
+    this.code = 0,
+    this.message = '',
+  });
+
+  final AndroidInstallStatus status;
+  final int code;
+  final String message;
+
+  bool get isCorruptPackage => code == 4;
+  bool get isSignatureConflict => code == 5;
+  bool get isLowStorage => code == 6;
+}
 
 class UpdateCancelledException implements Exception {
   const UpdateCancelledException();
@@ -354,6 +373,33 @@ class AppUpdaterService {
   final MethodChannel _channel;
   final HttpClient Function() _httpClientFactory;
   bool _platformSelfUpdateSupported = !kIsFdroidBuild;
+  void Function(AndroidInstallEvent event)? _androidInstallEventHandler;
+  bool _channelHandlerBound = false;
+
+  /// Подписывает UI на результаты установки из нативного `PackageInstaller.Session`.
+  void setAndroidInstallEventHandler(
+    void Function(AndroidInstallEvent event)? handler,
+  ) {
+    _androidInstallEventHandler = handler;
+    if (kIsWeb || !Platform.isAndroid || _channelHandlerBound) return;
+    _channelHandlerBound = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'installResult') return;
+      final args = call.arguments;
+      if (args is! Map) return;
+      final rawStatus = (args['status'] as String?) ?? 'failure';
+      final code = (args['code'] as num?)?.toInt() ?? 0;
+      final message = (args['message'] as String?) ?? '';
+      final status = switch (rawStatus) {
+        'success' => AndroidInstallStatus.success,
+        'aborted' => AndroidInstallStatus.aborted,
+        _ => AndroidInstallStatus.failure,
+      };
+      _androidInstallEventHandler?.call(
+        AndroidInstallEvent(status: status, code: code, message: message),
+      );
+    });
+  }
 
   static HttpClient _defaultHttpClient() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 15);
@@ -584,7 +630,9 @@ class AppUpdaterService {
       onProgress(0, totalBytes);
 
       sink = partFile.openWrite();
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(
+        const Duration(seconds: 30),
+      )) {
         if (handle.isCancelled) {
           throw const UpdateCancelledException();
         }
