@@ -15,7 +15,7 @@
 ---
 <a id="en"></a>
 
-Minimalist offline audio player for Android, Windows, and Linux. Strictly local music playback — no ads, accounts, streaming, or broad storage permissions.
+Minimalist offline audio player for **Android**, **Windows**, and **Linux**. Strictly local playback — no ads, accounts, tracking, or broad storage permissions.
 
 ### Screenshots
 
@@ -27,36 +27,46 @@ Minimalist offline audio player for Android, Windows, and Linux. Strictly local 
 
 ![Pyure tracks](docs/screenshots/tracks-en.png)
 
-### Platforms
+### Key Features
 
-- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (including GrapheneOS), Samsung, Honor, Xiaomi, and other devices.
-- **Windows 10 / 11** (`x64`) — installer and Portable ZIP.
-- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
+#### Audio & Equalizer
+- **10-band equalizer** (`31 Hz – 16 kHz`) built right into the player with **Off / On / Custom** modes, **16 genre presets** (*Standard*, *Ballads & Acoustic*, *Heavy Metal & Grindcore*, *Black / Raw Metal*, *Death / Doom Metal*, *Punk / Post-Punk*, *Classic Rock*, *Rock*, *Hip-Hop / Rap*, *Electronic / Synth*, *Bass & Electronic*, *Vocal & Speech*, *Jazz*, *Classical / Orchestra*, *Ambient / Chill*, *Night*), manual sliders, and automatic anti-clipping preamp.
+- **Hi-Fi playback engine (`libmpv`)** with True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), selectable audio output device, and live codec / sample-rate / bit-depth / bitrate badge.
+- **Sleep timer** (countdown or stop after the current track) and **Linux MPRIS v2** desktop media controls.
 
-### Supported formats
+#### Library & Navigation
+- **Fast local indexing** across multiple folders with silent startup sync, SQLite cache, `.cue` sheet parsing, max-quality artwork decoding, and filename fallback for missing tags.
+- **Automatic "Singles" grouping** merges single-track albums (and singles collections) under a crisp 1024px Pyure icon cover while preserving each track's own artist and cover art.
+- **Minimalist square UI** with 3 main tabs (*Albums*, *Tracks*, *More*), pinnable sections (*Folders*, *Search*), a unified top-right **square dropdown menu** (*Settings*, *Rescan*, *Updates*), Artist screen, full-resolution artwork viewer, and `A–Z / А–Я` quick-scroll bar.
+- **2×2 Tracks sorting** (*By artist*, *By title*, *By album*, *Date added*) and **single-row instant Search** (*Artist*, *Title*, *Album*, ignoring case and `ё/е`).
 
-- **Standard:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
-- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
-- **Hi-Res:** `DSD (.dsf / .dff)` (duration, tags, and cover art for `.dsf`)
+#### Android & Privacy
+- **Strict privacy:** folder access only via Android Storage Access Framework (SAF / GrapheneOS Storage Scopes).
+- **Strict pause:** pauses automatically on headphone disconnect and resumes **only** via Play in the app or notification — never from touching or reinserting earbuds.
+- **2×2 sharp-square home screen widget:** unclipped 1:1 album cover shifted upward to align with adjacent icons, spaced progress bar underneath, opens the current track on tap, and adapts to resizing.
+- **Full shutdown & reliable updates:** mobile-only **Close app** button that stops playback and clears notifications, plus in-app updates via Android `PackageInstaller.Session` with `SHA-256` verification.
 
-### Features
+#### Languages & Appearance
+- **20 languages** sorted alphabetically (Arabic, Belarusian, Czech, English, Finnish, French, German, Icelandic, Italian, Japanese, Kazakh, Norwegian, Polish, Portuguese, Russian, Spanish, Swedish, Ukrainian, Uzbek, Vietnamese).
+- **Customizable background:** choose between two bundled dark photos or pure black, paired with a solid monochrome mini-player.
 
-- **Library:** multiple music folders, fast silent auto-sync on startup, local SQLite cache, `.cue` sheet parsing (`UTF-8`, `UTF-16`, `Windows-1251`), embedded and folder artwork (`cover.jpg` / `folder.jpg`), filename fallback when tags are missing, high-resolution artwork rendering everywhere, and automatic grouping of single-track albums into **"Singles"** with the crisp Pyure icon cover while keeping per-track artist and artwork (including singles-collection albums like `Artist - Singles`).
-- **Navigation:** Albums, Tracks, and More (Folders, Search, folder management), customizable menu (pin Folders or Search via More → Add), artist screen on artist name tap, fast `A–Z / А–Я` alphabet scrollbar, full-resolution artwork viewer.
-- **Search:** instant local search (case-insensitive artist, track title, and album filters).
-- **Equalizer & audio:** built-in 10-band equalizer right inside the player with custom sliders, automatic anti-clipping preamp, and presets (*Standard*, *Ballads & Acoustic*, *Heavy Metal & Grindcore*, *Black / Raw Metal*, *Rock*, *Bass & Electronic*, *Vocal & Speech*, *Night*), True Gapless Playback, ReplayGain (`Album` / `Track` / `Off`), output device selection (`libmpv`), live format / bit-depth / sample-rate / bitrate badge, sleep timer, Linux MPRIS v2 media controls, auto-pause on headphone disconnect/removal, strict pause (resumes **only** via Play in the app or notification — never from picking up/re-inserting earbuds or headset buttons), sharp-square **2×2 Android home screen widget** (full album cover + bottom progress bar, tap opens current track without toggling playback), and a mobile-only **Close app** button for full shutdown.
-- **Languages & appearance:** 20 interface languages sorted alphabetically (Arabic, Belarusian, Czech, English, Finnish, French, German, Icelandic, Italian, Japanese, Kazakh, Norwegian, Polish, Portuguese, Russian, Spanish, Swedish, Ukrainian, Uzbek, Vietnamese); selectable original-quality photo backdrops or pure black background (clean nameless tiles in Settings); in-app updates from GitHub Releases with `SHA-256` verification.
-- **Android privacy:** folder access only via Android Storage Access Framework (SAF).
+### Supported Formats
 
-### Installation
+| Type | Formats |
+| :--- | :--- |
+| **Standard** | `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC` |
+| **Lossless** | `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA` |
+| **Hi-Res** | `DSD (.dsf / .dff)` *(duration, tags, and cover art for `.dsf`)* |
 
-Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyure/releases):
+### Platforms & Installation
 
-- **Android:** install `Pyure-<version>-android.apk` and pick your music folder.
-- **Windows:** run `Pyure-<version>-windows-x64-setup.exe` or extract `Pyure-<version>-windows-x64-portable.zip` (stores data in `pyure_data` next to `pyure.exe`).
-- **Linux** *(requires `libmpv` / `mpv`)*:
+Download the latest release from [GitHub Releases](https://github.com/mopspashka/Pyure/releases):
+
+- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`): install `Pyure-<version>-android.apk` and pick your music folders.
+- **Windows 10 / 11** (`x64`): run `Pyure-<version>-windows-x64-setup.exe` or extract `Pyure-<version>-windows-x64-portable.zip` (portable data stays in `pyure_data` next to `pyure.exe`).
+- **Linux** (`x64`, requires `libmpv` / `mpv`):
   - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<version>-linux-x64.deb`
-  - Fedora *(with RPM Fusion Free)*: `sudo dnf install ./Pyure-<version>-linux-x64.rpm`
+  - Fedora *(RPM Fusion Free)*: `sudo dnf install ./Pyure-<version>-linux-x64.rpm`
   - Arch Linux: `sudo pacman -U ./Pyure-<version>-linux-x64.pkg.tar.zst`
   - Portable `.tar.gz`: extract and run `sudo bash install.sh` (or `bash install.sh --user`).
 
@@ -67,7 +77,7 @@ Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyur
 ---
 <a id="ru"></a>
 
-Минималистичный офлайн-аудиоплеер для Android, Windows и Linux. Работает только с вашей локальной музыкой — без рекламы, аккаунтов, стриминга и лишних разрешений.
+Минималистичный офлайн-аудиоплеер для **Android**, **Windows** и **Linux**. Работает строго с локальной музыкой — без рекламы, аккаунтов, слежки и лишних разрешений.
 
 ### Скриншоты
 
@@ -79,38 +89,48 @@ Prebuilt binaries are available on [Releases](https://github.com/mopspashka/Pyur
 
 ![Все треки Pyure](docs/screenshots/tracks-ru.png)
 
-### Платформы
+### Основные возможности
 
-- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) — Pixel (включая GrapheneOS), Samsung, Honor, Xiaomi и другие устройства.
-- **Windows 10 / 11** (`x64`) — установщик и Portable ZIP.
-- **Linux** (`x64`) — Debian, Ubuntu, Arch Linux, Fedora.
+#### Звук и эквалайзер
+- **10-полосный эквалайзер** (`31 Гц – 16 кГц`) прямо в плеере: 3 режима (**Выкл / Вкл / Свой**), **16 жанровых пресетов** (*Обычные треки*, *Баллады / Акустика*, *Тяжёлый метал / Грайндкор*, *Блэк / Сырой метал*, *Дэт / Дум-метал*, *Панк / Пост-панк*, *Классический рок*, *Рок*, *Хип-хоп / Рэп*, *Электроника / Синт*, *Бас / Электроника*, *Вокал / Речь*, *Джаз*, *Классика / Оркестр*, *Эмбиент / Чилл*, *Ночной режим*), ручная настройка полос и авто-преамп против клиппинга.
+- **Аудиодвижок `libmpv`:** True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода и живой бейдж формата, частоты, битности и битрейта.
+- **Таймер сна** (по времени или после текущего трека) и интеграция **MPRIS v2** на Linux.
+
+#### Библиотека и навигация
+- **Быстрая индексация** нескольких папок с тихой синхронизацией при запуске, кэшем SQLite, поддержкой `.cue`, обложками в максимальном качестве и чтением метаданных из имени файла при пустых тегах.
+- **Альбом «Отдельное»:** одиночные треки (и сборники синглов) автоматически группируются с чёткой квадратной обложкой-иконкой Pyure `1024px`, при этом у каждого трека сохраняются свой исполнитель и обложка.
+- **Строгий квадратный интерфейс:** 3 основные вкладки (*Альбомы*, *Треки*, *Ещё*), закрепляемые разделы (*Папки*, *Поиск*), единое **квадратное выпадающее меню** справа вверху (*Настройки*, *Пересканировать*, *Обновления*), экран исполнителя, полноэкранный просмотр обложки и быстрый скроллбар `A–Z / А–Я`.
+- **Сортировка и поиск:** в «Треках» — 4 варианта в 2 ровные строки (*По исполнителю*, *По названию*, *По альбому*, *По дате добавления*); в «Поиске» — 3 фильтра в один ряд (*По исполнителю*, *По названию*, *По альбому*, без учёта регистра и `ё/е`).
+
+#### Android и приватность
+- **Приватность:** доступ только к выбранным папкам через Storage Access Framework (SAF / Storage Scopes на GrapheneOS).
+- **Строгая пауза:** автопауза при снятии или отключении наушников; музыка снимается с паузы **только** кнопкой Play в приложении или в уведомлении — не от касания или повторного надевания наушника.
+- **Квадратный виджет 2×2:** обложка 1:1 без скруглений, выровненная выше под уровень иконок, и отделённая полоска прогресса снизу; нажатие открывает текущий трек, при сжатии размер адаптируется автоматически.
+- **Полное закрытие и обновления:** кнопка **Закрыть приложение** на телефоне полностью останавливает воспроизведение и убирает уведомление, а автообновление работает через `PackageInstaller.Session` с проверкой `SHA-256`.
+
+#### Языки и оформление
+- **20 языков интерфейса** в алфавитном порядке (арабский, беларуский, вьетнамский, испанский, исландский, итальянский, казахский, немецкий, норвежский, польский, португальский, русский, узбекский, украинский, финский, французский, чешский, шведский, английский, японский).
+- **Выбор фона:** два встроенных тёмных фото или чисто чёрный фон в сочетании со сплошным монохромным мини-плеером.
 
 ### Поддерживаемые форматы
 
-- **Обычные:** `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC`
-- **Lossless:** `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA`
-- **Hi-Res:** `DSD (.dsf / .dff)` (с чтением длительности, тегов и обложек для `.dsf`)
+| Тип | Форматы |
+| :--- | :--- |
+| **Обычные** | `MP3`, `AAC`, `M4A`, `M4B`, `OGG`, `Opus`, `WMA`, `MPC` |
+| **Lossless** | `FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`, `WavPack (.wv)`, `TTA`, `MKA`, `WebA` |
+| **Hi-Res** | `DSD (.dsf / .dff)` *(с чтением длительности, тегов и обложек для `.dsf`)* |
 
-### Возможности
+### Платформы и установка
 
-- **Библиотека:** несколько папок с музыкой, быстрый тихий автоподхват новых файлов при запуске, локальная база SQLite, разбор `.cue`-листов (`UTF-8`, `UTF-16`, `Windows-1251`), встроенные и локальные обложки (`cover.jpg` / `folder.jpg`) в высоком качестве, чтение артиста и названия из имени файла при пустых тегах, объединение одиночных треков из альбомов с 1 песней в альбом **«Отдельное»** с HD-обложкой иконки приложения (как и для сборников синглов вроде `Исполнитель - Синглы`), но с сохранением обложки и исполнителя каждого трека внутри.
-- **Навигация:** Альбомы, Треки и «Ещё» (Папки, Поиск, управление папками), настройка меню (закрепление Папок или Поиска через «Ещё → Добавить»), переход к исполнителю по нажатию на имя, быстрый алфавитный скролл `A–Z / А–Я`, полноэкранный просмотр обложек в оригинальном качестве.
-- **Поиск:** мгновенный поиск по своей библиотеке (по исполнителю, названию трека и альбому, без учёта регистра и `ё/е`).
-- **Эквалайзер и звук:** встроенный 10-полосный эквалайзер с отдельной мини-кнопкой прямо в плеере, ручной настройкой и авто-преампом против клиппинга, а также готовыми пресетами (*Обычные треки*, *Баллады / Акустика*, *Тяжёлый метал / Грайндкор*, *Блэк / Сырой метал*, *Рок*, *Бас / Электроника*, *Вокал / Речь*, *Ночной режим*), True Gapless Playback, ReplayGain (`По альбому` / `По треку` / `Выкл`), выбор устройства аудиовывода (`libmpv`), отображение формата, битности, частоты и битрейта трека в плеере, таймер сна, MPRIS v2 на Linux, автопауза при снятии/отключении наушников, строгая пауза (отжимается **только** кнопкой в приложении или в уведомлении — не при поднятии/надевании наушника), квадратный **виджет 2×2 на рабочий стол Android** (обложка + полоска прогресса, нажатие открывает текущий трек) и кнопка полного закрытия приложения на телефоне.
-- **Языки и оформление:** 20 языков интерфейса в алфавитном порядке (включая русский, английский, беларуский, украинский, французский, финский, немецкий, польский, шведский, исландский, испанский, итальянский, португальский, чешский, казахский, узбекский, вьетнамский, арабский, японский и норвежский); выбор из двух фотофонов в оригинальном качестве или чисто чёрного фона (без названий); встроенная проверка обновлений с GitHub Releases и сверкой `SHA-256`.
-- **Приватность на Android:** доступ только к выбранным папкам через системный Storage Access Framework (SAF).
+Скачайте последний релиз в [GitHub Releases](https://github.com/mopspashka/Pyure/releases):
 
-### Установка
-
-Готовые сборки лежат в [Releases](https://github.com/mopspashka/Pyure/releases):
-
-- **Android:** установите `Pyure-<версия>-android.apk` и выберите папку с музыкой.
-- **Windows:** установщик `Pyure-<версия>-windows-x64-setup.exe` или портативный архив `Pyure-<версия>-windows-x64-portable.zip` (данные хранятся в папке `pyure_data` рядом с `pyure.exe`).
-- **Linux** *(требуется `libmpv` / `mpv`)*:
+- **Android 7+** (`arm64-v8a`, `armeabi-v7a`, `x86_64`): установите `Pyure-<версия>-android.apk` и выберите папки с музыкой.
+- **Windows 10 / 11** (`x64`): запустите `Pyure-<версия>-windows-x64-setup.exe` или распакуйте `Pyure-<версия>-windows-x64-portable.zip` (данные хранятся в папке `pyure_data` рядом с `pyure.exe`).
+- **Linux** (`x64`, требуется `libmpv` / `mpv`):
   - Debian / Ubuntu: `sudo apt update && sudo apt install ./Pyure-<версия>-linux-x64.deb`
-  - Fedora *(с RPM Fusion Free)*: `sudo dnf install ./Pyure-<версия>-linux-x64.rpm`
+  - Fedora *(RPM Fusion Free)*: `sudo dnf install ./Pyure-<версия>-linux-x64.rpm`
   - Arch Linux: `sudo pacman -U ./Pyure-<версия>-linux-x64.pkg.tar.zst`
-  - Архив `.tar.gz`: распакуйте и запустите `sudo bash install.sh` (или `bash install.sh --user`).
+  - Портативный `.tar.gz`: распакуйте и выполните `sudo bash install.sh` (или `bash install.sh --user`).
 
 ### Лицензия
 
