@@ -100,17 +100,16 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                   CrossAxisAlignment.end,
                                               children: [
                                                 GestureDetector(
-                                                  onTap:
-                                                      (album.artworkPath !=
-                                                              null &&
-                                                          album
-                                                              .artworkPath!
-                                                              .isNotEmpty)
+                                                  onTap: album.hasArtwork
                                                       ? () =>
                                                             showFullscreenArtwork(
                                                               context,
-                                                              artworkPath: album
-                                                                  .artworkPath!,
+                                                              artworkPath:
+                                                                  album
+                                                                      .artworkPath ??
+                                                                  '',
+                                                              collagePaths: album
+                                                                  .collageArtworkPaths,
                                                               title:
                                                                   displayTitle,
                                                             )
@@ -118,6 +117,8 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                   child: ArtworkBox(
                                                     artworkPath:
                                                         album.artworkPath,
+                                                    collagePaths: album
+                                                        .collageArtworkPaths,
                                                     size: 180,
                                                     borderRadius: 0,
                                                     iconSize: 64,
@@ -149,18 +150,16 @@ class AlbumDetailScreen extends ConsumerWidget {
                                               children: [
                                                 Center(
                                                   child: GestureDetector(
-                                                    onTap:
-                                                        (album.artworkPath !=
-                                                                null &&
-                                                            album
-                                                                .artworkPath!
-                                                                .isNotEmpty)
+                                                    onTap: album.hasArtwork
                                                         ? () =>
                                                               showFullscreenArtwork(
                                                                 context,
                                                                 artworkPath:
                                                                     album
-                                                                        .artworkPath!,
+                                                                        .artworkPath ??
+                                                                    '',
+                                                                collagePaths: album
+                                                                    .collageArtworkPaths,
                                                                 title:
                                                                     displayTitle,
                                                               )
@@ -168,6 +167,8 @@ class AlbumDetailScreen extends ConsumerWidget {
                                                     child: ArtworkBox(
                                                       artworkPath:
                                                           album.artworkPath,
+                                                      collagePaths: album
+                                                          .collageArtworkPaths,
                                                       size: 200,
                                                       borderRadius: 0,
                                                       iconSize: 64,
@@ -319,9 +320,38 @@ class _AlbumHeaderMeta extends StatelessWidget {
     final s = AppStrings.of(context);
     final displayTitle = s.albumDisplayTitle(album);
     final displayArtist = s.albumDisplayArtist(album);
-    final canOpenArtist =
-        album.artist.trim().isNotEmpty &&
-        album.artist != MetadataFallbackResolver.variousArtists;
+    final artistParts = album.artist
+        .split(' / ')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList(growable: false);
+    final isVarious = album.artist == MetadataFallbackResolver.variousArtists;
+    final canOpenSingleArtist =
+        artistParts.length == 1 && !isVarious;
+    final hasMultipleClickableArtists =
+        artistParts.length >= 2 && !isVarious;
+
+    Widget artistLink(String name, String label) {
+      return InkWell(
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => ArtistDetailScreen(artistName: name),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+              decorationColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: centered
@@ -341,31 +371,22 @@ class _AlbumHeaderMeta extends StatelessWidget {
         Wrap(
           alignment: centered ? WrapAlignment.center : WrapAlignment.start,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
+          spacing: 4,
+          runSpacing: 2,
           children: [
-            if (canOpenArtist)
-              InkWell(
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        ArtistDetailScreen(artistName: album.artist),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(
-                    displayArtist,
+            if (canOpenSingleArtist)
+              artistLink(album.artist, displayArtist)
+            else if (hasMultipleClickableArtists)
+              for (var i = 0; i < artistParts.length; i++) ...[
+                if (i > 0)
+                  Text(
+                    '/',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                      decorationColor: theme.colorScheme.primary.withValues(
-                        alpha: 0.4,
-                      ),
+                      color: pyure.subtleText,
                     ),
                   ),
-                ),
-              )
+                artistLink(artistParts[i], artistParts[i]),
+              ]
             else
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),

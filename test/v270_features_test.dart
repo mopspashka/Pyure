@@ -396,7 +396,8 @@ void main() {
       expect(singles.title, 'Отдельное');
       expect(singles.artist, MetadataFallbackResolver.variousArtists);
       expect(singles.trackCount, 2);
-      expect(singles.artworkPath, kAppIconArtworkUri);
+      expect(singles.artworkPath, 'C:/art/s1.jpg');
+      expect(singles.collageArtworkPaths, ['C:/art/s1.jpg', 'C:/art/s2.jpg']);
 
       final singleTracks = MetadataFallbackResolver.resolveTracksForAlbum(
         tracks,
@@ -481,14 +482,99 @@ void main() {
         sortOrder: AlbumSortOrder.title,
       );
       expect(albums.length, 2);
+      expect(albums[0].collageArtworkPaths, ['C:/art/b1.jpg', 'C:/art/b2.jpg']);
+      expect(albums[0].artworkPath, 'C:/art/b1.jpg');
+      expect(albums[1].collageArtworkPaths, ['C:/art/n1.jpg', 'C:/art/n2.jpg']);
+      expect(albums[1].artworkPath, 'C:/art/n1.jpg');
       for (final album in albums) {
-        expect(album.artworkPath, kAppIconArtworkUri);
         expect(MetadataFallbackResolver.isSinglesCollectionAlbum(album), isTrue);
       }
       expect(collectionTracks[0].artworkPath, 'C:/art/n1.jpg');
       expect(collectionTracks[1].artworkPath, 'C:/art/n2.jpg');
       expect(collectionTracks[2].artworkPath, 'C:/art/b1.jpg');
       expect(collectionTracks[3].artworkPath, 'C:/art/b2.jpg');
+
+      // Если у треков в «Отдельное» / синглах нет обложек — фолбэк на иконку приложения.
+      const noArtSingles = [
+        Track(
+          id: 20,
+          title: 'Raw 1',
+          artist: 'Solo A',
+          album: 'Solo A - Singles',
+          albumKey: 'album:solo a - singles',
+          sourceUri: 'sample://r1.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Solo A - Singles',
+          durationMs: 120000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 1000,
+          lastModifiedMs: 1000,
+        ),
+        Track(
+          id: 21,
+          title: 'Raw 2',
+          artist: 'Solo A',
+          album: 'Solo A - Singles',
+          albumKey: 'album:solo a - singles',
+          sourceUri: 'sample://r2.mp3',
+          folderUri: 'sample://root',
+          parentFolderName: 'Solo A - Singles',
+          durationMs: 120000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 1000,
+          lastModifiedMs: 1000,
+        ),
+      ];
+      final fallbackAlbums = MetadataFallbackResolver.aggregateAlbums(noArtSingles);
+      expect(fallbackAlbums.single.artworkPath, kAppIconArtworkUri);
+      expect(fallbackAlbums.single.collageArtworkPaths, isEmpty);
+
+      // Разные исполнители с одной общей обложкой выводятся через « / » с первого трека.
+      const splitTracks = [
+        Track(
+          id: 30,
+          title: 'Second',
+          artist: 'Band Two',
+          album: 'Split Album',
+          albumKey: 'album:split album',
+          trackNumber: 2,
+          sourceUri: 'sample://sp2.flac',
+          folderUri: 'sample://root',
+          parentFolderName: 'Split Album',
+          durationMs: 120000,
+          addedAtEpochMs: 1000,
+          fileSizeBytes: 1000,
+          lastModifiedMs: 1000,
+          artworkPath: 'C:/art/split.jpg',
+        ),
+        Track(
+          id: 31,
+          title: 'First',
+          artist: 'Band One',
+          album: 'Split Album',
+          albumKey: 'album:split album',
+          trackNumber: 1,
+          sourceUri: 'sample://sp1.flac',
+          folderUri: 'sample://root',
+          parentFolderName: 'Split Album',
+          durationMs: 120000,
+          addedAtEpochMs: 2000,
+          fileSizeBytes: 1000,
+          lastModifiedMs: 1000,
+          artworkPath: 'C:/art/split.jpg',
+        ),
+      ];
+      final splitAlbums = MetadataFallbackResolver.aggregateAlbums(splitTracks);
+      expect(splitAlbums.single.artist, 'Band One / Band Two');
+
+      // Симметричный квадратный коллаж.
+      expect(ArtworkBox.computeCollageGridSize(1), 1);
+      expect(ArtworkBox.computeCollageGridSize(2), 2);
+      expect(ArtworkBox.computeCollageGridSize(4), 2);
+      expect(ArtworkBox.computeCollageGridSize(5), 3);
+      expect(ArtworkBox.computeCollageGridSize(8), 3);
+      expect(ArtworkBox.computeCollageGridSize(9), 3);
+      expect(ArtworkBox.computeCollageGridSize(10), 4);
     });
 
     testWidgets(
@@ -1241,17 +1327,16 @@ FILE "Subdir\\CDImage.flac" WAVE
       final prefs = await SharedPreferences.getInstance();
       final appPrefs = AppPreferences(prefs);
 
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.photo1);
-      expect(BackdropStyle.fromName('sevastopolPier'), BackdropStyle.photo1);
-      expect(BackdropStyle.fromName('sevastopolBay'), BackdropStyle.photo2);
-      expect(BackdropStyle.fromName('alaskaBear'), BackdropStyle.photo1);
-      expect(BackdropStyle.fromName('alaskaMoose'), BackdropStyle.photo2);
-      await appPrefs.setBackdropStyle(BackdropStyle.photo2);
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.photo2);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.magdalena);
+      expect(BackdropStyle.fromName('sevastopolPier'), BackdropStyle.magdalena);
+      expect(BackdropStyle.fromName('sevastopolBay'), BackdropStyle.magdalena);
+      expect(BackdropStyle.fromName('alaskaBear'), BackdropStyle.magdalena);
+      expect(BackdropStyle.fromName('photo1'), BackdropStyle.magdalena);
+      expect(BackdropStyle.fromName('photo2'), BackdropStyle.magdalena);
       await appPrefs.setBackdropStyle(BackdropStyle.none);
       expect(appPrefs.getBackdropStyle(), BackdropStyle.none);
-      await appPrefs.setBackdropStyle(BackdropStyle.photo1);
-      expect(appPrefs.getBackdropStyle(), BackdropStyle.photo1);
+      await appPrefs.setBackdropStyle(BackdropStyle.magdalena);
+      expect(appPrefs.getBackdropStyle(), BackdropStyle.magdalena);
     });
   });
 
@@ -1523,7 +1608,7 @@ FILE "Subdir\\CDImage.flac" WAVE
       await tester.pumpAndSettle();
 
       final tiles = find.byType(AspectRatio);
-      expect(tiles, findsNWidgets(3));
+      expect(tiles, findsNWidgets(2));
       expect(
         find.descendant(of: tiles, matching: find.byType(Text)),
         findsNothing,

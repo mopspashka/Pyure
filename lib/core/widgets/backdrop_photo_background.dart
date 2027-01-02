@@ -23,8 +23,8 @@ final backdropStyleProvider =
       BackdropStyleNotifier.new,
     );
 
-/// Фоновая фотография в оригинальном качестве (либо чисто чёрный фон)
-/// с мягким тёмным градиентом для экранов альбома, исполнителя и плеера.
+/// Фоновое изображение (Magdalena penitente / Santa María Magdalena) в полном
+/// разрешении либо полностью чёрный фон для экранов альбома, исполнителя и плеера.
 class BackdropPhotoBackground extends ConsumerWidget {
   const BackdropPhotoBackground({
     this.topScrimAlpha = 0.55,
@@ -41,12 +41,8 @@ class BackdropPhotoBackground extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final style = ref.watch(backdropStyleProvider);
     if (style == BackdropStyle.none) {
-      return ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
+      return const ColoredBox(color: Color(0xFF000000));
     }
-
-    final assetPath = style == BackdropStyle.photo2
-        ? 'assets/images/bg_photo_2.jpg'
-        : 'assets/images/bg_photo_1.jpg';
 
     final topAlpha = (topScrimAlpha * 0.72).clamp(0.0, 1.0);
     final midAlpha = (middleScrimAlpha * 0.78).clamp(0.0, 1.0);
@@ -57,9 +53,9 @@ class BackdropPhotoBackground extends ConsumerWidget {
       children: [
         RepaintBoundary(
           child: Image.asset(
-            assetPath,
+            'assets/images/bg_magdalena.jpg',
             fit: BoxFit.cover,
-            alignment: Alignment.center,
+            alignment: const Alignment(0, -0.2),
             filterQuality: FilterQuality.high,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),

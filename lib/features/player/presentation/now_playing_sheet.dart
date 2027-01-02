@@ -588,6 +588,7 @@ class NowPlayingSheet extends ConsumerWidget {
 Future<void> showFullscreenArtwork(
   BuildContext context, {
   required String artworkPath,
+  List<String> collagePaths = const [],
   required String title,
 }) {
   return showDialog<void>(
@@ -597,7 +598,15 @@ Future<void> showFullscreenArtwork(
       final s = AppStrings.of(ctx);
       final isAsset = isAssetArtworkPath(artworkPath);
       final isRemote = isRemoteHttpSource(artworkPath);
-      final Widget fullImage = isAsset
+      final Widget fullImage = collagePaths.length >= 2
+          ? ArtworkBox(
+              artworkPath: artworkPath,
+              collagePaths: collagePaths,
+              fullResolution: true,
+              borderRadius: 0,
+              iconSize: 96,
+            )
+          : isAsset
           ? Image.asset(
               assetArtworkPath(artworkPath),
               fit: BoxFit.contain,

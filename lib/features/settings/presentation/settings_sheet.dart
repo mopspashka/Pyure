@@ -253,21 +253,14 @@ class _BackdropPreviewTile extends StatelessWidget {
     final pyure = context.pyureTheme;
 
     final Widget preview = switch (style) {
-      BackdropStyle.photo1 => Image.asset(
-        'assets/images/bg_photo_1.jpg',
+      BackdropStyle.magdalena => Image.asset(
+        'assets/images/bg_magdalena.jpg',
         fit: BoxFit.cover,
-        alignment: Alignment.center,
+        alignment: const Alignment(0, -0.2),
         filterQuality: FilterQuality.high,
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
-      BackdropStyle.photo2 => Image.asset(
-        'assets/images/bg_photo_2.jpg',
-        fit: BoxFit.cover,
-        alignment: Alignment.center,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-      ),
-      BackdropStyle.none => const ColoredBox(color: Color(0xFF0C0C0D)),
+      BackdropStyle.none => const ColoredBox(color: Color(0xFF000000)),
     };
 
     return InkWell(

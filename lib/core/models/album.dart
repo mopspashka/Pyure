@@ -10,6 +10,7 @@ class Album {
     required this.trackCount,
     required this.folderUri,
     this.artworkPath,
+    this.collageArtworkPaths = const [],
   });
 
   final String key;
@@ -18,6 +19,11 @@ class Album {
   final int trackCount;
   final String folderUri;
   final String? artworkPath;
+  final List<String> collageArtworkPaths;
+
+  bool get hasArtwork =>
+      (artworkPath != null && artworkPath!.isNotEmpty) ||
+      collageArtworkPaths.isNotEmpty;
 
   @override
   bool operator ==(Object other) =>
@@ -29,9 +35,17 @@ class Album {
           artist == other.artist &&
           trackCount == other.trackCount &&
           folderUri == other.folderUri &&
-          artworkPath == other.artworkPath;
+          artworkPath == other.artworkPath &&
+          listEquals(collageArtworkPaths, other.collageArtworkPaths);
 
   @override
-  int get hashCode =>
-      Object.hash(key, title, artist, trackCount, folderUri, artworkPath);
+  int get hashCode => Object.hash(
+    key,
+    title,
+    artist,
+    trackCount,
+    folderUri,
+    artworkPath,
+    Object.hashAll(collageArtworkPaths),
+  );
 }

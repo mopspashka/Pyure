@@ -129,6 +129,23 @@ abstract final class MetadataFallbackResolver {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  static List<String> _collectCollageArtworks(
+    List<Track> tracks, {
+    int maxItems = 36,
+  }) {
+    final result = <String>[];
+    final seen = <String>{};
+    for (final track in tracks) {
+      final path = track.artworkPath;
+      if (path == null || path.isEmpty || isAssetArtworkPath(path)) continue;
+      if (seen.add(path)) {
+        result.add(path);
+        if (result.length >= maxItems) break;
+      }
+    }
+    return List<String>.unmodifiable(result);
+  }
+
   /// Группирует список треков в список альбомов для вкладки «Альбомы».
   /// Альбомы, состоящие только из одного трека, объединяются в общий альбом «Отдельное».
   static List<Album> aggregateAlbums(
@@ -144,29 +161,70 @@ abstract final class MetadataFallbackResolver {
     final singlesTracks = <Track>[];
 
     for (final entry in grouped.entries) {
-      final albumTracks = entry.value;
+      final albumTracks = List<Track>.from(entry.value);
       if (albumTracks.length == 1) {
         singlesTracks.add(albumTracks.first);
         continue;
       }
 
+      albumTracks.sort((a, b) {
+        final numCmp = (a.trackNumber ?? 999999).compareTo(
+          b.trackNumber ?? 999999,
+        );
+        if (numCmp != 0) return numCmp;
+        return compareLatinThenCyrillic(a.title, b.title);
+      });
+
       final first = albumTracks.first;
-      final distinctArtists = <String>{};
-      final useAppIconCover = isSinglesCollectionTitle(first.album);
-      String? artwork = useAppIconCover ? kAppIconArtworkUri : null;
+      final orderedArtists = <String>[];
+      final seenArtists = <String>{};
+      final distinctArtworkPaths = <String>{};
+      final isSinglesCollection = isSinglesCollectionTitle(first.album);
+      String? singleArtwork;
       for (final track in albumTracks) {
-        distinctArtists.add(track.artist);
-        if (!useAppIconCover && (artwork == null || artwork.isEmpty)) {
-          final path = track.artworkPath;
-          if (path != null && path.isNotEmpty) {
-            artwork = path;
+        final cleanArtist = track.artist.trim();
+        final normArtist = normalizeSearchText(cleanArtist);
+        if (cleanArtist.isNotEmpty && seenArtists.add(normArtist)) {
+          orderedArtists.add(cleanArtist);
+        }
+        final path = track.artworkPath;
+        if (path != null && path.isNotEmpty && !isAssetArtworkPath(path)) {
+          distinctArtworkPaths.add(path);
+          if (singleArtwork == null || singleArtwork.isEmpty) {
+            singleArtwork = path;
           }
         }
       }
 
-      final albumArtist = distinctArtists.length == 1
-          ? distinctArtists.first
-          : variousArtists;
+      final String albumArtist;
+      if (orderedArtists.isEmpty) {
+        albumArtist = unknownArtist;
+      } else if (orderedArtists.length == 1) {
+        albumArtist = orderedArtists.first;
+      } else if (!isSinglesCollection && distinctArtworkPaths.length == 1) {
+        albumArtist = orderedArtists.join(' / ');
+      } else {
+        albumArtist = variousArtists;
+      }
+
+      final List<String> collagePaths;
+      final String? artwork;
+      if (isSinglesCollection) {
+        final collage = _collectCollageArtworks(albumTracks);
+        if (collage.length >= 2) {
+          artwork = collage.first;
+          collagePaths = collage;
+        } else if (collage.length == 1) {
+          artwork = collage.first;
+          collagePaths = const [];
+        } else {
+          artwork = kAppIconArtworkUri;
+          collagePaths = const [];
+        }
+      } else {
+        artwork = singleArtwork;
+        collagePaths = const [];
+      }
 
       albums.add(
         Album(
@@ -176,6 +234,7 @@ abstract final class MetadataFallbackResolver {
           trackCount: albumTracks.length,
           folderUri: first.folderUri,
           artworkPath: artwork,
+          collageArtworkPaths: collagePaths,
         ),
       );
     }
@@ -196,6 +255,20 @@ abstract final class MetadataFallbackResolver {
           ? distinctArtists.first
           : variousArtists;
 
+      final singlesCollage = _collectCollageArtworks(singlesTracks);
+      final String? singlesArtwork;
+      final List<String> singlesCollagePaths;
+      if (singlesCollage.length >= 2) {
+        singlesArtwork = singlesCollage.first;
+        singlesCollagePaths = singlesCollage;
+      } else if (singlesCollage.length == 1) {
+        singlesArtwork = singlesCollage.first;
+        singlesCollagePaths = const [];
+      } else {
+        singlesArtwork = kAppIconArtworkUri;
+        singlesCollagePaths = const [];
+      }
+
       albums.add(
         Album(
           key: singlesAlbumKey,
@@ -203,7 +276,8 @@ abstract final class MetadataFallbackResolver {
           artist: singlesArtist,
           trackCount: singlesTracks.length,
           folderUri: singlesTracks.first.folderUri,
-          artworkPath: kAppIconArtworkUri,
+          artworkPath: singlesArtwork,
+          collageArtworkPaths: singlesCollagePaths,
         ),
       );
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -52,6 +53,8 @@ abstract final class _ArtworkDecodeQueue {
 class ArtworkBox extends StatelessWidget {
   const ArtworkBox({
     this.artworkPath,
+    this.collagePaths = const [],
+    this.fullResolution = false,
     this.size,
     this.borderRadius = 12,
     this.iconSize = 28,
@@ -59,9 +62,18 @@ class ArtworkBox extends StatelessWidget {
   });
 
   final String? artworkPath;
+  final List<String> collagePaths;
+  final bool fullResolution;
   final double? size;
   final double borderRadius;
   final double iconSize;
+
+  /// Возвращает сторону симметричной квадратной сетки (`N × N`) для коллажа обложек:
+  /// `1 → 1`, `2–4 → 2`, `5–9 → 3`, `10–16 → 4`, `17–25 → 5`, `26–36 → 6`.
+  static int computeCollageGridSize(int count) {
+    if (count <= 1) return 1;
+    return math.sqrt(count).ceil();
+  }
 
   /// Целевой размер декодирования в физических пикселях.
   ///
@@ -83,9 +95,36 @@ class ArtworkBox extends StatelessWidget {
 
     final Widget content;
     final path = artworkPath;
-    if (path != null && path.isNotEmpty) {
+    if (collagePaths.length >= 2) {
+      final gridN = computeCollageGridSize(collagePaths.length);
+      final cellCachePx = (fullResolution || collagePaths.length <= 9)
+          ? 0
+          : 512;
+      content = ColoredBox(
+        color: const Color(0xFF000000),
+        child: Column(
+          children: [
+            for (var row = 0; row < gridN; row++)
+              Expanded(
+                child: Row(
+                  children: [
+                    for (var col = 0; col < gridN; col++)
+                      Expanded(
+                        child: _buildCollageCell(
+                          row * gridN + col,
+                          gridN,
+                          cellCachePx,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    } else if (path != null && path.isNotEmpty) {
       final isAsset = isAssetArtworkPath(path);
-      final cachePx = isAsset ? 0 : resolveCacheWidth(size);
+      final cachePx = (isAsset || fullResolution) ? 0 : resolveCacheWidth(size);
       content = _DirectFileArtwork(
         key: ValueKey<String>('$path@$cachePx'),
         path: path,
@@ -113,6 +152,21 @@ class ArtworkBox extends StatelessWidget {
       return SizedBox(width: size, height: size, child: box);
     }
     return AspectRatio(aspectRatio: 1, child: box);
+  }
+
+  Widget _buildCollageCell(int idx, int gridN, int cellCachePx) {
+    if (idx >= collagePaths.length) {
+      return const ColoredBox(color: Color(0xFF000000));
+    }
+    final cellPath = collagePaths[idx];
+    final isAsset = isAssetArtworkPath(cellPath);
+    final effectiveCachePx = isAsset ? 0 : cellCachePx;
+    return _DirectFileArtwork(
+      key: ValueKey<String>('collage:$cellPath@$effectiveCachePx'),
+      path: cellPath,
+      cacheWidth: effectiveCachePx,
+      iconSize: (iconSize / gridN).clamp(10.0, 28.0),
+    );
   }
 }
 

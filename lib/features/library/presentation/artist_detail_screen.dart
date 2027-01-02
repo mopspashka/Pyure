@@ -437,6 +437,7 @@ class _ArtistAlbumCard extends StatelessWidget {
               children: [
                 ArtworkBox(
                   artworkPath: album.artworkPath,
+                  collagePaths: album.collageArtworkPaths,
                   size: 108,
                   iconSize: 34,
                 ),

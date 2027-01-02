@@ -40,19 +40,16 @@ enum ReplayGainMode {
   final String mpvValue;
 }
 
-/// Выбранный фон экранов альбома и плеера.
+/// Выбранный фон экранов альбома, исполнителя и плеера.
 enum BackdropStyle {
-  photo1,
-  photo2,
+  magdalena,
   none;
 
   static BackdropStyle fromName(String? raw) {
     final clean = raw?.trim() ?? '';
     return switch (clean) {
-      'photo1' || 'sevastopolPier' || 'alaskaBear' => BackdropStyle.photo1,
-      'photo2' || 'sevastopolBay' || 'alaskaMoose' => BackdropStyle.photo2,
       'none' => BackdropStyle.none,
-      _ => BackdropStyle.photo1,
+      _ => BackdropStyle.magdalena,
     };
   }
 }

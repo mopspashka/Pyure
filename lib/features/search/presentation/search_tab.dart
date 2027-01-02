@@ -316,6 +316,8 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                                           children: [
                                             ArtworkBox(
                                               artworkPath: album.artworkPath,
+                                              collagePaths:
+                                                  album.collageArtworkPaths,
                                               size: 98,
                                               borderRadius: 0,
                                               iconSize: 32,

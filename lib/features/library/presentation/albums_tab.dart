@@ -324,6 +324,7 @@ class _AlbumTile extends StatelessWidget {
             children: [
               ArtworkBox(
                 artworkPath: album.artworkPath,
+                collagePaths: album.collageArtworkPaths,
                 borderRadius: compact ? 8 : 10,
                 iconSize: compact ? 30 : 40,
               ),
