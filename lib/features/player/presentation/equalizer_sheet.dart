@@ -145,19 +145,53 @@ class _EqualizerSheetState extends ConsumerState<_EqualizerSheet> {
               ),
               if (isOnPresets) ...[
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                Column(
                   children: [
-                    for (final preset in EqualizerPreset.namedPresets)
-                      ChoiceChip(
-                        label: Text(s.equalizerPresetLabel(preset)),
-                        selected: eq.preset == preset,
-                        onSelected: (_) {
-                          _lastNamedPreset = preset;
-                          notifier.setEqualizerPreset(preset);
-                        },
+                    for (
+                      var i = 0;
+                      i < EqualizerPreset.namedPresets.length;
+                      i += 2
+                    ) ...[
+                      if (i > 0) const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _EqPresetButton(
+                              label: s.equalizerPresetLabel(
+                                EqualizerPreset.namedPresets[i],
+                              ),
+                              selected:
+                                  eq.preset == EqualizerPreset.namedPresets[i],
+                              onTap: () {
+                                final preset = EqualizerPreset.namedPresets[i];
+                                _lastNamedPreset = preset;
+                                notifier.setEqualizerPreset(preset);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (i + 1 < EqualizerPreset.namedPresets.length)
+                            Expanded(
+                              child: _EqPresetButton(
+                                label: s.equalizerPresetLabel(
+                                  EqualizerPreset.namedPresets[i + 1],
+                                ),
+                                selected:
+                                    eq.preset ==
+                                    EqualizerPreset.namedPresets[i + 1],
+                                onTap: () {
+                                  final preset =
+                                      EqualizerPreset.namedPresets[i + 1];
+                                  _lastNamedPreset = preset;
+                                  notifier.setEqualizerPreset(preset);
+                                },
+                              ),
+                            )
+                          else
+                            const Expanded(child: SizedBox.shrink()),
+                        ],
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -247,6 +281,61 @@ class _EqualizerSheetState extends ConsumerState<_EqualizerSheet> {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EqPresetButton extends StatelessWidget {
+  const _EqPresetButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pyure = context.pyureTheme;
+
+    return Material(
+      color: selected
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(
+          color: selected ? theme.colorScheme.primary : pyure.cardBorder,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 38,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

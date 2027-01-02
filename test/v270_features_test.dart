@@ -1127,7 +1127,7 @@ void main() {
       final balladsFilter = ballads.toMpvAudioFilter();
       expect(balladsFilter, startsWith('format=floatp,lavfi=['));
       expect(balladsFilter, isNot(contains('volume=')));
-      expect(balladsFilter, contains('equalizer=f=1000:t=q:w=1.41:g=4.5'));
+      expect(balladsFilter, contains('equalizer=f=1000:t=q:w=1.41:g=3.5'));
       expect(ballads.preampGainFactor, lessThan(1.0));
 
       const metal = EqualizerSettings(
@@ -1137,14 +1137,15 @@ void main() {
       final metalFilter = metal.toMpvAudioFilter();
       expect(metalFilter, startsWith('format=floatp,lavfi=['));
       expect(metalFilter, isNot(contains('volume=')));
-      expect(metalFilter, contains('equalizer=f=500:t=q:w=1.41:g=-5.0'));
-      expect(metalFilter, contains('equalizer=f=4000:t=q:w=1.41:g=5.0'));
+      expect(metalFilter, contains('equalizer=f=500:t=q:w=1.41:g=-4.0'));
+      expect(metalFilter, contains('equalizer=f=4000:t=q:w=1.41:g=4.5'));
 
       const rawBlack = EqualizerSettings(
         preset: EqualizerPreset.rawBlackMetal,
         customBandsDb: EqualizerSettings.flatBands,
       );
-      expect(rawBlack.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=-4.5'));
+      expect(rawBlack.toMpvAudioFilter(), contains('equalizer=f=4000:t=q:w=1.41:g=-3.5'));
+      expect(EqualizerPreset.namedPresets.length, 20);
     });
 
     test('persists EqualizerSettings and forwards updates through PlayerNotifier', () async {
@@ -1256,21 +1257,21 @@ void main() {
       expect(find.text('Выкл'), findsOneWidget);
       expect(find.text('Вкл'), findsOneWidget);
       expect(find.text('Свой'), findsOneWidget);
-      expect(find.text('Баллады / Акустика'), findsNothing);
+      expect(find.text('Барды / Акустика'), findsNothing);
       expect(sheetSliders, findsNothing);
 
-      // Нажимаем «Вкл» — открывается расширенный список пресетов.
+      // Нажимаем «Вкл» — открывается ровная сетка из 20 пресетов.
       await tester.tap(find.text('Вкл'));
       await tester.pumpAndSettle();
-      expect(find.text('Баллады / Акустика'), findsOneWidget);
-      expect(find.text('Тяжёлый метал / Грайндкор'), findsOneWidget);
-      expect(find.text('Блэк / Сырой метал'), findsOneWidget);
-      expect(find.text('Обычные треки'), findsOneWidget);
-      expect(find.text('Дэт / Дум-метал'), findsOneWidget);
-      expect(find.text('Классика / Оркестр'), findsOneWidget);
+      expect(find.text('Барды / Акустика'), findsOneWidget);
+      expect(find.text('Грайндкор / Брутал-дэт'), findsOneWidget);
+      expect(find.text('Сырой блэк / Вар-метал'), findsOneWidget);
+      expect(find.text('Инди / Шугейз'), findsOneWidget);
+      expect(find.text('Ню-метал / Металкор'), findsOneWidget);
+      expect(find.text('Атмосферный блэк'), findsOneWidget);
       expect(sheetSliders, findsNothing);
 
-      await tester.tap(find.text('Баллады / Акустика'));
+      await tester.tap(find.text('Барды / Акустика'));
       await tester.pumpAndSettle();
       expect(backend.lastEqualizer?.preset, EqualizerPreset.ballads);
 
@@ -1278,7 +1279,7 @@ void main() {
       await tester.tap(find.text('Свой'));
       await tester.pumpAndSettle();
       expect(sheetSliders, findsNWidgets(10));
-      expect(find.text('Баллады / Акустика'), findsNothing);
+      expect(find.text('Барды / Акустика'), findsNothing);
       expect(
         TrackSortOrder.values,
         const [
