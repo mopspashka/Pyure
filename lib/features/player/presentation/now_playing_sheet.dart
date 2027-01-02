@@ -124,64 +124,87 @@ class NowPlayingSheet extends ConsumerWidget {
                                   ),
                                 ),
                               const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  IconButton(
-                                    tooltip: s.collapse,
-                                    onPressed: () =>
-                                        Navigator.of(context).pop(),
-                                    icon: const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          s.nowPlayingHeader,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: pyure.subtleText,
-                                                letterSpacing: 1.1,
-                                              ),
+                              SizedBox(
+                                width: double.infinity,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: IconButton(
+                                        tooltip: s.collapse,
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(),
+                                        icon: const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
                                         ),
-                                        Text(
-                                          track.album,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: s.equalizer,
-                                    onPressed: () =>
-                                        showEqualizerSheet(context),
-                                    icon: Icon(
-                                      Icons.equalizer_rounded,
-                                      color: snap.equalizer.isActive
-                                          ? theme.colorScheme.primary
-                                          : null,
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 96,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            s.nowPlayingHeader,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: pyure.subtleText,
+                                                  letterSpacing: 1.1,
+                                                ),
+                                          ),
+                                          Text(
+                                            track.album,
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: s.sleepTimer,
-                                    onPressed: () =>
-                                        showSleepTimerSheet(context),
-                                    icon: Icon(
-                                      snap.hasSleepTimer
-                                          ? Icons.bedtime_rounded
-                                          : Icons.bedtime_outlined,
-                                      color: snap.hasSleepTimer
-                                          ? theme.colorScheme.primary
-                                          : null,
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: s.equalizer,
+                                            onPressed: () =>
+                                                showEqualizerSheet(context),
+                                            icon: Icon(
+                                              Icons.equalizer_rounded,
+                                              color: snap.equalizer.isActive
+                                                  ? theme.colorScheme.primary
+                                                  : null,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: s.sleepTimer,
+                                            onPressed: () =>
+                                                showSleepTimerSheet(context),
+                                            icon: Icon(
+                                              snap.hasSleepTimer
+                                                  ? Icons.bedtime_rounded
+                                                  : Icons.bedtime_outlined,
+                                              color: snap.hasSleepTimer
+                                                  ? theme.colorScheme.primary
+                                                  : null,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                                 if (snap.hasSleepTimer ||
                                     snap.equalizer.isActive) ...[
