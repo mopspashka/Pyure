@@ -526,7 +526,7 @@ void main() {
         ),
       ];
       final fallbackAlbums = MetadataFallbackResolver.aggregateAlbums(noArtSingles);
-      expect(fallbackAlbums.single.artworkPath, kAppIconArtworkUri);
+      expect(fallbackAlbums.single.artworkPath, isNull);
       expect(fallbackAlbums.single.collageArtworkPaths, isEmpty);
 
       // Разные исполнители с одной общей обложкой выводятся через « / » с первого трека.
@@ -575,6 +575,53 @@ void main() {
       expect(ArtworkBox.computeCollageGridSize(8), 3);
       expect(ArtworkBox.computeCollageGridSize(9), 3);
       expect(ArtworkBox.computeCollageGridSize(10), 4);
+      expect(ArtworkBox.computeCollageGridSize(44), 7);
+      expect(ArtworkBox.computeCollageGridSize(100), 10);
+
+      // Без лимита 36: 44 и 100 уникальных обложек попадают в коллаж полностью.
+      final many44 = [
+        for (var i = 0; i < 44; i++)
+          Track(
+            id: 1000 + i,
+            title: 'Single $i',
+            artist: 'Artist $i',
+            album: 'Solo Album $i',
+            albumKey: 'album:solo_$i',
+            sourceUri: 'sample://s_$i.mp3',
+            folderUri: 'sample://root',
+            parentFolderName: 'Solo',
+            durationMs: 120000,
+            addedAtEpochMs: 1000 + i,
+            fileSizeBytes: 1000,
+            lastModifiedMs: 1000,
+            artworkPath: 'C:/art/s_$i.jpg',
+          ),
+      ];
+      final singles44 = MetadataFallbackResolver.aggregateAlbums(many44).single;
+      expect(singles44.collageArtworkPaths.length, 44);
+      expect(ArtworkBox.computeCollageGridSize(44), 7);
+
+      final many100 = [
+        for (var i = 0; i < 100; i++)
+          Track(
+            id: 2000 + i,
+            title: 'Single $i',
+            artist: 'Artist $i',
+            album: 'Solo Album $i',
+            albumKey: 'album:solo_$i',
+            sourceUri: 'sample://h_$i.mp3',
+            folderUri: 'sample://root',
+            parentFolderName: 'Solo',
+            durationMs: 120000,
+            addedAtEpochMs: 1000 + i,
+            fileSizeBytes: 1000,
+            lastModifiedMs: 1000,
+            artworkPath: 'C:/art/h_$i.jpg',
+          ),
+      ];
+      final singles100 = MetadataFallbackResolver.aggregateAlbums(many100).single;
+      expect(singles100.collageArtworkPaths.length, 100);
+      expect(ArtworkBox.computeCollageGridSize(100), 10);
     });
 
     testWidgets(
@@ -983,7 +1030,10 @@ void main() {
           }
 
           expect(find.byType(RawImage), findsNWidgets(16));
-          expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+          expect(
+            find.byKey(const ValueKey<String>('artwork_black_fallback')),
+            findsNothing,
+          );
         } finally {
           tempDir.deleteSync(recursive: true);
         }

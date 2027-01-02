@@ -129,10 +129,7 @@ abstract final class MetadataFallbackResolver {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  static List<String> _collectCollageArtworks(
-    List<Track> tracks, {
-    int maxItems = 36,
-  }) {
+  static List<String> _collectCollageArtworks(List<Track> tracks) {
     final result = <String>[];
     final seen = <String>{};
     for (final track in tracks) {
@@ -140,7 +137,6 @@ abstract final class MetadataFallbackResolver {
       if (path == null || path.isEmpty || isAssetArtworkPath(path)) continue;
       if (seen.add(path)) {
         result.add(path);
-        if (result.length >= maxItems) break;
       }
     }
     return List<String>.unmodifiable(result);
@@ -218,7 +214,7 @@ abstract final class MetadataFallbackResolver {
           artwork = collage.first;
           collagePaths = const [];
         } else {
-          artwork = kAppIconArtworkUri;
+          artwork = null;
           collagePaths = const [];
         }
       } else {
@@ -265,7 +261,7 @@ abstract final class MetadataFallbackResolver {
         singlesArtwork = singlesCollage.first;
         singlesCollagePaths = const [];
       } else {
-        singlesArtwork = kAppIconArtworkUri;
+        singlesArtwork = null;
         singlesCollagePaths = const [];
       }
 

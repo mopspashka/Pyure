@@ -909,7 +909,11 @@ void main() {
     );
     for (
       var i = 0;
-      i < 20 && find.byIcon(Icons.music_note_rounded).evaluate().isEmpty;
+      i < 20 &&
+          find
+              .byKey(const ValueKey<String>('artwork_black_fallback'))
+              .evaluate()
+              .isEmpty;
       i++
     ) {
       await tester.runAsync(
@@ -917,7 +921,10 @@ void main() {
       );
       await tester.pump();
     }
-    expect(find.byIcon(Icons.music_note_rounded), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('artwork_black_fallback')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('ArtworkBox декодирует существующий локальный PNG в RawImage', (
@@ -963,7 +970,10 @@ void main() {
         await tester.pump();
       }
       expect(find.byType(RawImage), findsOneWidget);
-      expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('artwork_black_fallback')),
+        findsNothing,
+      );
     } finally {
       tempDir.deleteSync(recursive: true);
     }

@@ -12,7 +12,7 @@ import '../../../../core/utils/audio_formats.dart';
 /// прокрутке длинных списков, чтобы не перегружать пул декодеров и GPU-текстуры
 /// (и пропускать плитки, которые уже ушли за пределы экрана).
 abstract final class _ArtworkDecodeQueue {
-  static const int maxConcurrent = 4;
+  static const int maxConcurrent = 8;
   static int _active = 0;
   static bool _pumping = false;
   static final Queue<VoidCallback> _waiters = Queue<VoidCallback>();
@@ -69,10 +69,25 @@ class ArtworkBox extends StatelessWidget {
   final double iconSize;
 
   /// Возвращает сторону симметричной квадратной сетки (`N × N`) для коллажа обложек:
-  /// `1 → 1`, `2–4 → 2`, `5–9 → 3`, `10–16 → 4`, `17–25 → 5`, `26–36 → 6`.
+  /// `1 → 1`, `2–4 → 2`, `5–9 → 3`, `10–16 → 4`, `44 → 7`, `100 → 10` и т. д.
   static int computeCollageGridSize(int count) {
     if (count <= 1) return 1;
     return math.sqrt(count).ceil();
+  }
+
+  /// Целевой размер декодирования одной ячейки коллажа с учётом размера сетки,
+  /// чтобы коллажи на 44–100+ обложек оставались резкими без переполнения кэша памяти.
+  static int resolveCollageCellCacheWidth(
+    int gridN, {
+    required bool fullResolution,
+  }) {
+    if (fullResolution) {
+      return gridN <= 4 ? 0 : (2400 ~/ gridN).clamp(160, 480);
+    }
+    if (gridN <= 3) return 0;
+    if (gridN == 4) return 320;
+    if (gridN <= 6) return 220;
+    return (1024 ~/ gridN).clamp(96, 180);
   }
 
   /// Целевой размер декодирования в физических пикселях.
@@ -90,16 +105,18 @@ class ArtworkBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final pyure = context.pyureTheme;
 
     final Widget content;
     final path = artworkPath;
+    final useBlackBg =
+        collagePaths.length >= 2 || path == null || path.isEmpty;
     if (collagePaths.length >= 2) {
       final gridN = computeCollageGridSize(collagePaths.length);
-      final cellCachePx = (fullResolution || collagePaths.length <= 9)
-          ? 0
-          : 512;
+      final cellCachePx = resolveCollageCellCacheWidth(
+        gridN,
+        fullResolution: fullResolution,
+      );
       content = ColoredBox(
         color: const Color(0xFF000000),
         child: Column(
@@ -142,7 +159,9 @@ class ArtworkBox extends StatelessWidget {
       ),
       child: ClipRect(
         child: ColoredBox(
-          color: theme.colorScheme.surfaceContainerHigh,
+          color: useBlackBg
+              ? const Color(0xFF000000)
+              : Theme.of(context).colorScheme.surfaceContainerHigh,
           child: SizedBox.expand(child: content),
         ),
       ),
@@ -495,25 +514,9 @@ class _FallbackArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            theme.colorScheme.surfaceContainerHighest,
-            theme.colorScheme.surfaceContainer,
-          ],
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          Icons.music_note_rounded,
-          size: iconSize,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
+    return const ColoredBox(
+      key: ValueKey<String>('artwork_black_fallback'),
+      color: Color(0xFF000000),
     );
   }
 }
